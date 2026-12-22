@@ -3,9 +3,12 @@
 // as the frame it stands for, the moments in order, and the line read on the batter's front side.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { TRACED } from "@/lib/traced-batter";
+import { handSteps, type HandStep, type HoldFrame } from "../scripts/trace/hand-steps";
 
-const data = JSON.parse(readFileSync(`public${TRACED.src}`, "utf8")) as { size: [number, number]; fps: number; ground: number; lines: number[][]; paths: string[] };
+const data = JSON.parse(readFileSync(`public${TRACED.src}`, "utf8")) as { size: [number, number]; fps: number; ground: number; lines: number[][]; paths: string[]; hands: HandStep[][]; first: number; step: number };
+const hold = JSON.parse(readFileSync("public/art/motion-ffd-hold.json", "utf8")) as { frames: HoldFrame[] };
 
 /** The points of a path written as a start point and steps ("M x y l dx dy dx dy … z"). */
 function points(d: string): Array<[number, number]> {
@@ -34,6 +37,7 @@ describe("the traced batter", () => {
     const contact = TRACED.moments[TRACED.contact]!;
     expect(data.paths[contact]).toBe(TRACED.still);
     expect(data.lines[contact]).toEqual([...TRACED.stillLine]);
+    expect(data.hands[contact]).toEqual(TRACED.stillHands);
   });
 
   it("names six phases in order and stops once in each after the stance, contact among them", () => {
@@ -63,6 +67,29 @@ describe("the traced batter", () => {
     }
   });
 
+  it("draws the bat, both gloves and both forearms of the solved hold on every frame, on the traced arms", () => {
+    // The file is exactly what scripts/trace/hands.mjs makes of the hold today.
+    const last = hold.frames[hold.frames.length - 1]!.frame;
+    expect(data.hands).toHaveLength(TRACED.frames);
+    for (const [i, steps] of data.hands.entries()) {
+      const f = hold.frames.find((h) => h.frame === Math.min(data.first + i * data.step, last))!;
+      expect(steps, `frame ${i}`).toEqual(handSteps(f));
+      // The traced bat and hands are cleared first; two forearms, each with its two sides.
+      expect(steps[0]![0], `frame ${i}`).toBe("e");
+      expect(steps.filter(([op]) => op === "f"), `frame ${i}`).toHaveLength(2);
+      expect(steps.filter(([op]) => op === "l").length, `frame ${i}`).toBeGreaterThanOrEqual(4);
+      for (const [op, d] of steps) {
+        expect(d, `frame ${i}`).toMatch(op === "l" ? /^M-?\d+ -?\d+l(-?\d+ -?\d+ ?)+$/ : /^(M-?\d+ -?\d+l(-?\d+ -?\d+ ?)+z)+$/);
+        for (const [x, y] of points(d)) expect(x >= -10 && x <= TRACED.width + 10 && y >= -10 && y <= TRACED.height + 10, `frame ${i}: ${x},${y}`).toBe(true);
+      }
+      // Drawn over the batter: at least one point of the traced drawing lies within a hand of each cuff's end.
+      const traced = points(data.paths[i]!);
+      const hands = points(steps[0]![1]);
+      const near = hands.filter(([x, y]) => traced.some(([a, b]) => Math.hypot(a - x, b - y) < 30)).length / hands.length;
+      expect(near, `frame ${i}`).toBeGreaterThan(0.75);
+    }
+  });
+
   it("is a batter going forward: the feet on the ground, the front foot planted well ahead, the head over it at the end", () => {
     const first = data.lines[0]!;
     const end = data.lines[TRACED.frames - 1]!;
@@ -85,7 +112,8 @@ describe("the traced batter", () => {
   });
 
   it("is small enough to send to a phone", () => {
-    expect(JSON.stringify(data).length).toBeLessThan(300_000);
+    // What a phone downloads: the file as the server sends it, compressed (95 KB with the hands drawn, 70 KB before).
+    expect(gzipSync(JSON.stringify(data)).length).toBeLessThan(100_000);
     expect(TRACED.still.length).toBeLessThan(9_000);
   });
 });

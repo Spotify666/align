@@ -121,10 +121,15 @@ export function HeroFigure({ data }: { data: HeroData }) {
       ctx.strokeStyle = col.fg;
       path([[m.frontFoot[0] - 9, m.groundY - 3], [m.frontFoot[0] + 9, m.groundY - 3]]);
       // The bat, quieter than the hands that hold it; then each arm to its hand on the handle.
-      if (m.bat) {
+      if (m.batShape) {
         ctx.strokeStyle = col.dim;
-        ctx.lineWidth = 3;
-        path(m.bat);
+        ctx.lineWidth = 3.5;
+        path(m.batShape.handle);
+        ctx.fillStyle = col.ground;
+        ctx.lineWidth = 1.5;
+        path([...m.batShape.blade, m.batShape.blade[0]!, m.batShape.blade[1]!]);
+        ctx.fill();
+        ctx.stroke();
       }
       for (const a of m.arms) {
         ctx.strokeStyle = a.lead ? col.fg : col.dim;
@@ -251,7 +256,12 @@ export function HeroFigure({ data }: { data: HeroData }) {
           ))}
           <line x1={still.backFoot[0] - 9} y1={still.groundY - 3} x2={still.backFoot[0] + 9} y2={still.groundY - 3} stroke="var(--fg-subtle)" strokeWidth="5" strokeLinecap="round" />
           <line x1={still.frontFoot[0] - 9} y1={still.groundY - 3} x2={still.frontFoot[0] + 9} y2={still.groundY - 3} stroke="var(--fg)" strokeWidth="5" strokeLinecap="round" />
-          {still.bat && <polyline points={pts(still.bat)} fill="none" stroke="var(--fg-subtle)" strokeWidth="3" strokeLinecap="round" />}
+          {still.batShape && (
+            <g stroke="var(--fg-subtle)" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points={pts(still.batShape.handle)} fill="none" strokeWidth="3.5" />
+              <polygon points={pts(still.batShape.blade)} fill="var(--paper)" strokeWidth="1.5" />
+            </g>
+          )}
           {still.arms.map((a) => (
             <g key={a.lead ? "lead" : "rear"}>
               <polyline points={pts(a.points)} fill="none" stroke={a.lead ? "var(--fg)" : "var(--fg-subtle)"} strokeWidth={a.lead ? 2.5 : 2} strokeLinecap="round" strokeLinejoin="round" />

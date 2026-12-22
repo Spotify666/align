@@ -1,7 +1,7 @@
 "use client";
 
 import { Hold } from "@/components/common/hold";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { TRACED } from "@/lib/traced-batter";
 
 const W = TRACED.width;
@@ -26,15 +26,23 @@ export const phaseOfFrame = (frame: number): number => (TRACED.phases as readonl
 const MOMENTS = (TRACED.moments as readonly number[]).map((frame) => ({ frame, ...(PHASES as readonly (typeof PHASES)[number][])[phaseOfFrame(frame)]! }));
 const CONTACT = TRACED.contact;
 
+/** The traced line's width, in the picture's units, and the margins cleared round what is redrawn. */
+const INK = 3.2;
+const MARGIN = { e: 34, f: 8 } as const;
+type HandStep = readonly [op: string, d: string];
+
 interface Traced {
   paths: string[];
+  /** Per frame: the bat, gloves and forearms drawn over the tracing (scripts/trace/hand-steps.ts). */
+  hands: HandStep[][];
   /** Per frame: front foot, front knee, front shoulder, head (x, y pairs). */
   lines: number[][];
 }
 
 /**
  * The landing page's batter: a real front-foot defence, traced frame by frame from a clip
- * into line art (`scripts/trace`), played slowly. It can be stopped on four moments, each with
+ * into line art (`scripts/trace`), its bat, gloves and forearms redrawn from the hold solved from
+ * that clip (`scripts/trace/hand-steps.ts`), played slowly. It can be stopped on four moments, each with
  * what the body is doing; the orange line joins front foot, knee, shoulder and head at contact.
  *
  * A still (the contact frame, drawn on the server) is always there. The other frames are
@@ -88,7 +96,7 @@ export function BatterFigure() {
     const last = TRACED.frames - 1;
 
     let data: Traced | null = null;
-    let shapes: Array<Path2D | null> = [];
+    let shapes: Array<{ body: Path2D; hands: Array<[string, Path2D]> } | null> = [];
     let w = 0;
     let h = 0;
     let raf = 0;
@@ -118,30 +126,42 @@ export function BatterFigure() {
       const ox = (w - W * k) / 2;
       const oy = (h - H * k) / 2;
       ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = col.rule;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, oy + TRACED.ground * k);
-      ctx.lineTo(w, oy + TRACED.ground * k);
-      ctx.stroke();
       ctx.save();
       ctx.translate(ox, oy);
       ctx.scale(k, k);
-      ctx.globalAlpha = alpha;
       ctx.fillStyle = col.fg;
-      const shape = (shapes[i] ??= new Path2D(data.paths[i]!));
-      ctx.fill(shape, "evenodd");
+      ctx.strokeStyle = col.fg;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      const shape = (shapes[i] ??= { body: new Path2D(data.paths[i]!), hands: data.hands[i]!.map(([op, d]) => [op, new Path2D(d)]) });
+      ctx.fill(shape.body, "evenodd");
+      // The bat, gloves and forearms, back to front: each clears what is behind it, then its line.
+      for (const [op, d] of shape.hands) {
+        if (op === "o") {
+          ctx.lineWidth = INK * 2;
+          ctx.stroke(d);
+        } else if (op === "l") {
+          ctx.lineWidth = INK;
+          ctx.stroke(d);
+          continue;
+        }
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.fill(d);
+        if (op === "e" || op === "f") {
+          ctx.lineWidth = MARGIN[op];
+          ctx.stroke(d);
+        }
+        ctx.globalCompositeOperation = "source-over";
+      }
       // The line, once the batter has reached the ball.
       const from = TRACED.moments[CONTACT]!;
       const lit = Math.max(0, Math.min(1, (frame - from + 3) / 3));
       const l = data.lines[i];
       if (lit > 0 && l) {
-        ctx.globalAlpha = alpha * lit;
+        ctx.globalAlpha = lit;
         ctx.strokeStyle = col.brand;
         ctx.fillStyle = col.brand;
         ctx.lineWidth = 2 / k;
-        ctx.lineJoin = "round";
-        ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(l[0]!, l[1]!);
         for (let p = 2; p < l.length; p += 2) ctx.lineTo(l[p]!, l[p + 1]!);
@@ -153,6 +173,20 @@ export function BatterFigure() {
         }
       }
       ctx.restore();
+      // The fade in and out, over the whole batter at once; the ground stays, behind.
+      if (alpha < 1) {
+        ctx.globalCompositeOperation = "destination-in";
+        ctx.fillStyle = `rgba(0, 0, 0, ${Math.max(0, alpha)})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.strokeStyle = col.rule;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, oy + TRACED.ground * k);
+      ctx.lineTo(w, oy + TRACED.ground * k);
+      ctx.stroke();
+      ctx.globalCompositeOperation = "source-over";
     };
 
     const show = (frame: number) => {
@@ -213,7 +247,7 @@ export function BatterFigure() {
       fetch(TRACED.src)
         .then((r) => (r.ok ? (r.json() as Promise<Traced>) : Promise.reject(new Error(String(r.status)))))
         .then((d) => {
-          if (dead || !Array.isArray(d.paths) || d.paths.length !== TRACED.frames) return;
+          if (dead || d.paths?.length !== TRACED.frames || d.hands?.length !== TRACED.frames) return;
           data = d;
           shapes = new Array(d.paths.length).fill(null);
           size();
@@ -294,6 +328,20 @@ export function BatterFigure() {
         <svg viewBox={`0 0 ${W} ${H}`} className={`absolute inset-0 h-full w-full ${live ? "opacity-0" : "opacity-100"}`} aria-hidden focusable="false">
           <path d={`M0 ${TRACED.ground}H${W}`} stroke="var(--line-strong)" strokeWidth="1.5" fill="none" />
           <path d={TRACED.still} fill="var(--fg)" fillRule="evenodd" />
+          <g strokeLinejoin="round" strokeLinecap="round">
+            {(TRACED.stillHands as readonly HandStep[]).map(([op, d], i) =>
+              op === "l" ? (
+                <path key={i} d={d} fill="none" stroke="var(--fg)" strokeWidth={INK} />
+              ) : op === "o" ? (
+                <Fragment key={i}>
+                  <path d={d} fill="none" stroke="var(--fg)" strokeWidth={INK * 2} />
+                  <path d={d} fill="var(--surface)" />
+                </Fragment>
+              ) : (
+                <path key={i} d={d} fill="var(--surface)" stroke="var(--surface)" strokeWidth={MARGIN[op as "e" | "f"]} />
+              ),
+            )}
+          </g>
           <polyline points={points.map((p) => p.join(",")).join(" ")} fill="none" stroke="var(--brand)" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
           {points.map(([x, y]) => (
             <circle key={`${x}-${y}`} cx={x} cy={y} r="6" fill="var(--brand)" />
@@ -319,7 +367,7 @@ export function BatterFigure() {
           <span className="font-semibold">{(PHASES as readonly (typeof PHASES)[number][])[moment]!.name}.</span> <span className="text-fg-muted">{(PHASES as readonly (typeof PHASES)[number][])[moment]!.cue}</span>
         </p>
         <p className="text-xs text-fg-subtle">
-          <Hold more={<p>A real batter&apos;s front-foot defence, traced frame by frame from a phone clip. Aline read this clip as a front-foot defence: front knee bent, a good step, front shoulder a little late.</p>}>
+          <Hold more={<p>A real batter&apos;s front-foot defence, traced frame by frame from a phone clip. The bat, gloves and forearms are drawn on the places the clip shows them. Aline read this clip as a front-foot defence: front knee bent, a good step, front shoulder a little late.</p>}>
             Traced from a real clip
           </Hold>
         </p>

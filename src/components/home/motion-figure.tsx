@@ -15,12 +15,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createMannequinScene, type MannequinScene } from "@/components/model/mannequin-view";
 import { fitTake, phaseAt, poseAt, type Fitted } from "@/lib/motion/fit";
-import { cameraFor, loadTake, toScreen, VIEW_YAW } from "@/lib/motion/view";
+import { cameraFor, HOME_FRAME, loadTake, toScreen, VIEW_YAW } from "@/lib/motion/view";
 
-const W = 360;
-const H = 380;
-const SCALE = 300;
-const GROUND = 350;
+const { W, H, groundY: GROUND } = HOME_FRAME;
 const SPEED = 0.5; // half speed: the movement is quick
 const PLAYS = 3;
 const TAKE = "real-ffd-side";
@@ -29,7 +26,7 @@ const READ = [
   { ok: true, text: "A good step" },
   { ok: false, text: "Front shoulder a little late" },
 ];
-const camera = cameraFor({ W, H, scale: SCALE, groundY: GROUND, yaw: VIEW_YAW.source, pitch: 0, centre: [0.02, 0] });
+const camera = cameraFor({ ...HOME_FRAME, yaw: VIEW_YAW.source, pitch: 0 });
 
 export function MotionFigure() {
   const box = useRef<HTMLDivElement>(null);

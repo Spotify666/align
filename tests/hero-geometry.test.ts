@@ -36,6 +36,23 @@ describe("landing figure", () => {
     expect(data.ball.some(Boolean)).toBe(true);
   });
 
+  it("moves the bat with the arms between frames, its blade below the hands and to scale", () => {
+    for (let f = 1; f < data.contact; f++) {
+      const [a, m, b] = [f, f + 0.5, f + 1].map((p) => instrument(data, p, W, H));
+      if (!a!.bat || !m!.bat || !b!.bat) continue;
+      for (const end of [0, 1] as const) {
+        // Halfway in time is halfway along: it used to sit still, then jump (2026-12-22).
+        expect(m!.bat[end][0], `${f}`).toBeCloseTo((a!.bat[end][0] + b!.bat[end][0]) / 2, 0);
+        expect(m!.bat[end][1], `${f}`).toBeCloseTo((a!.bat[end][1] + b!.bat[end][1]) / 2, 0);
+      }
+    }
+    const { batShape, bat } = instrument(data, data.contact, W, H);
+    const xs = batShape!.blade;
+    const lowest = Math.max(...xs.map((p) => p[1]));
+    expect(Math.abs(lowest - bat![1][1])).toBeLessThan(6); // the blade ends at the toe
+    expect(Math.min(...xs.map((p) => p[1]))).toBeGreaterThan(batShape!.handle[0][1]);
+  });
+
   it("is a side elevation: forward runs left to right, up is up, the pitch is one ground line", () => {
     const high = project([1.3, 1.7, 0], HERO_CAMERA, W, H);
     const low = project([1.3, 0, 0], HERO_CAMERA, W, H);

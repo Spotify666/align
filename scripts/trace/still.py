@@ -1,6 +1,7 @@
 # Writes src/lib/traced-batter.ts from a traced clip (public/art/<name>.json): the picture's
 # size, the frame each phase of the shot begins on (read off the tracing), the frames to stop on (one
 # in each phase after the stance), and the contact stop's frame as the still drawn before the rest loads.
+# Run scripts/trace/hands.mjs first (it adds the drawn hands and bat to the file).
 #   python scripts/trace/still.py public/art/front-foot-defence.json src/lib/traced-batter.ts 0,8,15,19,24,27 13,17,21,25,32 3
 # Phases: stance, backlift, stride, downswing, contact, follow-through. The last number is which
 # stop is contact.
@@ -31,6 +32,8 @@ export const TRACED = {{
   contact: {sys.argv[5]},
   /** The contact frame, drawn as the still. */
   still: "{d["paths"][contact]}",
+  /** The bat, gloves and forearms drawn over it (scripts/trace/hand-steps.ts), step by step. */
+  stillHands: {json.dumps(d["hands"][contact])},
   /** The line at contact: front foot, front knee, front shoulder, head. */
   stillLine: {json.dumps(d["lines"][contact])},
 }} as const;

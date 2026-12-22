@@ -5,6 +5,7 @@ import { ARM_RANGE, GRIP, angleDeg, armTurn, batFrame, distance, dot, gripPoint,
 import { mannequinParts } from "@/lib/mannequin";
 import { fitTake, poseAt } from "@/lib/motion/fit";
 import type { Shot, Take } from "@/lib/motion/types";
+import { cameraFor, HOME_FRAME, toScreen, VIEW_YAW } from "@/lib/motion/view";
 
 // How the bat is held (2026-12-22, the owner: "the motion… near the hands, wrist, along with bat
 // dynamics still seem off", then "the forearm angle twist still doesn't align… check the right
@@ -123,6 +124,20 @@ describe("the home page's batter holds the bat as the clip shows", () => {
       prev = p;
     }
   });
+  it("stays inside the picture from the stance to the end of the stroke, the bat's toe too", () => {
+    const camera = cameraFor({ ...HOME_FRAME, yaw: VIEW_YAW.source, pitch: 0 });
+    for (const t of fit.times) {
+      const p = poseAt(fit, t).pose;
+      for (const [k, q] of Object.entries(p)) {
+        if (!q || k === "bat_face") continue;
+        const [x, y] = toScreen(camera, q);
+        expect(x, `${k} at ${t}`).toBeGreaterThan(6);
+        expect(x, `${k} at ${t}`).toBeLessThan(HOME_FRAME.W - 6);
+        expect(y, `${k} at ${t}`).toBeGreaterThan(6);
+      }
+    }
+  });
+
   it("meets the ball on the frame the landing's tracing stops on", () => {
     expect(take.events.contact).toBeCloseTo(hold.contact / 29.97, 2);
   });
