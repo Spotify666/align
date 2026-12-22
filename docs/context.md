@@ -1377,3 +1377,115 @@ Open:
   now 0, 0 and 125°); the viewer draws each hand on the handle; the landing stops on every phase,
   contact on the frame where the grip reads; the card draws both arms; the editor refuses a bat
   held as no batter can. The engine's validation set is unchanged (a finding about it is in docs/16).
+
+## 2026-11-26 · "Complete testing on all cases… fix the bugs… 50k users simultaneously"
+
+- Tested: lint, types, 751 tests, build, the page check (23 pages, both themes, every section
+  opened); in Chromium at phone size: every address (46, including bad ids, odd links and
+  redirects), every kind of wrong file (fake, empty, HEVC, blank video, blank photo, text), the
+  three real tracked clips saved as reports and driven through sessions, every report section,
+  print, progress, delete, the library, profile, a new shot model, two phones paired over the
+  local channel (and refused when both film from one place).
+- Fixed:
+  - `/models` pages were sent with a one-year "never changes" cache (the rule meant for the pose
+    model files matched the pages too), so a phone could keep an old page after a release: a
+    likely cause of "/models is not available on browser" (2026-11-20). Now only the model
+    files; `tests/cache-headers.test.ts` holds it.
+  - No page of its own for a wrong address or a page that fails: now "This page isn't here" and
+    "This page didn't load" with a way back (`src/app/not-found.tsx`, `error.tsx`, `global-error.tsx`).
+  - The written-report service crashed on a malformed request (now refused), had no limit per
+    person and wrote the same report again for the same request: now a few a minute per
+    person, the same answer reused (`src/lib/rate-limit.ts`, `api/report`).
+  - A report link not on this device waited on the account with no end: now 15 s, then
+    "Couldn't reach your account" with Try again; a malformed link never reaches the database;
+    a saved report's pictures are signed in one request instead of one each.
+  - A clip with nobody in it said "move the camera back": now "We couldn't see a batter".
+  - Screen readers heard internal words ("not_applicable") on the recording checks.
+- For 50,000 people at once (the analysis runs on each phone, pages come from the CDN, so the
+  servers only see small calls):
+  - The public Visitors totals were worked out over every visit on each view: 14 s on a copy
+    with 500,000 visits, past the 3 s a signed-out call may take. Now a background job keeps
+    them, refreshed each minute: 0.3 ms per view, the same answer
+    (`supabase/migrations/20261126000100_visits_overview_cached.sql`, applied; rollback in
+    `supabase/rollback/`).
+  - Each open page reported the visit every 30 s (about 1,700 database writes a second at
+    50,000 people); now every 2 minutes, and always when the page is hidden or closed.
+  - The "is there a new release" check is kept by the CDN for 30 s instead of running the
+    server for every open page.
+- Not verified: a real load test of 50,000 people (not possible from this session; the numbers
+  above are measured per call), real phones, Safari, a new real clip through the camera (none
+  in the session; the three real tracks were used), a coach's and an admin's signed-in pages
+  against the live database (this session can't reach it over the web).
+
+## 2026-11-26 · "check the dual angle feature if it's working fine"
+
+- Checked, on the same ball generated from the side and from the bowler's end (no real
+  two-phone clips in the session): the engine's tests (41), the combined report (`/angles`, also
+  with missing, repeated and wrong ids), each report's link to its other angle, two phones paired
+  over the local channel (check number, clock, countdown in step on both, result sent, same-ball
+  decision, combined report), and the two-video picker with wrong files.
+- Fixed (two phones, `pair-session.tsx`):
+  - The first phone compared the incoming result with its newest clip even from an earlier
+    session, could say "not the same ball" against an old clip, and then never changed its
+    answer. Now it offers only a clip checked since the pairing started (`clipSincePairing`,
+    tested), asks for it if there is none, and decides again when the clip or the result changes.
+  - "Check my clip" took the first phone away and it forgot its pairing (the check number had to
+    be confirmed again); a result sent meanwhile was lost while the second phone said "Sent". Now
+    the pairing is kept, and the second phone sends again every 10 s until the first confirms.
+- Fixed (two videos): the same video in both slots was taken as two (now refused, with why); a
+  file that isn't a video was ignored without a word; a refused video didn't say which of the two
+  it was; a video with no one in it still ticked "One person" and "Side-on"; with no shot moment
+  found, it said "not the same ball" instead of that; the screen said live pairing "isn't built
+  yet" beside the link to it.
+- Not verified: two real phones over the live connection, a real same-ball pair of clips.
+
+## 2026-11-28 · "the illustrations videos still don't have real human reactions… nth time I am asking"
+
+- Said plainly: every moving figure is joints moved along a recorded path (the home batter and
+  the landing tracing come from the owner's own clip, the report's playback from generated
+  movement). None carries what a person does that joints don't: eyes on the ball, balance,
+  soft hands, muscle. Only a real video carries those; the planned better hero (docs/13) is the
+  owner's clip itself with Aline's line over it, and it needs that clip file (only its tracing
+  is in the repo).
+- Fixed: the home figure drew the body from the animation loop and the line on the next React
+  paint, so the line ran a frame behind and, on each restart, hung beside the batter. Both are
+  now drawn from one time in one paint (checked over 24 frames through a restart).
+
+## 2026-11-28 · "Left arm right arm motion don't work like that in real world when in sync"
+
+- Found: on the home batter the back arm was fitted 6% shorter than the front one (the far arm in
+  a side-on clip looks short), so at contact it went nearly straight (148°) while the front arm
+  stayed bent (118°). The owner's clip shows both bent together (123°, 130°).
+- Fixed: from one camera, each pair of limbs is one length (docs/15). Contact now 132° and 118°,
+  closer to the clip; the generated two-camera takes are unchanged. Not changed: the stance's
+  flared elbows, which are what the clip shows.
+
+## 2026-11-28 · "Wrist of left arm still doesn't match… Right arm wrist as well… fingers on wrist give a different feel of the hold"
+
+- The wrists: the clip has no hand points (the pose model gives one wrist point), so how the hands
+  turned isn't in the data. Two rule changes measured worse and were not kept (docs/16). A hand
+  tracker on the clip would give it; asked for the clip file.
+- Done: fingers. Each glove now closes round the handle with four fingers and a thumb, both hands
+  wrapping the same way, on the grip the arm reaches, so they turn with the bat (docs/16).
+- Not refreshed: the screen map's pictures (`scripts/design/capture.mjs`).
+- Later: a photo of a batter's hands on the handle, "See the difference is a lot here". The gloves
+  are now padded mitts, touching on the handle, each carrying on from its forearm, the fingers thick
+  rolls (docs/16). The photo is not kept in the repo.
+- Then the owner asked for the reading first, approval after: read back as "top hand firm, wrist
+  straight; bottom hand loose behind the handle; hands together at the top; the bat hanging from
+  the hands, all one unit"; approved ("Yeah"). Done that way (docs/16, "The hold, as approved").
+- "I am mainly talking about how the bat is held: the wrists, elbow, fingers positioning with the
+  twists." Read back and approved. Built: each glove faces by its role, a guard on the top forearm,
+  the straight top wrist in the editor too (docs/16). Not possible from the one clip: turning the
+  hands round the handle in the motion itself (wrists up to 177 degrees: its depth is an estimate).
+
+## 2026-11-28 · "Why is there still old logo in favicon"
+
+- Cause: the icons (favicon, the phone's home-screen and install icons) were drawn by
+  `scripts/brand-icons.mjs` in the first design's sage and black and never redrawn after the
+  redesign; the install colours in `manifest.ts` were the sage too. Now the warm-white mark on the
+  black field, as in the header; `tests/brand-icons.test.ts` reads the files and fails on the old colours.
+- A phone may keep showing the old icon until its browser cache expires or the site's data is cleared.
+- Then "Still seeing old logo": the live site served only the new icons; the phone kept its own copy,
+  because the icons' addresses hadn't changed. Every icon address now carries the drawing's version
+  (`src/lib/icon-version.ts`, `?v=2`), so a phone fetches the redrawn icon on its next visit.
