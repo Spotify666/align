@@ -57,6 +57,7 @@ const ROWS: Array<[string, (q: Quality) => string]> = [
   ["Bones: largest change of length", (q) => (q.boneSpreadPct < 0.05 ? "none" : `${f1(q.boneSpreadPct)}% (${q.worstBone})`)],
   ["Hands off their grip", (q) => `${f1(q.gripErrCm)} cm`],
   ["Wrist bend, largest", (q) => `${f1(q.wristBendMaxDeg)}°`],
+  ["Wrist or forearm past an arm's range", (q) => `${f1(q.armPastMaxDeg)}°`],
   ["Elbow, knee, palm flips", (q) => `${q.elbowFlips}, ${q.kneeFlips}, ${q.palmFlips}`],
   ["Planted foot sliding", (q) => `${f1(q.plantedDriftCm)} cm`],
   ["Lowest foot point", (q) => `${f1(q.lowestFootCm)} cm`],

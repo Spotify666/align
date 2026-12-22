@@ -1,12 +1,33 @@
 // The way a take was played before the shared fit (until 2026-11-18, components/home/motion-figure):
 // each frame's tracked joints as they were, blended straight between frames, the bat put in the
-// hands by `placeBat`. Kept only to measure the fit against (quality.ts, docs/15). Read by no screen.
+// hands midway between the wrists, each hand on the line of its forearm (`putInHands`). Kept only to measure the fit against (quality.ts, docs/15). Read by no screen.
 
-import { MODEL_JOINTS, placeBat, type Pose } from "@/engine/pose-model";
-import { GRIP, add, lerp, mul, slerpDir, sub, unit, type V3 } from "@/engine/rig";
+import { MODEL_JOINTS, elbowPreference, handsOf, type Pose } from "@/engine/pose-model";
+import { BAT, GRIP, HOLD, add, armToGrip, distance, gripPoint, len, lerp, mul, slerpDir, sub, unit, type V3 } from "@/engine/rig";
 import { evidence, frameAt, wristFromGrip, type Fitted } from "./fit";
 import type { Played } from "./quality";
 import type { Take } from "./types";
+
+/** The bat put in the hands as the editor and the home page did until 2026-12-22. */
+function putInHands(p: Pose, dir: V3): Pose {
+  const d = unit(dir) ?? ([0, -1, 0] as V3);
+  const next: Pose = { ...p };
+  const pref = elbowPreference(p);
+  let held = handsOf(p);
+  for (let i = 0; i < 40; i++) {
+    let short: V3 = [0, 0, 0];
+    for (const s of ["front", "back"] as const) {
+      const [shoulder, elbow, wrist] = [p[`${s}_shoulder`], p[`${s}_elbow`], p[`${s}_wrist`]];
+      const arm = armToGrip({ shoulder, upper: distance(shoulder, elbow), fore: distance(elbow, wrist), grip: gripPoint(held, d, s), wristHint: wrist, elbowHint: elbow, hintWeight: s === "front" ? 0.9 : 0.4, preferred: pref[s], maxBendDeg: s === "front" ? HOLD.top : HOLD.bottom });
+      next[`${s}_elbow`] = arm.elbow;
+      next[`${s}_wrist`] = arm.wrist;
+      short = add(short, mul(arm.short, 0.5));
+    }
+    held = add(held, short);
+    if (len(short) < 1e-9) break;
+  }
+  return { ...next, bat_handle: held, bat_toe: add(held, mul(d, BAT.handsToToe)) };
+}
 
 export function playedBefore(take: Take, fit: Fitted): Played {
   const { raw, bat } = evidence(take);
@@ -22,7 +43,7 @@ export function playedBefore(take: Take, fit: Fitted): Played {
     const da = bat[i]!.dir;
     const db = bat[j]!.dir ?? da;
     const dir: V3 | null = da && db ? slerpDir(da, db, k) : da;
-    return dir ? placeBat(pose, dir) : pose;
+    return dir ? putInHands(pose, dir) : pose;
   };
   return { times: take.times, at, grip: () => "both", feet: fit.feet };
 }

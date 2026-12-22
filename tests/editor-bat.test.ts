@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { MOMENTS, dragHandle, heldNaturally, placeBat, type Handle, type Pose, type V3 } from "@/engine/pose-model";
-import { GRIP, add, angleDeg, cross, distance, dot, gripPoint, mul, sub, unit } from "@/engine/rig";
-import { starterBat, starterPose } from "@/lib/pose-models";
+import { ARM_GIVE, MOMENTS, dragHandle, heldNaturally, placeBat, type Handle, type Pose, type V3 } from "@/engine/pose-model";
+import { GRIP, add, angleDeg, armStrain, cross, distance, dot, gripPoint, mul, sub, unit } from "@/engine/rig";
+import { starterPose, withStarterBat } from "@/lib/pose-models";
 
 // The shot-model editor's bat (2026-11-20): its toe dragged right round in each view, and each hand
 // dragged out past the arm's reach, a step at a time as a finger drags. Held to: every bone one
 // length, both hands on their grips, the forearms never crossed (the top hand's wrist above the
-// bottom one's), no elbow flipping over, the wrist within its range, and the blade never through a
-// leg (an edit that would do either is refused: the last pose the batter can hold stays).
+// bottom one's), no elbow flipping over or jumping, wrists and forearms never turned further than an
+// arm turns (2026-12-22), and the blade never through a leg (an edit that would do any of these is
+// refused: the last pose the batter can hold stays).
 
 const SHOTS = ["front_foot_defence", "back_foot_defence"] as const;
 const PLANES: Record<string, (r: number) => V3> = {
@@ -16,18 +17,21 @@ const PLANES: Record<string, (r: number) => V3> = {
   "3D": (r) => unit([Math.sin(r) * 0.7, -Math.cos(r), Math.sin(r) * 0.7 * Math.cos(r * 2)])!,
 };
 
-function check(p: Pose, lengths: number[], prev: Record<string, V3 | null>): { flips: number } {
+function check(p: Pose, lengths: number[], prev: Record<string, V3 | null>, last: Pose | null = null): { flips: number } {
   const L = (["front", "back"] as const).flatMap((s) => [distance(p[`${s}_shoulder`], p[`${s}_elbow`]), distance(p[`${s}_elbow`], p[`${s}_wrist`])]);
   L.forEach((l, i) => expect(l).toBeCloseTo(lengths[i]!, 9));
   const dir = unit(sub(p.bat_toe!, p.bat_handle!))!;
   let flips = 0;
+  // How far the bat itself swung in this step: after a refused stretch it is taken up afresh.
+  const swung = last ? angleDeg(sub(last.bat_toe!, last.bat_handle!), dir) : 0;
   for (const s of ["front", "back"] as const) {
+    if (last && swung < 30) for (const k of ["elbow", "wrist"] as const) expect(distance(p[`${s}_${k}`], last[`${s}_${k}`]), `${s} ${k} jumped`).toBeLessThan(0.06);
     const g = gripPoint(p.bat_handle!, dir, s);
     expect(distance(p[`${s}_wrist`], g)).toBeCloseTo(GRIP.hand, 6);
-    expect(angleDeg(sub(p[`${s}_wrist`], p[`${s}_elbow`]), sub(g, p[`${s}_wrist`]))).toBeLessThan(25.01);
+    expect(armStrain({ shoulder: p[`${s}_shoulder`], elbow: p[`${s}_elbow`], wrist: p[`${s}_wrist`], grip: g, dir, side: s })).toBeLessThanOrEqual(ARM_GIVE);
     const bend = angleDeg(sub(p[`${s}_elbow`], p[`${s}_shoulder`]), sub(p[`${s}_wrist`], p[`${s}_elbow`]));
     const n = bend > 15 && bend < 165 ? unit(cross(sub(p[`${s}_wrist`], p[`${s}_shoulder`]), sub(p[`${s}_elbow`], p[`${s}_shoulder`]))) : null;
-    if (n && prev[s] && dot(n, prev[s]!) < 0) flips++;
+    if (n && prev[s] && swung < 30 && dot(n, prev[s]!) < 0) flips++;
     prev[s] = n;
   }
   expect(heldNaturally(p)).toBe(true);
@@ -40,14 +44,15 @@ describe("the editor's bat", () => {
     for (const m of MOMENTS)
       for (const [plane, at] of Object.entries(PLANES))
         it(`${shot}, ${m.id}: the toe dragged right round from ${plane} keeps the hands on the bat as a batter's are`, () => {
-          let p = placeBat(starterPose(shot, m.id), starterBat(shot, m.id));
+          let p = withStarterBat(starterPose(shot, m.id), shot, m.id);
           expect(heldNaturally(p)).toBe(true);
           const lengths = lengthsOf(p);
           const prev: Record<string, V3 | null> = { front: null, back: null };
           let flips = 0;
           for (let a = 0; a <= 360; a += 3) {
+            const last = p;
             p = dragHandle(p, "bat_toe", add(p.bat_handle!, mul(at((a * Math.PI) / 180), 0.43)));
-            flips += check(p, lengths, prev).flips;
+            flips += check(p, lengths, prev, last).flips;
           }
           expect(flips).toBe(0);
         });
@@ -56,7 +61,7 @@ describe("the editor's bat", () => {
     for (const hand of ["front_wrist", "back_wrist"] as const)
       it(`${shot}: the ${hand === "front_wrist" ? "top" : "bottom"} hand dragged out past the arm's reach stops at its reach, every way`, () => {
         for (const way of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as V3[]) {
-          let p = placeBat(starterPose(shot, "contact"), starterBat(shot, "contact"));
+          let p = withStarterBat(starterPose(shot, "contact"), shot, "contact");
           const lengths = lengthsOf(p);
           const prev: Record<string, V3 | null> = { front: null, back: null };
           const start = p[hand];

@@ -21,7 +21,7 @@
 
 import { elbowPreference, type Pose } from "@/engine/pose-model";
 import {
-  BAT, GRIP, HOLD, add, armToGrip, carry, cross, onSphere, onTwoSpheres, batFrame, distance, gripPoint, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
+  BAT, GRIP, HOLD, add, armToGrip, carry, cross, handleInHands, onSphere, onTwoSpheres, batFrame, distance, gripPoint, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
   type GripState, type V3,
 } from "@/engine/rig";
 import type { SemanticJoint } from "@/engine/scene";
@@ -109,6 +109,8 @@ export interface Fitted {
   /** The bat's across direction, and its roll (the face): seen, or the rig's estimate. */
   batDepth: "measured" | "unobserved";
   batRoll: "read" | "unobserved";
+  /** The hands were solved from the take's own footage, not placed by the rig (`batDir.handle`). */
+  solvedHands: boolean;
   /** Per view: how far the fitted joints land from where that camera saw them (pixels). */
   reprojection: Array<{ camera: string; label: string; meanPx: number; maxPx: number; n: number }>;
 }
@@ -182,9 +184,9 @@ export function wristFromGrip(grip: V3, elbow: V3): V3 {
   return sub(grip, mul(unit(sub(grip, elbow)) ?? ([0, -1, 0] as V3), GRIP.hand));
 }
 
-/** Where the bat's handle is when only the wrists were seen: in the two hands, a hand's length on from each wrist along its forearm. */
-const handleInHands = (t: Record<SemanticJoint, { p: V3 }>): V3 =>
-  mid(...(SIDES.map((s) => add(t[J(s, "wrist")].p, mul(unit(sub(t[J(s, "wrist")].p, t[J(s, "elbow")].p)) ?? ([0, -1, 0] as V3), GRIP.hand))) as [V3, V3]));
+/** Where the bat's handle is when only the arms were seen. */
+const inHands = (t: Record<SemanticJoint, { p: V3 }>): V3 =>
+  handleInHands({ front: { elbow: t.front_elbow.p, wrist: t.front_wrist.p }, back: { elbow: t.back_elbow.p, wrist: t.back_wrist.p } });
 
 // ---------- 2. One skeleton ----------
 
@@ -416,6 +418,8 @@ export interface FrameInput {
   fallback: Pose | null;
   /** The targets' depth is one camera's guess: a knee is placed where the picture shows it. */
   flat?: boolean;
+  /** The take's own hands were solved (`batDir.handle`): its bottom wrist bends back as far as it does. */
+  solvedHands?: boolean;
 }
 
 /** How much a guessed depth counts beside the picture when a knee is placed (a pull, so it never hops from side to side). */
@@ -539,7 +543,7 @@ export function solveFrame(L: Lengths, x: FrameInput): { pose: Pose; normals: No
     const d = unit(dir)!;
     const holding = SIDES.filter((s) => holds(x.grip, s));
     for (const s of SIDES) if (!holding.includes(s)) free(s);
-    let handle = x.bat.handle ?? handleInHands(t);
+    let handle = x.bat.handle ?? inHands(t);
     for (let i = 0; i < 40; i++) {
       let short: V3 = [0, 0, 0];
       for (const s of holding) {
@@ -554,7 +558,7 @@ export function solveFrame(L: Lengths, x: FrameInput): { pose: Pose; normals: No
           preferred: pref[s],
           prevNormal: x.prev?.elbow[s] ?? null,
           // The top hand (the front arm's) firm with a straight wrist, the bottom hand loose.
-          maxBendDeg: s === "front" ? HOLD.top : HOLD.bottom,
+          maxBendDeg: s === "front" ? HOLD.top : x.solvedHands ? HOLD.bentBack : HOLD.bottom,
         });
         p[J(s, "elbow")] = arm.elbow;
         p[J(s, "wrist")] = arm.wrist;
@@ -655,6 +659,7 @@ export function fitTake(take: Take, shot: Shot): Fitted {
       prev: normals[f - 1] ?? null,
       fallback: poses[f - 1] ?? null,
       flat,
+      solvedHands: !!take.batDir?.handle,
     });
     poses.push(r.pose);
     normals.push(r.normals);
@@ -691,6 +696,7 @@ export function fitTake(take: Take, shot: Shot): Fitted {
     depth,
     batDepth,
     batRoll: read ? "read" : "unobserved",
+    solvedHands: !!take.batDir?.handle,
     reprojection,
   };
 }
@@ -760,7 +766,7 @@ export function poseAt(fit: Fitted, t: number): { pose: Pose; normals: Normals; 
       return [s, { heel: same(A.heel, B.heel), toe: same(A.toe, B.toe) }];
     }),
   ) as Record<Side, Anchors>;
-  const r = solveFrame(fit.lengths, { targets, bat: { handle, dir, face }, grip: fit.grip[i]!, anchors, prev: fit.normals[i]!, fallback: a });
+  const r = solveFrame(fit.lengths, { targets, bat: { handle, dir, face }, grip: fit.grip[i]!, anchors, prev: fit.normals[i]!, fallback: a, solvedHands: fit.solvedHands });
   return { pose: r.pose, normals: r.normals, grip: fit.grip[i]!, feet };
 }
 

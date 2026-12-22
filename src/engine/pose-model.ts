@@ -21,7 +21,7 @@
 // Units: body heights (1 = the batter's standing height).
 
 import { buildScene, type Scene, type SemanticJoint } from "./scene";
-import { BAT, GRIP, HOLD, add, armToGrip, twoBone, cross, distance, dot, gripPoint, len, mid, mul, perpTo, sub, unit, type V3 } from "./rig";
+import { BAT, GRIP, add, angleDeg, armStrain, batFrame, naturalArm, twoBone, cross, distance, dot, faceFromHands, gripPoint, handleInHands, len, mid, mul, onSphere, onTwoSpheres, perpTo, sub, unit, type V3 } from "./rig";
 import type { AnalysisPayload, CaptureObservation, EventType, Handedness, TargetShot } from "./types";
 
 export const POSE_MODEL_SCHEMA = "aline.pose-model/1" as const;
@@ -134,7 +134,10 @@ function reach(root: V3, a: number, b: number, pole: V3, target: V3): { mid: V3;
 }
 /** `reach` for a limb as it stands in `pose`, from a root that may have moved. */
 function reachLimb(pose: Pose, rootJ: SemanticJoint, midJ: SemanticJoint, endJ: SemanticJoint, root: V3, target: V3) {
-  return reach(root, distance(pose[rootJ], pose[midJ]), distance(pose[midJ], pose[endJ]), sub(pose[midJ], pose[rootJ]), target);
+  const out = sub(pose[midJ], pose[rootJ]);
+  // Which way it bends, off its own line: a nearly straight limb keeps its side when it swings.
+  const pole = unit(perpTo(out, unit(sub(pose[endJ], pose[rootJ])) ?? out)) ?? out;
+  return reach(root, distance(pose[rootJ], pose[midJ]), distance(pose[midJ], pose[endJ]), pole, target);
 }
 
 // ---------- The figure ----------
@@ -149,12 +152,14 @@ export const HANDLES: readonly Handle[] = ["pelvis", "chest", ...MODEL_JOINTS];
 export const handlesOf = (p: Pose): readonly Handle[] => (p.bat_toe ? [...HANDLES, "bat_toe"] : HANDLES);
 export const HANDLE_LABEL: Record<Handle, string> = { ...JOINT_LABEL, pelvis: "Hips (whole body)", chest: "Chest (lean)", bat_toe: "Bat (its toe sets the angle)" };
 export const handlePoint = (p: Pose, h: Handle): V3 =>
-  h === "pelvis" ? pelvisOf(p) : h === "chest" ? chestOf(p) : h === "bat_toe" ? p.bat_toe ?? handsOf(p) : p[h];
+  h === "pelvis" ? pelvisOf(p) : h === "chest" ? chestOf(p) : h === "bat_toe" ? p.bat_toe ?? holdPoint(p) : p[h];
 
 // ---------- The bat ----------
 
-/** Where the hands hold the bat: between the two wrists. */
+/** Between the two wrists: what the bat's handle keeps its place against while a body is moved. */
 export const handsOf = (p: Pose): V3 => mid(p.front_wrist, p.back_wrist);
+/** Where a bat put in these hands is held: in the hands, not at the wrists. */
+export const holdPoint = (p: Pose): V3 => handleInHands({ front: { elbow: p.front_elbow, wrist: p.front_wrist }, back: { elbow: p.back_elbow, wrist: p.back_wrist } });
 /** Which way the bat points, from the handle to the toe; null without a bat. */
 export const batDirection = (p: Pose): V3 | null => (p.bat_handle && p.bat_toe ? unit(sub(p.bat_toe, p.bat_handle)) : null);
 /**
@@ -163,47 +168,53 @@ export const batDirection = (p: Pose): V3 | null => (p.bat_handle && p.bat_toe ?
  * hand's length back from its grip, each arm reaching from its shoulder with its own bones' lengths
  * (src/engine/rig.ts, the one rig every figure is solved with).
  *
- * Nothing is a fixed angle any more (2026-11-18). The wrist goes where it is now, or was tracked,
- * on the circle round its grip, within a wrist's range; each elbow bends toward where it is now,
- * blended with the body's own preference (down, and for the bottom arm a little forward, tucked in
- * front of the hip: the owner's "bottom elbow" of 2026-11-17), measured in the trunk's frame so it
- * turns and leans with the batter instead of pointing one way in the world. The bottom arm leans
- * more on that preference (`ELBOW_HINT`): in a side-on clip of a right-hander it is behind the body,
- * where the tracker guesses.
+ * Each arm goes where a batter's could, as near as it can to where it is now (`naturalArm`): the wrist
+ * within its range, the forearm turned no further than a forearm turns, the elbow hanging the way the
+ * body prefers (measured in the trunk's frame, so it turns and leans with the batter). The blade turns
+ * with the hands (`faceFromHands`) unless its `face` is given. `near`: where the elbows and wrists are
+ * known to go with this bat, when that isn't where they are now.
  */
-export function placeBat(p: Pose, dir: V3, handle: V3 = p.bat_handle ?? handsOf(p)): Pose {
+export function placeBat(p: Pose, dir: V3, handle: V3 = p.bat_handle ?? holdPoint(p), face: V3 | null = null, near: Pose = p): Pose {
   const d = unit(dir) ?? ([0, -1, 0] as V3);
+  // A bat already held is followed; one just added, or swung far in one go, is taken up afresh.
+  const was = batDirection(p);
+  const follow = !!was && angleDeg(was, d) < 30;
   const next: Pose = { ...p };
   const pref = elbowPreference(p);
-  // Where an arm can't reach that far, the bat comes toward the hands until both hold it: it is never let go.
-  let held = handle;
-  for (let i = 0; i < 40; i++) {
-    let short: V3 = [0, 0, 0];
-    for (const side of SIDES) {
-      const shoulder = p[j(side, "shoulder")];
-      const arm = armToGrip({
-        shoulder,
-        upper: distance(shoulder, p[j(side, "elbow")]),
-        fore: distance(p[j(side, "elbow")], p[j(side, "wrist")]),
-        grip: gripPoint(held, d, side),
-        wristHint: p[j(side, "wrist")],
-        elbowHint: p[j(side, "elbow")],
-        hintWeight: ELBOW_HINT[side],
-        preferred: pref[side],
-        // The hold the owner approved (2026-11-28): the top wrist straight, the bottom as before.
-        maxBendDeg: side === "front" ? HOLD.top : HOLD.bottom,
-      });
-      next[j(side, "elbow")] = arm.elbow;
-      next[j(side, "wrist")] = arm.wrist;
-      short = add(short, mul(arm.short, 0.5));
-    }
-    held = add(held, short);
-    if (len(short) < 1e-9) break;
+  // Each hand's line on the handle and each elbow's side, as a batter's arm would take them.
+  const arms = SIDES.map((side) => {
+    const shoulder = p[j(side, "shoulder")];
+    const upper = distance(shoulder, p[j(side, "elbow")]);
+    const fore = distance(p[j(side, "elbow")], p[j(side, "wrist")]);
+    const grip = gripPoint(handle, d, side);
+    const arm = naturalArm({ shoulder, upper, fore, grip, dir: d, face, side, wristHint: near[j(side, "wrist")], elbowHint: near[j(side, "elbow")], preferred: pref[side], follow });
+    return { side, shoulder, upper, fore, hand: sub(grip, sub(arm.wrist, arm.short)), normal: arm.normal };
+  });
+  // Where an arm can't reach that far, the bat comes to the nearest place both hands can hold it: it is never let go.
+  const within = arms.map((a) => ({ c: add(a.shoulder, sub(a.hand, gripPoint([0, 0, 0], d, a.side))), r: (a.upper + a.fore) * ARM_REACH }));
+  const held = nearestInBoth(handle, within[0]!, within[1]!);
+  for (const a of arms) {
+    const wrist = sub(gripPoint(held, d, a.side), a.hand);
+    const r = twoBone(a.shoulder, a.upper, a.fore, wrist, cross(a.normal, sub(wrist, a.shoulder)));
+    next[j(a.side, "elbow")] = r.mid;
+    next[j(a.side, "wrist")] = r.end;
   }
+  // The blade turns with the hands that hold it, unless its face is known.
+  next.bat_face = face ?? faceFromHands(d, held, { front: next.front_wrist, back: next.back_wrist }) ?? batFrame(d).face;
   return { ...next, bat_handle: held, bat_toe: add(held, mul(d, BAT.handsToToe)) };
 }
-/** How much each elbow follows where it is now against the body's preference (0 to 1). */
-export const ELBOW_HINT = { front: 0.9, back: 0.4 } as const;
+/** How much of an arm's length holding a bat may use: the elbow never locks straight. */
+const ARM_REACH = 0.985;
+/** The point nearest `p` that is inside both balls (between them where they don't meet). */
+function nearestInBoth(p: V3, a: { c: V3; r: number }, b: { c: V3; r: number }): V3 {
+  const inside = (q: V3, o: { c: V3; r: number }) => distance(q, o.c) <= o.r + 1e-9;
+  if (inside(p, a) && inside(p, b)) return p;
+  for (const [o, other] of [[a, b], [b, a]] as const) {
+    const q = onSphere(o.c, o.r, p);
+    if (!inside(p, o) && inside(q, other)) return q;
+  }
+  return onTwoSpheres(a.c, a.r, b.c, b.r, p);
+}
 /**
  * The way each elbow prefers to bend, in the trunk's own frame (up the spine, along the shoulders
  * toward the front one, and the way the chest faces): the top elbow down and toward the bowler, the
@@ -219,9 +230,10 @@ export function elbowPreference(p: Pose): Record<"front" | "back", V3> {
 /** The rig's grip, as the editor has always exported it (`GRIP.top`, `bottom`, `hand`). */
 export { GRIP, BAT };
 export function withoutBat(p: Pose): Pose {
-  const { bat_handle: _h, bat_toe: _t, ...rest } = p;
+  const { bat_handle: _h, bat_toe: _t, bat_face: _f, ...rest } = p;
   void _h;
   void _t;
+  void _f;
   return rest as Pose;
 }
 
@@ -312,14 +324,23 @@ export function dragHandle(pose: Pose, handle: Handle, target: V3): Pose {
 
 /** How close the blade may come to a shin or thigh's line (body heights): a pad's or a thigh's half-thickness and the blade's. */
 export const LEG_CLEARANCE = 0.035;
+/** How far past a batter's own range (`ARM_RANGE`) a wrist or forearm may be drawn, degrees: some give, for a pose placed by hand. */
+export const ARM_GIVE = 20;
 /**
  * Whether a pose holds its bat as a batter can: the top hand's wrist above the bottom hand's along
- * the handle (the forearms not crossed), and the blade clear of both legs. True without a bat.
+ * the handle (the forearms not crossed), each hand on it, neither wrist nor forearm turned further than an arm turns,
+ * and the blade clear of both legs. True without a bat.
  */
 export function heldNaturally(p: Pose): boolean {
   const dir = batDirection(p);
   if (!dir || !p.bat_toe) return true;
   if (dot(sub(p.back_wrist, p.front_wrist), dir) <= 0) return false;
+  for (const side of SIDES) {
+    const grip = gripPoint(p.bat_handle!, dir, side);
+    const wrist = p[j(side, "wrist")];
+    if (Math.abs(distance(wrist, grip) - GRIP.hand) > 1e-6) return false;
+    if (armStrain({ shoulder: p[j(side, "shoulder")], elbow: p[j(side, "elbow")], wrist, grip, dir, side }) > ARM_GIVE) return false;
+  }
   const top = sub(p.bat_toe, mul(dir, BAT.blade));
   for (const side of SIDES)
     for (const [a, b] of [[j(side, "knee"), j(side, "ankle")], [j(side, "hip"), j(side, "knee")]] as const)
@@ -327,7 +348,7 @@ export function heldNaturally(p: Pose): boolean {
   return true;
 }
 /** Closest distance between segments ab and cd. */
-function segmentGap(a: V3, b: V3, c: V3, d: V3): number {
+export function segmentGap(a: V3, b: V3, c: V3, d: V3): number {
   const u = sub(b, a);
   const v = sub(d, c);
   const w = sub(a, c);
@@ -850,7 +871,8 @@ export function modelFromText(text: string, fill: (shot: TargetShot, moment: Mom
       const t = bat.toe ?? {};
       const dir: V3 = [num(t.forward) - num(h.forward), num(t.up) - num(h.up), num(t.across) - num(h.across)];
       if (!bat.handle || !bat.toe || !(Math.hypot(...dir) > 1e-6)) return { ok: false, problem: `"${m.id}": the bat needs a handle and a toe at different places.` };
-      const handle: V3 = [h.forward ?? (pose.front_wrist[0] + pose.back_wrist[0]) / 2, num(h.up), h.across ?? (pose.front_wrist[2] + pose.back_wrist[2]) / 2];
+      const inHands = holdPoint(pose);
+      const handle: V3 = [h.forward ?? inHands[0], num(h.up), h.across ?? inHands[2]];
       moments[m.id] = placeBat(pose, dir, handle);
     } else moments[m.id] = pose;
   }

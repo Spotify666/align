@@ -10,7 +10,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { Handle, Pose, V3 } from "@/engine/pose-model";
-import { mannequinParts, partsMovedBy, type Part, type Tone } from "@/lib/mannequin";
+import { mannequinParts, partsMovedBy, type Part, type Ring, type Tone } from "@/lib/mannequin";
 
 export interface Camera {
   /** viewBox width and height, the scale (viewBox units per body height) and the ground's y. */
@@ -29,15 +29,118 @@ export interface Camera {
 
 const v = (p: V3) => new THREE.Vector3(p[0], p[1], p[2]);
 
+/**
+ * A bat's blade at unit size (2 wide, 1 long from its shoulders to its toe, 2 deep): the shoulders
+ * widening from the handle, a hitting face hardly bowed (+z), thin edges, and a spine behind that
+ * swells toward the middle of the bat, so which way the face looks can be seen from any side.
+ */
+function bladeGeometry(): THREE.BufferGeometry {
+  // Along the blade: how wide it is, and how far the spine stands out behind.
+  const along = [[0, 0.42, 0.45], [0.035, 0.72, 0.5], [0.075, 0.94, 0.55], [0.12, 1, 0.6], [0.4, 1, 0.82], [0.62, 1, 1], [0.8, 1, 0.92], [0.95, 0.99, 0.6], [0.985, 0.93, 0.5], [1, 0.78, 0.42]] as const;
+  const slice = (w: number, back: number) => [[-w, 0.42], [-w * 0.5, 0.56], [0, 0.6], [w * 0.5, 0.56], [w, 0.42], [w, -0.12], [w * 0.55, -back * 0.55], [w * 0.16, -back], [-w * 0.16, -back], [-w * 0.55, -back * 0.55], [-w, -0.12]] as const;
+  const corners: THREE.Vector3[][] = along.map(([t, w, back]) => slice(w, back).map(([x, z]) => new THREE.Vector3(x, t - 0.5, z)));
+  const at: number[] = [];
+  const tri = (...q: THREE.Vector3[]) => q.forEach((c) => at.push(c.x, c.y, c.z));
+  for (let i = 0; i + 1 < corners.length; i++)
+    for (let k = 0; k < corners[i]!.length; k++) {
+      const n = (k + 1) % corners[i]!.length;
+      const [a, b, c, d] = [corners[i]![k]!, corners[i]![n]!, corners[i + 1]![n]!, corners[i + 1]![k]!];
+      tri(a, b, c);
+      tri(a, c, d);
+    }
+  for (const end of [corners[0]!, corners[corners.length - 1]!]) for (let k = 1; k + 1 < end.length; k++) tri(end[0]!, end[k]!, end[k + 1]!);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  g.computeVertexNormals(); // flat facets: a blade has edges
+  return g;
+}
+
+const ROUND = 32;
+const STEPS = 6; // skin rows between two slices
+/** A loft's skin: rows of points round each slice, placed by `placeLoft` whenever the pose changes. */
+function loftGeometry(slices: number): THREE.BufferGeometry {
+  const rows = slices * STEPS + 1;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(rows * ROUND * 3), 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(rows * ROUND * 3), 3));
+  const index: number[] = [];
+  for (let i = 0; i + 1 < rows; i++)
+    for (let k = 0; k < ROUND; k++) {
+      const [a, b] = [i * ROUND + k, i * ROUND + ((k + 1) % ROUND)];
+      index.push(a, b, a + ROUND, b, b + ROUND, a + ROUND);
+    }
+  g.setIndex(index);
+  return g;
+}
+// Round a slice, a little squarer than an oval, as a rib cage is: how far along its width and its
+// depth each point sits, and which way the skin runs there.
+const bow = (x: number) => Math.sign(x) * Math.abs(x) ** 0.85;
+const AROUND = Array.from({ length: ROUND }, (_, k) => {
+  const a = ((k + 0.5) / ROUND) * Math.PI * 2;
+  return [bow(Math.cos(a)), bow(Math.sin(a)), bow(Math.cos(a + 0.05)) - bow(Math.cos(a - 0.05)), bow(Math.sin(a + 0.05)) - bow(Math.sin(a - 0.05))] as const;
+});
+function placeLoft(m: THREE.Mesh, rings: Ring[], [from, to]: readonly [number, number]) {
+  const last = rings.length - 1;
+  const pos = (m.geometry.getAttribute("position") as THREE.BufferAttribute).array as Float32Array;
+  const nor = (m.geometry.getAttribute("normal") as THREE.BufferAttribute).array as Float32Array;
+  // One row: the slice there (its middle, width and depth) and how it changes along the part,
+  // smooth between the slices given (Catmull-Rom).
+  const row = new Float64Array(18);
+  for (let i = 0; i <= (to - from) * STEPS; i++) {
+    const u = from + i / STEPS;
+    const k = Math.min(last - 1, Math.floor(u));
+    const t = u - k;
+    const w = [(-t + 2 * t * t - t ** 3) / 2, (2 - 5 * t * t + 3 * t ** 3) / 2, (t + 4 * t * t - 3 * t ** 3) / 2, (t ** 3 - t * t) / 2];
+    const dw = [(-1 + 4 * t - 3 * t * t) / 2, (-10 * t + 9 * t * t) / 2, (1 + 8 * t - 9 * t * t) / 2, (3 * t * t - 2 * t) / 2];
+    row.fill(0);
+    for (let n = 0; n < 4; n++) {
+      const r = rings[Math.min(last, Math.max(0, k - 1 + n))]!;
+      for (let x = 0; x < 3; x++) {
+        row[x]! += w[n]! * r.c[x]!;
+        row[3 + x]! += w[n]! * r.w[x]!;
+        row[6 + x]! += w[n]! * r.d[x]!;
+        row[9 + x]! += dw[n]! * r.c[x]!;
+        row[12 + x]! += dw[n]! * r.w[x]!;
+        row[15 + x]! += dw[n]! * r.d[x]!;
+      }
+    }
+    for (let j = 0; j < ROUND; j++) {
+      const [cw, cd, dcw, dcd] = AROUND[j]!;
+      const at = (i * ROUND + j) * 3;
+      const [ax, ay, az] = [0, 1, 2].map((x) => row[3 + x]! * dcw + row[6 + x]! * dcd) as [number, number, number];
+      const [bx, by, bz] = [0, 1, 2].map((x) => row[9 + x]! + row[12 + x]! * cw + row[15 + x]! * cd) as [number, number, number];
+      let [nx, ny, nz] = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+      const [ox, oy, oz] = [0, 1, 2].map((x) => row[3 + x]! * cw + row[6 + x]! * cd) as [number, number, number];
+      const size = (Math.hypot(nx, ny, nz) || 1) * (nx * ox + ny * oy + nz * oz < 0 ? -1 : 1);
+      [nx, ny, nz] = [nx / size, ny / size, nz / size];
+      pos[at] = row[0]! + ox;
+      pos[at + 1] = row[1]! + oy;
+      pos[at + 2] = row[2]! + oz;
+      nor[at] = nx;
+      nor[at + 1] = ny;
+      nor[at + 2] = nz;
+    }
+  }
+  m.geometry.getAttribute("position").needsUpdate = true;
+  m.geometry.getAttribute("normal").needsUpdate = true;
+}
+
 /** A part's mesh, made once at unit size: a limb a unit-tall tapered cylinder, a box a unit cube, the rest unit spheres. */
 function makeMesh(part: Part, material: THREE.Material): THREE.Mesh {
   if (part.kind === "limb") return new THREE.Mesh(new THREE.CylinderGeometry(part.r2, part.r, 1, 20, 1), material);
+  if (part.kind === "blade") return new THREE.Mesh(bladeGeometry(), material);
+  if (part.kind === "loft") {
+    const m = new THREE.Mesh(loftGeometry(part.span![1] - part.span![0]), material);
+    m.frustumCulled = false; // its points move, its bounds are never read again
+    return m;
+  }
   if (part.kind === "box") return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
   return new THREE.Mesh(new THREE.SphereGeometry(1, part.kind === "ball" ? 20 : 24, part.kind === "ball" ? 14 : 18), material);
 }
 
 /** Moves and sizes a part's mesh to sit between its two points. */
 function placeMesh(m: THREE.Mesh, part: Part) {
+  if (part.kind === "loft") return placeLoft(m, part.rings!, part.span!);
   const a = v(part.a);
   const b = v(part.b);
   const axis = b.clone().sub(a);
@@ -55,6 +158,9 @@ function placeMesh(m: THREE.Mesh, part: Part) {
   } else if (part.kind === "limb") {
     m.position.copy(a.clone().add(b).multiplyScalar(0.5));
     m.scale.set(1, Math.max(length, 1e-4), 1);
+  } else if (part.kind === "blade") {
+    m.position.copy(a.clone().add(b).multiplyScalar(0.5));
+    m.scale.set(part.r, Math.max(length, 1e-4), part.depth ?? part.r);
   } else if (part.kind === "box") {
     m.position.copy(a.clone().add(b).multiplyScalar(0.5));
     m.scale.set(part.r * 2, Math.max(length, 1e-4), (part.depth ?? part.r) * 2);
@@ -101,7 +207,8 @@ export function createMannequinScene(el: HTMLElement): MannequinScene | null {
     shoe: mat(light ? 0xe4e0d8 : 0xf3f0ea, 0.5),
     sole: mat(0x26282b, 0.7),
     willow: mat(light ? 0xd8bf8a : 0xe7d1a2, 0.55),
-    grip: mat(0x22252a, 0.8),
+    // Dark, but lighter than the page behind it, so the handle joins the hands to the blade.
+    grip: mat(light ? 0x3a3f46 : 0x6b727b, 0.8),
     picked: mat(light ? 0xb54700 : 0xff6a00, 0.5),
   };
   const meshes = new Map<string, THREE.Mesh>();

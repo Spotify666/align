@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BAT, MODEL_JOINTS, MOMENTS, dragHandle, ground, placeBat, type Plane, type Pose, type V3 } from "@/engine/pose-model";
 import { starterBat, starterPose } from "@/lib/pose-models";
 import type { ModelPoint } from "@/engine/pose-model";
-import { startersFrom } from "@/lib/pose-starters";
+import { startersFrom, type SolvedHold } from "@/lib/pose-starters";
 import stored from "@/lib/pose-starters.json";
 import {
   FIGURE_FILES, TRACED_FIGURE_SCHEMA, batBones, bend, bind, bodyBones, figureFile, followFrom, plainBat, points3, restPoints, tracedPose, type TracedFigure, type TracedMoment,
@@ -12,6 +12,7 @@ import {
 // The shot-model figure traced from the owner's own clips (src/lib/traced-figure.ts): what the
 // files hold, that new models start from that real batter, and that the drawing follows the joints.
 
+const hold: SolvedHold = JSON.parse(readFileSync("public/art/motion-ffd-hold.json", "utf8"));
 const read = (path: string): TracedFigure => JSON.parse(readFileSync(`public${path}`, "utf8"));
 // Each traced file once (the front-foot defence's front view borrows the back-foot one).
 const figures = [...new Map(Object.values(FIGURE_FILES).flatMap((planes) => Object.entries(planes).map(([plane, s]) => [s.file, { shot: s.from, plane: plane as Plane, path: s.file }] as const))).values()].map((f) => ({ ...f, fig: read(f.path) }));
@@ -58,13 +59,17 @@ describe("the traced figures", () => {
 describe("a new model starts from the traced batter", () => {
   it("its stored poses are the traced ones (else run: node scripts/pose-starters.mjs > src/lib/pose-starters.json)", () => {
     const side = { front_foot_defence: read("/art/model-ffd-side.json"), back_foot_defence: read("/art/model-bfd-side.json") };
-    expect(JSON.parse(JSON.stringify(startersFrom(side, { back_foot_defence: read("/art/model-bfd-front.json") })))).toEqual(stored);
+    expect(JSON.parse(JSON.stringify(startersFrom(side, { back_foot_defence: read("/art/model-bfd-front.json") }, { front_foot_defence: hold })))).toEqual(stored);
   });
   it("takes a shot's depth only from its own footage: the front-foot defence never from the back-foot clip", () => {
     const ffd = read("/art/model-ffd-side.json");
     for (const m of MOMENTS) {
       const t = ffd.moments[m.id] ?? ffd.moments.contact!;
-      for (const k of MODEL_JOINTS) expect(stored.front_foot_defence[m.id].joints[k]![2], `${m.id} ${k}`).toBe(t.pose[k]![2]);
+      // The one hold that explains that same clip's tracing (scripts/trace/hold.py), at the same frame.
+      const own = hold.frames.find((f) => f.frame === t.frame)!;
+      for (const k of MODEL_JOINTS) expect(stored.front_foot_defence[m.id].joints[k]![2], `${m.id} ${k}`).toBeCloseTo(own.joints[k]![2]! * hold.scale, 3);
+      // Where it was filmed (forward and up) is the tracing's own.
+      for (const k of MODEL_JOINTS) for (const x of [0, 1] as const) expect(stored.front_foot_defence[m.id].joints[k]![x]).toBe(t.pose[k]![x]);
     }
   });
   it("stands on the ground, the bat in its traced direction", () => {

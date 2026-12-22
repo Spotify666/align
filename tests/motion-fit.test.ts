@@ -46,7 +46,11 @@ describe("the shared motion fit, on every take", () => {
       });
       it("keeps both hands on the bat's grip anchors, each wrist within its range", () => {
         expect(q.gripErrCm).toBeLessThan(0.01);
-        expect(q.wristBendMaxDeg).toBeLessThan(25);
+        // A take whose hands were solved from its own footage bends the bottom wrist back behind the
+        // handle, as a batter does (HOLD.bentBack), and neither wrist nor forearm goes past what an arm
+        // can do. The generated takes' wrists were never seen that well: they stay near the forearm's line.
+        expect(q.wristBendMaxDeg).toBeLessThan(take.batDir?.handle ? HOLD.bentBack : HOLD.bottom);
+        if (take.batDir?.handle) expect(q.armPastMaxDeg).toBeLessThan(10);
       });
       it("holds a planted heel or toe where it is planted, and nothing goes into the ground", () => {
         expect(q.plantedDriftCm).toBeLessThan(0.01);
@@ -177,7 +181,7 @@ describe("what a shot file decides, with nothing in the solver changed", () => {
           return (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180) / Math.PI;
         };
         expect(bend("front"), `${id} ${t}`).toBeLessThanOrEqual(HOLD.top + 0.5);
-        expect(bend("back"), `${id} ${t}`).toBeLessThanOrEqual(HOLD.bottom + 0.5);
+        expect(bend("back"), `${id} ${t}`).toBeLessThanOrEqual((fit.solvedHands ? HOLD.bentBack : HOLD.bottom) + 0.5);
       }
     }
   });

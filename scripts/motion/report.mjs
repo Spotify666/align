@@ -29,6 +29,7 @@ const cols = [
   ["bone spread %", (q) => f1(q.boneSpreadPct)],
   ["grip err cm", (q) => f1(q.gripErrCm)],
   ["wrist bend °", (q) => f1(q.wristBendMaxDeg)],
+  ["past an arm's range °", (q) => f1(q.armPastMaxDeg)],
   ["elbow/knee flips", (q) => `${q.elbowFlips}/${q.kneeFlips}`],
   ["palm flips", (q) => String(q.palmFlips)],
   ["planted drift cm", (q) => f1(q.plantedDriftCm)],

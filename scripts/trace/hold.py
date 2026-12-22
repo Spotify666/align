@@ -229,6 +229,14 @@ tilt *= np.interp(fr, [FRAMES[0], CONTACT - 3, CONTACT + 1, FRAMES[-1]], [1, 1, 
 
 BROAD = np.median(np.linalg.norm(X[:, 0] - X[:, 3], axis=1))
 LONG = np.median(np.linalg.norm((X[:, 0] + X[:, 3] - LEG[:, 0] - LEG[:, 3]) / 2, axis=1))
+# What a batter's wrist and forearm can do (degrees). The top wrist nearly straight, as the owner
+# approved; the bottom wrist bends back behind the handle, never forward; a forearm turns about 85
+# either way (AAOS: pronation 80, supination 80).
+TOP_WRIST = ((-5, 5), (-5, 5))
+BOTTOM_WRIST = ((0, 65), (-30, 20))
+TURN = (-80, 85)
+TURN_EASE = 120
+square_to = lambda a, axis: a - (a * axis).sum(1)[:, None] * axis
 V = 24  # a frame's unknowns: six arm joints, the handle point, the bat's angle, tilt and face
 unit = lambda a: a / np.linalg.norm(a, axis=-1, keepdims=True)
 deg = np.radians
@@ -255,6 +263,7 @@ def residuals(v):
     across = np.cross(d, n)
     r = []
     add = lambda x, sigma: r.append((x / sigma).ravel())
+    within = lambda x, lim, sigma: add(np.maximum(0, x - deg(lim[1])) + np.maximum(0, deg(lim[0]) - x), deg(sigma))
     # The arms where the clip shows them (depth is the pose model's guess: a weak pull), one length each.
     add(A[:, [1, 4], :2] - X[:, [1, 4], :2], 0.010)
     add(A[:, [2, 5], :2] - X[:, [2, 5], :2], 0.012)
@@ -286,7 +295,7 @@ def residuals(v):
     add((face - deg(70))[fr >= CONTACT], 0.10)
     # Each hand fixed on the bat (`hold`: how far round the handle its back is turned from the face),
     # its fingers crossing the handle, the wrist within its range.
-    for g, wrist, elbow, hold, most, sig, loose in ((-TOP, 2, 1, hold_top, 5, 0.012, 0.12), (BOTTOM, 5, 4, hold_bottom, 22, 0.02, 0.5)):
+    for g, wrist, elbow, hold, back, side in ((-TOP, 2, 1, hold_top, *TOP_WRIST), (BOTTOM, 5, 4, hold_bottom, *BOTTOM_WRIST)):
         f = P + d * g - A[:, wrist]
         add(np.linalg.norm(f, axis=1) - HAND, 0.0015)
         f = unit(f)
@@ -296,12 +305,19 @@ def residuals(v):
         add(np.maximum(0, 0.15 - (f * np.cross(flat, d)).sum(1)), 0.04)
         add(np.maximum(0, cross - np.cos(deg(38))), 0.03)
         add(np.maximum(0, np.cos(deg(120)) - cross), 0.03)
+        # The wrist: how far the hand is bent back (toward its own back) and sideways (toward the thumb).
         arm = unit(A[:, wrist] - A[:, elbow])
-        bend = (arm * f).sum(1)
-        add(np.maximum(0, np.cos(deg(most)) - bend), sig)
-        add(1 - bend, loose)
-        if wrist == 5:
-            add(np.maximum(0, -(arm * flat).sum(1)), 0.10)  # the bottom wrist gives back, not forward
+        thumb = unit(d - cross[:, None] * f)  # both thumbs lie toward the blade
+        palm = np.cross(thumb, f) if wrist == 5 else np.cross(f, thumb)
+        within(np.arctan2((arm * palm).sum(1), (arm * f).sum(1)), back, 3)
+        within(-np.arcsin(np.clip((arm * thumb).sum(1), -1, 1)), side, 3)
+        # The forearm: how far it is turned from the elbow's own bend (0: the thumb on the side of the
+        # upper arm). A forearm turns about 85 degrees either way and no further.
+        bend = unit(square_to(A[:, elbow - 1] - A[:, elbow], arm))
+        near = unit(square_to(thumb, arm))
+        turned = np.arctan2((near * np.cross(arm, bend)).sum(1), (near * bend).sum(1))
+        within(turned if wrist == 5 else -turned, TURN, 5)
+        add(turned, deg(TURN_EASE))
     # What the clip shows in front stays in front: the blade before the arms, body and legs, the hands
     # and forearms before the body.
     span = np.linspace(0, 1, 6)[None, :, None]
@@ -338,16 +354,17 @@ def residuals(v):
 # Where the search begins, tried side by side; the one that explains the clip best is kept (the
 # first way round the bat's face can turn is not always the right one): the face in the backlift and
 # at the ball (radians), how far the hands stand out in front (body heights), and when the face turns.
-STARTS = [(-1.0, 1.1, 0.12, 7, 1), (-1.2, 1.2, 0.0, 6, 2), (-1.3, 1.0, 0.08, 5, 2)]
+STARTS = [(-1.2, 1.2, 0.0, 6, 2, 0.0), (-1.3, 1.0, 0.08, 5, 2, 0.0), (-1.2, 1.2, 0.0, 6, 2, -0.1), (-1.2, 1.2, 0.0, 6, 2, 0.1), (-1.3, 1.0, 0.08, 5, 2, -0.12), (-1.3, 1.0, 0.08, 5, 2, 0.12)]
 
 
 def solve(start):
-    face0, face1, out, before, after = start
+    face0, face1, out, before, after, elbow = start
     P = np.zeros((N, 3))
     P[:, :2] = toe - TOE * np.stack([np.cos(angle), np.sin(angle)], 1)
     P[:, 2] = X[:, [2, 5], 2].mean(1) + out
     A = X.copy()
     A[:, [2, 5], 2] += out + 0.03
+    A[:, 4, 2] += elbow
     # The face open to the off side in the backlift, square at the ball.
     face = np.interp(fr, [FRAMES[0], CONTACT - before, CONTACT + after, FRAMES[-1]], [face0, face0, face1, face1])
     v0 = np.concatenate([np.concatenate([A.reshape(N, -1), P, angle[:, None], tilt[:, None], face[:, None]], 1).ravel(), [deg(12), deg(5), 0.172, 0.150, BROAD, LONG]])
@@ -378,7 +395,7 @@ def sheet(path, A, P, d, n):
             g += f'<polyline points="{pt(A[i, j])} {pt(A[i, j + 1])} {pt(A[i, j + 2])} {pt(P[i] + d[i] * grip)}" fill="none" stroke="{colour}" stroke-width="4"/>'
         x, y = to_px(P[i]) - cell / 2
         cells += f'<svg x="{k % 6 * cell}" y="{k // 6 * cell}" width="{cell}" height="{cell}" viewBox="{x:.1f} {y:.1f} {cell} {cell}"><rect x="{x:.1f}" y="{y:.1f}" width="{cell}" height="{cell}" fill="#fff" stroke="#999"/>{g}<text x="{x + 8:.1f}" y="{y + 30:.1f}" font-size="28">{cf}</text></svg>'
-    open(path, "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {6 * cell} {3 * cell}">{cells}</svg>')
+    open(path, "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{6 * cell}" height="{3 * cell}" viewBox="0 0 {6 * cell} {3 * cell}">{cells}</svg>')
 
 
 if __name__ == "__main__":

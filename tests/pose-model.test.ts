@@ -12,7 +12,9 @@ import {
 import { buildScene, semanticToJoint } from "@/engine/scene";
 import { decodeTracks } from "@/engine/tracks-codec";
 import { J, type CaptureObservation, type Handedness, type TargetShot } from "@/engine/types";
+import { armStrain, armTurn } from "@/engine/rig";
 import { asPose } from "@/lib/pose-starters";
+import { starterPose, withStarterBat } from "@/lib/pose-models";
 import { generatedPoses } from "./helpers/generated-poses";
 
 // A person's own model of a shot (src/engine/pose-model.ts): the geometry of placing joints,
@@ -327,21 +329,25 @@ describe("the bat (optional)", () => {
     expect(batDirection(q)![0]).toBeGreaterThan(batDirection(p)![0]);
   });
   it("is held as a batter holds it: both hands on the handle, the top hand just above the bottom one", () => {
+    // The poses the editor starts from, each with the bat as that batter held it.
     for (const shot of ["front_foot_defence", "back_foot_defence"] as const)
       for (const m of MOMENTS) {
-        const p = withBat(shot, m.id);
+        const p = withStarterBat(starterPose(shot, m.id), shot, m.id);
         // Each wrist a hand's length from its grip, the top hand's grip above the bottom's.
         for (const s of ["front", "back"] as const) expect(distance(p[`${s}_wrist`], gripOf(p, s)), `${shot} ${m.id} ${s}`).toBeCloseTo(GRIP.hand, 2);
         expect(onHandle(p, gripOf(p, "front")).t).toBeLessThan(onHandle(p, gripOf(p, "back")).t);
-        // The hand carries on the line of its forearm, bent only a little at the wrist.
+        // Neither forearm turned, nor wrist bent, past what a batter's can do (the owner, 2026-12-22:
+        // "check for the right forearm": it was turned 150 degrees from its elbow), the top wrist
+        // nearly straight as approved, and the bat in the hands, not at the wrists.
+        const dir = batDirection(p)!;
         for (const s of ["front", "back"] as const) {
-          const fore = [0, 1, 2].map((i) => p[`${s}_wrist`][i]! - p[`${s}_elbow`][i]!) as unknown as V3;
-          const hand = [0, 1, 2].map((i) => gripOf(p, s)[i]! - p[`${s}_wrist`][i]!) as unknown as V3;
-          const cos = (fore[0] * hand[0] + fore[1] * hand[1] + fore[2] * hand[2]) / (Math.hypot(...fore) * Math.hypot(...hand));
-          expect(Math.acos(Math.min(1, cos)) * (180 / Math.PI), `${shot} ${m.id} ${s} wrist bend`).toBeLessThan(25);
+          const arm = { shoulder: p[`${s}_shoulder`], elbow: p[`${s}_elbow`], wrist: p[`${s}_wrist`], grip: gripOf(p, s), dir, side: s };
+          expect(armStrain(arm), `${shot} ${m.id} ${s}`).toBeLessThan(6);
+          expect(Math.abs(armTurn(arm).turn), `${shot} ${m.id} ${s}`).toBeLessThan(92);
         }
-        // The bottom elbow below its shoulder, as a batter's is.
-        expect(p.back_elbow[1]).toBeLessThan(p.back_shoulder[1]);
+        expect(Math.abs(armTurn({ shoulder: p.front_shoulder, elbow: p.front_elbow, wrist: p.front_wrist, grip: gripOf(p, "front"), dir, side: "front" }).back)).toBeLessThan(15);
+        // The bottom elbow no higher than its shoulder, or than the clip shows it at the top of the backlift.
+        expect(p.back_elbow[1]).toBeLessThan(Math.max(p.back_shoulder[1], starterPose(shot, m.id).back_elbow[1]));
       }
   });
   it("is kept by grounding and by the batter's own lengths, and can be taken away", () => {
