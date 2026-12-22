@@ -167,6 +167,22 @@ longer of its two measures (foreshortening only shortens). Contact: 132° and 11
 the clip 3.8/12.3 → 3.7/11.4 cm (mean/max). Two-camera takes keep each side as measured: every one
 of them is unchanged (`node scripts/motion/report.mjs`, before and after). Test: `tests/motion-fit.test.ts`.
 
+## An arm's range, and the real take's hold (2026-12-22)
+
+`armTurn` measures a wrist's bend back and sideways and how far the forearm is turned from its elbow's own
+bend; `ARM_RANGE` is what an arm can do (a forearm about 85 degrees either way). The real take's arms and bat are
+solved from its tracing within it (`scripts/trace/hold.py`, docs/16); `solvedHands` tells the fit to keep that
+hold, between frames too. `node scripts/motion/report.mjs` has a column for it, "past an arm's range":
+
+| Take | | Bone spread % | Wrist bend ° | Past an arm's range ° | Planted drift cm | Evidence mean / worst cm |
+|---|---|---|---|---|---|---|
+| real FFD | before (as tracked) | 17.1 | 25.0 | 25.0 | 7.4 | 2.0 / 23.6 |
+| | after | 0.0 | 68.1 | 8.8 | 0.0 | 2.2 / 17.5 |
+
+(The bottom wrist bends back behind the handle, as a batter's does: up to 65 degrees is in range.) The table
+above is the 2026-11-18 build's; the generated takes' figures are within 0.2 cm of it, and their forearms still
+go up to 100 degrees past the range, as their own generated movement does.
+
 ## Not done, not verified, and why
 
 - **MyoSuite and Brave**: the MyoSuite demo, its model pages and the paper could not be opened

@@ -8,10 +8,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FEATURES, HANDLE_LABEL, MOMENTS, SEGMENT_LABEL, STRICTNESS,
-  dragHandle, ground, handlePoint, handlesOf, measuresOf, modelToText, pelvisOf, placeBat, planesOf, segments, valueInWords, withSegments, withoutBat,
+  dragHandle, ground, handlePoint, handlesOf, measuresOf, modelToText, pelvisOf, planesOf, segments, valueInWords, withSegments, withoutBat,
   type Handle, type MomentId, type Pose, type PoseModel, type Segments, type V3,
 } from "@/engine/pose-model";
-import { chooseModel, chosenModelId, saveModel, starterBat, starterPose } from "@/lib/pose-models";
+import { chooseModel, chosenModelId, saveModel, starterPose, withStarterBat } from "@/lib/pose-models";
 import { DeleteModel } from "./delete-model";
 import { figureFile, type TracedFigure, type TracedMoment } from "@/lib/traced-figure";
 import { loadProfile } from "@/lib/store";
@@ -89,11 +89,11 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
   const has = !!model.moments[moment];
   const hasBat = !!model.moments.contact.bat_toe;
   /** A new moment's pose, holding a bat when the model has one. */
-  const start = (p: Pose, id: MomentId) => (hasBat && !p.bat_toe ? placeBat(p, starterBat(model.shot, id)) : p);
+  const start = (p: Pose, id: MomentId) => (hasBat && !p.bat_toe ? withStarterBat(p, model.shot, id) : p);
   const toggleBat = () => {
     remember(model.moments);
     const next = Object.fromEntries(
-      Object.entries(model.moments).map(([id, p]) => [id, hasBat ? withoutBat(p as Pose) : placeBat(p as Pose, starterBat(model.shot, id as MomentId))]),
+      Object.entries(model.moments).map(([id, p]) => [id, hasBat ? withoutBat(p as Pose) : withStarterBat(p as Pose, model.shot, id as MomentId)]),
     ) as PoseModel["moments"];
     change({ moments: next });
     if (hasBat && selected === "bat_toe") setSelected(null);

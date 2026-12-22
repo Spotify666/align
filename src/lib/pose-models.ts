@@ -3,7 +3,8 @@
 // be checked against. Small (a few kilobytes each), so they live in localStorage beside the
 // profile. Nothing here is sent anywhere.
 
-import { MODEL_JOINTS, POSE_MODEL_SCHEMA, STRICTNESS, ground, modelFromText, type ModelAngles, type MomentId, type Pose, type PoseModel, type V3 } from "@/engine/pose-model";
+import { MODEL_JOINTS, POSE_MODEL_SCHEMA, STRICTNESS, ground, handsOf, modelFromText, placeBat, type ModelAngles, type MomentId, type Pose, type PoseModel, type V3 } from "@/engine/pose-model";
+import { add, perpTo, unit } from "@/engine/rig";
 import type { Handedness, TargetShot } from "@/engine/types";
 import starters from "./pose-starters.json";
 import type { Starters } from "./pose-starters";
@@ -19,6 +20,14 @@ export function starterPose(shot: TargetShot, moment: MomentId): Pose {
 }
 /** Which way that batter's bat pointed (hands to toe), for a bat added to a model. */
 export const starterBat = (shot: TargetShot, moment: MomentId): V3 => STARTERS[shot][moment].bat;
+/** A pose given a bat, held as that batter held it at that moment: where it sat in the hands and which way its face looked, where the clip gave them. */
+export function withStarterBat(p: Pose, shot: TargetShot, moment: MomentId): Pose {
+  const { bat, hold } = STARTERS[shot][moment];
+  if (!hold) return placeBat(p, bat);
+  const wrists = handsOf(p);
+  const near = { ...p, ...Object.fromEntries(Object.entries(hold.arms).map(([k, by]) => [k, add(p[k as keyof Pose]!, by)])) };
+  return placeBat(p, bat, add(wrists, hold.at), unit(perpTo(hold.face, unit(bat)!)), near);
+}
 
 const newId = () => `pm_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 

@@ -21,7 +21,7 @@
 
 import { elbowPreference, type Pose } from "@/engine/pose-model";
 import {
-  BAT, GRIP, HOLD, add, armToGrip, onSphere, onTwoSpheres, batFrame, distance, gripPoint, holds, len, lerp, mid, mul, slerpDir, sub, twoBone, unit,
+  BAT, GRIP, HOLD, add, armToGrip, carry, cross, handleInHands, onSphere, onTwoSpheres, batFrame, distance, gripPoint, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
   type GripState, type V3,
 } from "@/engine/rig";
 import type { SemanticJoint } from "@/engine/scene";
@@ -50,6 +50,10 @@ export const FIT = {
   groundH: 0.03,
   /** …and still below this speed (body heights per second: about 0.5 m/s, well under a stride's). */
   stillV: 0.3,
+  /** One camera's take, its depth a guess: speed read in the picture only, where a dragged toe (the owner's back foot, 0.12 a second) is told from a planted one. */
+  stillFlatV: 0.08,
+  /** A foot leaves the spot it was planted on, and arrives at the next, over this long (s). */
+  leaveS: 0.12,
   /** A contact state lasts at least this long (s), so one noisy frame never plants or lifts a foot. */
   minStateS: 0.06,
 } as const;
@@ -76,6 +80,8 @@ export type Targets = Record<SemanticJoint, Target>;
 interface BatTarget {
   handle: V3 | null;
   dir: V3 | null;
+  /** The way the hitting face looks, when the take knows it. */
+  face: V3 | null;
 }
 interface Anchors {
   heel: V3 | null;
@@ -86,6 +92,8 @@ export interface Fitted {
   take: Pick<Take, "id" | "label" | "shot" | "battingSide" | "provenance" | "events" | "statureM">;
   shot: Shot;
   times: number[];
+  /** Which side of each impact a frame is on: nothing is smoothed or joined across one. */
+  stretch: number[];
   poses: Pose[];
   lengths: Lengths;
   normals: Normals[];
@@ -100,7 +108,9 @@ export interface Fitted {
   depth: "triangulated" | "measured" | "estimated";
   /** The bat's across direction, and its roll (the face): seen, or the rig's estimate. */
   batDepth: "measured" | "unobserved";
-  batRoll: "unobserved";
+  batRoll: "read" | "unobserved";
+  /** The hands were solved from the take's own footage, not placed by the rig (`batDir.handle`). */
+  solvedHands: boolean;
   /** Per view: how far the fitted joints land from where that camera saw them (pixels). */
   reprojection: Array<{ camera: string; label: string; meanPx: number; maxPx: number; n: number }>;
 }
@@ -137,6 +147,7 @@ export function evidence(take: Take): { raw: Targets[]; bat: BatTarget[]; depth:
     raw.push(t);
     let handle: V3 | null = null;
     let dir: V3 | null = null;
+    let face: V3 | null = null;
     const vb = views.filter((v) => v.bat);
     if (vb.length >= 2) {
       const tri = (key: "handle" | "toe") =>
@@ -154,8 +165,14 @@ export function evidence(take: Take): { raw: Targets[]; bat: BatTarget[]; depth:
       }
     }
     const d = take.batDir?.dir[f];
-    if (!dir && d) dir = unit([d[0], d[1], d[2]]);
-    bat.push({ handle, dir });
+    if (!dir && d) {
+      dir = unit([d[0], d[1], d[2]]);
+      const h = take.batDir!.handle?.[f];
+      const n = take.batDir!.face?.[f];
+      if (h) handle = scale([h[0], h[1], h[2]]);
+      if (n) face = unit([n[0], n[1], n[2]]);
+    }
+    bat.push({ handle, dir, face });
   }
   const depth = views.length >= 2 ? "triangulated" : take.points?.depth === "measured" ? "measured" : "estimated";
   const batDepth = (views.filter((v) => v.bat).length >= 2) || take.batDir?.depth === "measured" ? "measured" : "unobserved";
@@ -167,19 +184,24 @@ export function wristFromGrip(grip: V3, elbow: V3): V3 {
   return sub(grip, mul(unit(sub(grip, elbow)) ?? ([0, -1, 0] as V3), GRIP.hand));
 }
 
+/** Where the bat's handle is when only the arms were seen. */
+const inHands = (t: Record<SemanticJoint, { p: V3 }>): V3 =>
+  handleInHands({ front: { elbow: t.front_elbow.p, wrist: t.front_wrist.p }, back: { elbow: t.back_elbow.p, wrist: t.back_wrist.p } });
+
 // ---------- 2. One skeleton ----------
 
-function weightedMedian(xs: Array<[number, number]>): number {
+/** The value with `share` of the weight at or below it (a half: the median). */
+function weightedMedian(xs: Array<[number, number]>, share = 0.5): number {
   const s = xs.filter(([, w]) => w > 0).sort((a, b) => a[0] - b[0]);
   const total = s.reduce((a, [, w]) => a + w, 0);
   let acc = 0;
   for (const [x, w] of s) {
     acc += w;
-    if (acc >= total / 2) return x;
+    if (acc >= total * share) return x;
   }
   return s.length ? s[s.length - 1]![0] : 0;
 }
-function boneLength(raw: Targets[], f: (t: Targets) => [Target, Target] | null): number {
+function boneLength(raw: Targets[], f: (t: Targets) => [Target, Target] | null, share = 0.5): number {
   const xs: Array<[number, number]> = [];
   for (const t of raw) {
     const pair = f(t);
@@ -187,7 +209,7 @@ function boneLength(raw: Targets[], f: (t: Targets) => [Target, Target] | null):
     const w = Math.min(pair[0].c, pair[1].c);
     if (w >= FIT.seenConf) xs.push([distance(pair[0].p, pair[1].p), w]);
   }
-  return weightedMedian(xs);
+  return weightedMedian(xs, share);
 }
 const midT = (a: Target, b: Target): Target => (a && b ? { p: mid(a.p, b.p), c: Math.min(a.c, b.c) } : null);
 
@@ -197,10 +219,14 @@ export function fitLengths(raw: Targets[], depth: Fitted["depth"] = "estimated")
   // A short arm has to straighten to reach the bat while the other stays bent, so the arms couldn't
   // bend together as a batter's do (at contact 148° against 118°; the clip itself shows 123° and
   // 130°). A person's left and right limbs are one length, so there each pair takes the longer of
-  // its two measures (foreshortening only ever shortens). Seen by two cameras, each side is
-  // measured as it is and kept.
+  // its two measures (foreshortening only ever shortens). For the same reason a limb there is as
+  // long as it reads when seen longest (nine tenths of its readings are shorter), not as it reads in
+  // the middle: the owner's back leg, straight in the stride, is 8% longer than its median reading,
+  // and held to the median it pulled the hips down 6 cm to reach its own foot. Seen by two cameras,
+  // each side is measured as it is and kept.
+  const share = depth === "estimated" ? 0.9 : 0.5;
   const per = (a: string, b: string) => {
-    const m = Object.fromEntries(SIDES.map((s) => [s, boneLength(raw, (t) => [t[J(s, a)], t[J(s, b)]])])) as Record<Side, number>;
+    const m = Object.fromEntries(SIDES.map((s) => [s, boneLength(raw, (t) => [t[J(s, a)], t[J(s, b)]], share)])) as Record<Side, number>;
     if (depth !== "estimated") return m;
     const v = Math.max(m.front, m.back);
     return { front: v, back: v };
@@ -269,22 +295,24 @@ function smoothTargets(times: number[], stretch: number[], raw: Targets[]): Targ
 
 // ---------- 4. The feet ----------
 
-function footStates(times: number[], t: Targets[]): Record<Side, FootState[]> {
+/** `flat`: the depth is one camera's guess, so a foot is still when it is still in the picture (its guessed depth wanders by a foot's length while it stands). */
+function footStates(times: number[], t: Targets[], flat: boolean): Record<Side, FootState[]> {
   const out = {} as Record<Side, FootState[]>;
   for (const s of SIDES) {
     const speed = (j: SemanticJoint, f: number) => {
       const a = t[Math.max(0, f - 1)]![j];
       const b = t[Math.min(t.length - 1, f + 1)]![j];
       const dt = times[Math.min(t.length - 1, f + 1)]! - times[Math.max(0, f - 1)]!;
-      return a && b && dt > 0 ? distance(a.p, b.p) / dt : Infinity;
+      return a && b && dt > 0 ? len([b.p[0] - a.p[0], b.p[1] - a.p[1], flat ? 0 : b.p[2] - a.p[2]]) / dt : Infinity;
     };
     const raw: FootState[] = t.map((x, f) => {
       const heel = x[J(s, "heel")];
       const toe = x[J(s, "foot")];
       const heelDown = !!heel && heel.p[1] < FIT.groundH;
       const toeDown = !!toe && toe.p[1] < FIT.groundH;
-      const heelStill = heelDown && speed(J(s, "heel"), f) < FIT.stillV;
-      const toeStill = toeDown && speed(J(s, "foot"), f) < FIT.stillV;
+      const still = flat ? FIT.stillFlatV : FIT.stillV;
+      const heelStill = heelDown && speed(J(s, "heel"), f) < still;
+      const toeStill = toeDown && speed(J(s, "foot"), f) < still;
       if (heelStill && toeStill) return "planted";
       if (toeStill) return "pivot";
       if (heelStill) return "heel";
@@ -332,6 +360,40 @@ function footAnchors(t: Targets[], feet: Record<Side, FootState[]>): Array<Recor
   return out;
 }
 
+/**
+ * A planted foot stands on one spot while its sightings wander round it. Where it leaves that spot
+ * (or arrives), the moving foot carries the difference and lets it go over `FIT.leaveS`, so neither
+ * the foot nor the hips over it jump. Until 2026-12-22 they did, by up to 6 cm in one frame.
+ */
+function joinFeet(times: number[], t: Targets[], anchors: Array<Record<Side, Anchors>>): Targets[] {
+  const out = t.map((x) => ({ ...x }));
+  for (const s of SIDES) {
+    const gap = (f: number): V3 | null => {
+      const a = anchors[f]![s];
+      const pairs = ([["heel", "heel"], ["toe", "foot"]] as const).flatMap(([k, j]) => (a[k] && t[f]![J(s, j)] ? [sub(a[k]!, t[f]![J(s, j)]!.p)] : []));
+      return pairs.length ? mul(pairs.reduce((p, q) => add(p, q), [0, 0, 0] as V3), 1 / pairs.length) : null;
+    };
+    const gaps = t.map((_, f) => gap(f));
+    t.forEach((_, f) => {
+      if (gaps[f]) return;
+      let carry_: V3 = [0, 0, 0];
+      for (const step of [-1, 1]) {
+        let g = f + step;
+        while (g >= 0 && g < t.length && !gaps[g]) g += step;
+        const from = gaps[g];
+        const u = from ? Math.abs(times[g]! - times[f]!) / FIT.leaveS : 1;
+        if (from && u < 1) carry_ = add(carry_, mul(from, (1 + Math.cos(Math.PI * u)) / 2));
+      }
+      for (const part of ["ankle", "heel", "foot"]) {
+        const j = J(s, part);
+        const q = t[f]![j];
+        if (q) out[f]![j] = { p: add(q.p, carry_), c: q.c };
+      }
+    });
+  }
+  return out;
+}
+
 // ---------- 5. One frame ----------
 
 /** Puts a foot point `length` from the ankle toward its target, never below the ground. */
@@ -354,6 +416,34 @@ export interface FrameInput {
   prev: Normals | null;
   /** A pose to fall back on for a joint with no sighting (the previous frame's). */
   fallback: Pose | null;
+  /** The targets' depth is one camera's guess: a knee is placed where the picture shows it. */
+  flat?: boolean;
+  /** The take's own hands were solved (`batDir.handle`): its bottom wrist bends back as far as it does. */
+  solvedHands?: boolean;
+}
+
+/** How much a guessed depth counts beside the picture when a knee is placed (a pull, so it never hops from side to side). */
+const GUESSED = 0.3;
+/**
+ * Which way a leg bends when its depth is a guess: of the places the knee can be (a circle round the
+ * line from the hip to the ankle), the one that looks nearest to where the picture shows it.
+ */
+function kneeInPicture(hip: V3, thigh: number, shin: number, ankle: V3, seen: V3): V3 {
+  const axis = unit(sub(ankle, hip)) ?? ([0, -1, 0] as V3);
+  const d = Math.min(distance(hip, ankle), thigh + shin - 1e-6);
+  const x = (thigh * thigh - shin * shin + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(thigh * thigh - x * x, 0));
+  const centre = add(hip, mul(axis, x));
+  const u = unit(perpTo([1, 0, 0], axis)) ?? ([0, 0, 1] as V3);
+  const v = cross(axis, u);
+  const off = (a: number) => {
+    const q = sub(add(centre, add(mul(u, h * Math.cos(a)), mul(v, h * Math.sin(a)))), seen);
+    return q[0] * q[0] + q[1] * q[1] + (GUESSED * q[2]) ** 2;
+  };
+  let best = 0;
+  for (let i = 1; i < 36; i++) if (off((i * Math.PI) / 18) < off(best)) best = (i * Math.PI) / 18;
+  for (let step = Math.PI / 36; step > 1e-4; step /= 2) for (const a of [best - step, best + step]) if (off(a) < off(best)) best = a;
+  return add(mul(u, Math.cos(best)), mul(v, Math.sin(best)));
 }
 
 /** Solves one frame on the rig: every length held, the feet on their anchors, the hands on the bat. */
@@ -424,7 +514,7 @@ export function solveFrame(L: Lengths, x: FrameInput): { pose: Pose; normals: No
     const footDir = unit(sub(toeGoal[s], heelGoal[s])) ?? ([1, 0, 0] as V3);
     const seen = unit(sub(t[J(s, "knee")].p, hip));
     const w = Math.min(1, t[J(s, "knee")].c);
-    const pole = add(mul(seen ?? footDir, w), mul(footDir, 1 - w));
+    const pole = x.flat && seen ? kneeInPicture(hip, L.thigh[s], L.shin[s], ankleGoal[s], t[J(s, "knee")].p) : add(mul(seen ?? footDir, w), mul(footDir, 1 - w));
     const r = twoBone(hip, L.thigh[s], L.shin[s], ankleGoal[s], pole, x.prev?.knee[s] ?? null);
     p[J(s, "knee")] = r.mid;
     p[J(s, "ankle")] = r.end;
@@ -453,7 +543,7 @@ export function solveFrame(L: Lengths, x: FrameInput): { pose: Pose; normals: No
     const d = unit(dir)!;
     const holding = SIDES.filter((s) => holds(x.grip, s));
     for (const s of SIDES) if (!holding.includes(s)) free(s);
-    let handle = x.bat.handle ?? mid(t.front_wrist.p, t.back_wrist.p);
+    let handle = x.bat.handle ?? inHands(t);
     for (let i = 0; i < 40; i++) {
       let short: V3 = [0, 0, 0];
       for (const s of holding) {
@@ -468,7 +558,7 @@ export function solveFrame(L: Lengths, x: FrameInput): { pose: Pose; normals: No
           preferred: pref[s],
           prevNormal: x.prev?.elbow[s] ?? null,
           // The top hand (the front arm's) firm with a straight wrist, the bottom hand loose.
-          maxBendDeg: s === "front" ? HOLD.top : HOLD.bottom,
+          maxBendDeg: s === "front" ? HOLD.top : x.solvedHands ? HOLD.bentBack : HOLD.bottom,
         });
         p[J(s, "elbow")] = arm.elbow;
         p[J(s, "wrist")] = arm.wrist;
@@ -478,10 +568,10 @@ export function solveFrame(L: Lengths, x: FrameInput): { pose: Pose; normals: No
       handle = add(handle, short);
       if (len(short) < 1e-9) break;
     }
-    out = { ...pose, bat_handle: handle, bat_toe: add(handle, mul(d, BAT.handsToToe)) };
+    out = { ...pose, bat_handle: handle, bat_toe: add(handle, mul(d, BAT.handsToToe)), bat_face: batFrame(d, x.bat.face).face };
   } else {
     for (const s of SIDES) free(s);
-    out = dir && x.bat.handle ? { ...pose, bat_handle: x.bat.handle, bat_toe: add(x.bat.handle, mul(unit(dir)!, BAT.handsToToe)) } : { ...pose };
+    out = dir && x.bat.handle ? { ...pose, bat_handle: x.bat.handle, bat_toe: add(x.bat.handle, mul(unit(dir)!, BAT.handsToToe)), bat_face: batFrame(dir, x.bat.face).face } : { ...pose };
   }
   return { pose: out, normals, inferred };
 }
@@ -511,6 +601,30 @@ export function phaseAt(shot: Shot, take: Pick<Take, "events" | "times">, t: num
   return found;
 }
 
+/**
+ * The bat's face through the take when it wasn't seen: toward the bowler as the bat meets the ball
+ * (the first impact; with none, at rest), and from there carried along by the swing with no twist
+ * of its own, so it never turns faster than the bat does.
+ */
+function carriedFaces(dirs: Array<V3 | null>, from: number): Array<V3 | null> {
+  const out: Array<V3 | null> = dirs.map(() => null);
+  const known = dirs.map((d, i) => (d ? i : -1)).filter((i) => i >= 0);
+  if (!known.length) return out;
+  const start = known.reduce((a, b) => (Math.abs(b - from) < Math.abs(a - from) ? b : a));
+  const d0 = dirs[start]!;
+  const toBowler = perpTo([1, 0, 0], d0);
+  out[start] = len(toBowler) > 0.3 ? unit(toBowler) : restFace(d0);
+  for (const step of [1, -1]) {
+    let last = start;
+    for (let i = start + step; i >= 0 && i < dirs.length; i += step) {
+      if (!dirs[i]) continue;
+      out[i] = unit(perpTo(carry(out[last]!, dirs[last]!, dirs[i]!), dirs[i]!));
+      last = i;
+    }
+  }
+  return out;
+}
+
 /** Fits a take of any shot. Throws only on a take that names another shot or lacks a shot's event. */
 export function fitTake(take: Take, shot: Shot): Fitted {
   if (take.shot !== shot.shot) throw new Error(`take ${take.id} is a ${take.shot}, not a ${shot.shot}`);
@@ -519,11 +633,18 @@ export function fitTake(take: Take, shot: Shot): Fitted {
   const times = take.times;
   const stretch = stretches(times, shot.impacts.map((id) => eventTime(take, id)!).filter((x) => x !== undefined));
   const L = fitLengths(raw, depth);
-  const targets = smoothTargets(times, stretch, raw);
-  const handles = smoothSeries(times, stretch, bat.map((b) => (b.handle ? { v: [...b.handle], c: 1 } : null)), FIT.smoothS);
-  const dirs = smoothSeries(times, stretch, bat.map((b) => (b.dir ? { v: [...b.dir], c: 1 } : null)), FIT.smoothS);
-  const feet = footStates(times, targets);
-  const anchors = footAnchors(targets, feet);
+  const smooth = take.smoothed ? raw : smoothTargets(times, stretch, raw);
+  const along = (key: keyof BatTarget): Array<V3 | null> =>
+    take.smoothed ? bat.map((b) => b[key]) : smoothSeries(times, stretch, bat.map((b) => (b[key] ? { v: [...b[key]!], c: 1 } : null)), FIT.smoothS).map((x) => (x ? (x.v as unknown as V3) : null));
+  const handles = along("handle");
+  const dirs = along("dir").map((d) => (d ? unit(d) : null));
+  const read = bat.some((b) => b.face);
+  const impact = shot.impacts.map((id) => eventTime(take, id)!).filter((x) => x !== undefined)[0];
+  const faces = read ? along("face") : carriedFaces(dirs, impact === undefined ? 0 : frameAt(times, impact).i);
+  const flat = depth === "estimated";
+  const feet = footStates(times, smooth, flat);
+  const anchors = footAnchors(smooth, feet);
+  const targets = joinFeet(times, smooth, anchors);
   const poses: Pose[] = [];
   const normals: Normals[] = [];
   const inferred: SemanticJoint[][] = [];
@@ -532,11 +653,13 @@ export function fitTake(take: Take, shot: Shot): Fitted {
     const g = gripAt(shot, take, times[f]!);
     const r = solveFrame(L, {
       targets: targets[f]!,
-      bat: { handle: handles[f] ? (handles[f]!.v as unknown as V3) : null, dir: dirs[f] ? unit(dirs[f]!.v as unknown as V3) : null },
+      bat: { handle: handles[f]!, dir: dirs[f]!, face: faces[f]! },
       grip: g,
       anchors: anchors[f]!,
       prev: normals[f - 1] ?? null,
       fallback: poses[f - 1] ?? null,
+      flat,
+      solvedHands: !!take.batDir?.handle,
     });
     poses.push(r.pose);
     normals.push(r.normals);
@@ -561,6 +684,7 @@ export function fitTake(take: Take, shot: Shot): Fitted {
     take: { id: take.id, label: take.label, shot: take.shot, battingSide: take.battingSide, provenance: take.provenance, events: take.events, statureM: take.statureM },
     shot,
     times,
+    stretch,
     poses,
     lengths: L,
     normals,
@@ -571,7 +695,8 @@ export function fitTake(take: Take, shot: Shot): Fitted {
     inferred,
     depth,
     batDepth,
-    batRoll: "unobserved",
+    batRoll: read ? "read" : "unobserved",
+    solvedHands: !!take.batDir?.handle,
     reprojection,
   };
 }
@@ -594,21 +719,44 @@ export function frameAt(times: number[], t: number): { i: number; k: number } {
 }
 
 /**
- * The fitted pose at any time, between frames too: the two nearest solved poses blended and solved
- * again on the rig (every length, the grip and the planted feet held), the bat turned between them
- * on the shortest arc. The same solve as the fit: what is played is what was fitted.
+ * A value between two fitted frames, along a smooth curve through the frames either side (a cubic
+ * on the real frame times), never reaching across an impact. Straight lines between frames
+ * (until 2026-12-22) held one speed for a frame and jumped to the next: the bat's turn changed by
+ * over 100 degrees a second in one step, 30 times a second, which reads as a judder.
+ */
+function curve(times: number[], stretch: number[], i: number, k: number, at: (f: number) => V3 | null): V3 | null {
+  const a = at(i);
+  const b = at(i + 1);
+  if (!a || !b) return a ?? b;
+  const h = times[i + 1]! - times[i]!;
+  const slope = (f: number): V3 => {
+    const same = (g: number) => g >= 0 && g < times.length && stretch[g] === stretch[f] && at(g) !== null;
+    const lo = same(f - 1) ? f - 1 : f;
+    const hi = same(f + 1) ? f + 1 : f;
+    return hi > lo ? mul(sub(at(hi)!, at(lo)!), 1 / (times[hi]! - times[lo]!)) : mul(sub(b, a), 1 / h);
+  };
+  const [k2, k3] = [k * k, k * k * k];
+  return add(
+    add(mul(a, 2 * k3 - 3 * k2 + 1), mul(b, 3 * k2 - 2 * k3)),
+    add(mul(slope(i), h * (k3 - 2 * k2 + k)), mul(slope(i + 1), h * (k3 - k2))),
+  );
+}
+
+/**
+ * The fitted pose at any time, between frames too: the solved poses joined by a smooth curve
+ * (`curve`) and solved again on the rig (every length, the grip and the planted feet held). The
+ * same solve as the fit: what is played is what was fitted.
  */
 export function poseAt(fit: Fitted, t: number): { pose: Pose; normals: Normals; grip: GripState; feet: Record<Side, FootState> } {
   const { i, k } = frameAt(fit.times, t);
   const a = fit.poses[i]!;
   const feet = { front: fit.feet.front[i]!, back: fit.feet.back[i]! };
   if (k < 1e-9 || i === fit.times.length - 1) return { pose: a, normals: fit.normals[i]!, grip: fit.grip[i]!, feet };
-  const b = fit.poses[i + 1]!;
-  const targets = Object.fromEntries(JOINTS.map((j) => [j, { p: lerp(a[j], b[j], k), c: 1 }])) as Targets;
-  const dirA = a.bat_handle && a.bat_toe ? sub(a.bat_toe, a.bat_handle) : null;
-  const dirB = b.bat_handle && b.bat_toe ? sub(b.bat_toe, b.bat_handle) : null;
-  const dir = dirA && dirB ? slerpDir(dirA, dirB, k) : dirA ?? dirB;
-  const handle = a.bat_handle && b.bat_handle ? lerp(a.bat_handle, b.bat_handle, k) : a.bat_handle ?? null;
+  const between = (at: (p: Pose) => V3 | undefined) => curve(fit.times, fit.stretch, i, k, (f) => at(fit.poses[f]!) ?? null);
+  const targets = Object.fromEntries(JOINTS.map((j) => [j, { p: between((p) => p[j])!, c: 1 }])) as Targets;
+  const dir = between((p) => (p.bat_handle && p.bat_toe ? sub(p.bat_toe, p.bat_handle) : undefined));
+  const handle = between((p) => p.bat_handle);
+  const face = between((p) => p.bat_face);
   // A foot planted in both frames keeps its anchor; otherwise it moves with the blend.
   const anchors = Object.fromEntries(
     SIDES.map((s) => {
@@ -618,9 +766,9 @@ export function poseAt(fit: Fitted, t: number): { pose: Pose; normals: Normals; 
       return [s, { heel: same(A.heel, B.heel), toe: same(A.toe, B.toe) }];
     }),
   ) as Record<Side, Anchors>;
-  const r = solveFrame(fit.lengths, { targets, bat: { handle, dir }, grip: fit.grip[i]!, anchors, prev: fit.normals[i]!, fallback: a });
+  const r = solveFrame(fit.lengths, { targets, bat: { handle, dir, face }, grip: fit.grip[i]!, anchors, prev: fit.normals[i]!, fallback: a, solvedHands: fit.solvedHands });
   return { pose: r.pose, normals: r.normals, grip: fit.grip[i]!, feet };
 }
 
 /** The bat's frame for a pose (its face an estimate unless a take observed it). */
-export const batFrameOf = (p: Pose) => (p.bat_handle && p.bat_toe ? batFrame(sub(p.bat_toe, p.bat_handle)) : null);
+export const batFrameOf = (p: Pose) => (p.bat_handle && p.bat_toe ? batFrame(sub(p.bat_toe, p.bat_handle), p.bat_face ?? null) : null);

@@ -13,10 +13,21 @@
 // only, never measured.
 
 import { chestOf, pelvisOf, type Handle, type Pose, type V3 } from "@/engine/pose-model";
-import { BAT, GRIP, gripPoint } from "@/engine/rig";
+import { BAT, GRIP, batFrame, gripPoint } from "@/engine/rig";
 
-/** limb: a tapered cylinder between a and b; ball: a sphere at a; ellipsoid and box: between a and b, `r` wide and `depth` deep. */
-export type PartKind = "limb" | "ball" | "ellipsoid" | "box";
+/**
+ * limb: a tapered cylinder between a and b; ball: a sphere at a; ellipsoid and box: between a and b,
+ * `r` wide and `depth` deep; blade: a bat's blade from its shoulders (a) to its toe (b), flat on the
+ * side it hits with (`across` × its length) and swelling to a spine behind; loft: one smooth skin
+ * through `rings` (the trunk).
+ */
+export type PartKind = "limb" | "ball" | "ellipsoid" | "box" | "blade" | "loft";
+/** One oval slice of a loft: its middle, and half its width and depth as vectors. */
+export interface Ring {
+  c: V3;
+  w: V3;
+  d: V3;
+}
 /** What a part is made of, which decides its colour. */
 export type Tone = "kit" | "skin" | "helmet" | "grille" | "pad" | "glove" | "shoe" | "sole" | "willow" | "grip";
 export interface Part {
@@ -33,6 +44,9 @@ export interface Part {
   across?: V3;
   /** Its half-depth (an ellipsoid or a box is flatter one way than the other). */
   depth?: number;
+  /** A loft's slices, and the stretch of them this part draws (from one slice's number to another's). */
+  rings?: Ring[];
+  span?: readonly [number, number];
   /** The handles that move it: picking one shows the part picked. */
   moves: Handle[];
 }
@@ -50,8 +64,8 @@ const square = (a: V3, axis: V3, fallback: V3): V3 => unit(sub(a, mul(axis, dot(
 
 /** Half-widths, in body heights (a 175 cm adult: the thigh 19 cm across at the top, the knee 14). */
 export const SIZE = {
-  shoulder: 0.034, elbow: 0.027, wrist: 0.021, hip: 0.05, knee: 0.04, ankle: 0.027,
-  upperArm: [0.034, 0.027], forearm: [0.027, 0.021], thigh: [0.056, 0.041], shin: [0.04, 0.027],
+  shoulder: 0.038, elbow: 0.027, wrist: 0.021, hip: 0.05, knee: 0.04, ankle: 0.027,
+  upperArm: [0.036, 0.027], forearm: [0.027, 0.021], thigh: [0.056, 0.041], shin: [0.04, 0.027],
   neck: 0.03, head: 0.058, hand: 0.026, foot: 0.03, footDepth: 0.022, chestDepth: 0.075, hipDepth: 0.07,
   /** A batting pad: half its width, half its depth, how far its face stands in front of the shin. */
   pad: { half: 0.044, depth: 0.02, ahead: 0.024 },
@@ -70,7 +84,7 @@ export function mannequinParts(p: Pose): Part[] {
     // Whites: long sleeves and trousers, the joints rounded in the same cloth (no manikin balls).
     parts.push(
       { key: `${s}-upper-arm`, kind: "limb", tone: "kit", a: sh, b: el, r: SIZE.upperArm[0], r2: SIZE.upperArm[1], moves: [h("shoulder"), h("elbow")] },
-      { key: `${s}-forearm`, kind: "limb", tone: "kit", a: el, b: wr, r: SIZE.forearm[0], r2: SIZE.forearm[1], moves: [h("wrist")] },
+      { key: `${s}-forearm`, kind: "loft", tone: "kit", a: el, b: wr, r: SIZE.forearm[0], r2: SIZE.forearm[1], rings: forearm(sh, el, wr, thumbSide(p, s)), span: [0, 4], moves: [h("wrist")] },
       { key: `${s}-thigh`, kind: "limb", tone: "kit", a: hip, b: kn, r: SIZE.thigh[0], r2: SIZE.thigh[1], moves: [h("hip"), h("knee")] },
       { key: `${s}-shin`, kind: "limb", tone: "kit", a: kn, b: an, r: SIZE.shin[0], r2: SIZE.shin[1], moves: [h("ankle")] },
     );
@@ -102,21 +116,29 @@ export function mannequinParts(p: Pose): Part[] {
     // The glove's cuff over the wrist; without a bat, an open gloved hand beyond it.
     const along = unit(sub(wr, el), [0, -1, 0]);
     parts.push({ key: `${s}-cuff`, kind: "limb", tone: "glove", a: sub(wr, mul(along, 0.04)), b: wr, r: SIZE.wrist * 1.45, r2: SIZE.wrist * 1.4, moves: [h("wrist")] });
+    parts.push({ key: `${s}-strap`, kind: "limb", tone: "helmet", a: sub(wr, mul(along, 0.034)), b: sub(wr, mul(along, 0.02)), r: SIZE.wrist * 1.52, r2: SIZE.wrist * 1.5, moves: [h("wrist")] });
     if (!held) parts.push({ key: `${s}-hand`, kind: "ellipsoid", tone: "glove", a: wr, b: add(wr, mul(along, 0.09)), r: SIZE.hand, r2: SIZE.hand, depth: SIZE.hand * 0.6, across: unit(cross(along, up), [0, 0, 1]), moves: [h("wrist")] });
   }
 
-  // The trunk in a shirt: the chest between the shoulders, the waist, the hips between the hip joints.
+  // The trunk in a shirt: one skin from the collar over the chest and waist to the seat, turning from
+  // the line of the shoulders to the line of the hips on the way down.
   const chest = chestOf(p);
   const pelvis = pelvisOf(p);
   const shoulders = unit(sub(p.front_shoulder, p.back_shoulder), [1, 0, 0]);
   const hips = unit(sub(p.front_hip, p.back_hip), [1, 0, 0]);
   const halfShoulders = len(sub(p.front_shoulder, p.back_shoulder)) / 2;
   const halfHips = len(sub(p.front_hip, p.back_hip)) / 2;
-  parts.push(
-    { key: "chest", kind: "ellipsoid", tone: "kit", a: lerp(chest, pelvis, -0.04), b: lerp(chest, pelvis, 0.58), r: halfShoulders * 0.92, r2: halfShoulders * 0.92, depth: SIZE.chestDepth, across: shoulders, moves: ["chest", "front_shoulder", "back_shoulder"] },
-    { key: "waist", kind: "ellipsoid", tone: "kit", a: lerp(chest, pelvis, 0.45), b: lerp(chest, pelvis, 0.9), r: Math.max(halfHips, halfShoulders * 0.62), r2: Math.max(halfHips, halfShoulders * 0.62), depth: SIZE.hipDepth * 0.9, across: unit(add(shoulders, hips), shoulders), moves: ["chest"] },
-    { key: "hips", kind: "ellipsoid", tone: "kit", a: lerp(chest, pelvis, 0.78), b: lerp(chest, pelvis, 1.18), r: halfHips + 0.035, r2: halfHips + 0.035, depth: SIZE.hipDepth, across: hips, moves: ["pelvis", "front_hip", "back_hip"] },
-  );
+  const spine = unit(sub(chest, pelvis), up);
+  const seat = halfHips + 0.036;
+  const waist = Math.max(halfHips + 0.004, halfShoulders * 0.7);
+  const trunk = (
+    [[-0.14, 0.004, 0.004], [-0.13, 0.037, 0.035], [-0.07, halfShoulders * 0.62, 0.046], [0.05, halfShoulders * 0.96, 0.062], [0.27, halfShoulders * 0.95, SIZE.chestDepth], [0.6, waist, SIZE.hipDepth * 0.88], [0.86, seat, SIZE.hipDepth * 0.98], [1.06, seat, SIZE.hipDepth], [1.2, seat * 0.72, SIZE.hipDepth * 0.7]] as const
+  ).map(([t, half, deep]): Ring => {
+    const w = square(lerp(shoulders, hips, Math.min(1, Math.max(0, t))), spine, shoulders);
+    return { c: lerp(chest, pelvis, t), w: mul(w, half), d: mul(unit(cross(w, spine), [0, 0, 1]), deep) };
+  });
+  const lofted = { kind: "loft", tone: "kit", a: chest, b: pelvis, r: halfShoulders, r2: seat, rings: trunk } as const;
+  parts.push({ ...lofted, key: "chest", span: [0, 5], moves: ["chest", "front_shoulder", "back_shoulder"] }, { ...lofted, key: "hips", span: [5, 8], moves: ["pelvis", "front_hip", "back_hip"] });
 
   // The head, a little behind the nose (the tracked point is the nose), in a helmet facing the
   // bowler: the dome, the peak over the eyes, the grille's bars across the face.
@@ -145,12 +167,11 @@ export function mannequinParts(p: Pose): Part[] {
     const hands = p.bat_handle!;
     const top = sub(hands, mul(dir, BAT.aboveHands + GRIP.top));
     const blade = sub(p.bat_toe!, mul(dir, BAT.blade));
-    // The face looks toward the bowler, square to the bat.
-    const batFace = square([1, 0, 0], dir, [0, 0, 1]);
-    const width = unit(cross(dir, batFace), [0, 0, 1]);
+    // The way the hitting face looks: the motion's own, else carried round with the bat's swing (the rig's).
+    const { face: batFace, across: width } = batFrame(dir, p.bat_face ?? null);
     parts.push(
       { key: "bat-handle", kind: "limb", tone: "grip", a: top, b: blade, r: HANDLE_R, r2: HANDLE_R, moves: ["bat_toe"] },
-      { key: "bat-blade", kind: "box", tone: "willow", a: blade, b: p.bat_toe!, r: 0.031, r2: 0.031, depth: 0.017, across: width, moves: ["bat_toe"] },
+      { key: "bat-blade", kind: "blade", tone: "willow", a: blade, b: p.bat_toe!, r: BAT.width / 2, r2: BAT.width / 2, depth: BAT.depth / 2, across: width, moves: ["bat_toe"] },
     );
     // Both gloved hands close round the handle, touching: the top hand (the front wrist's) just
     // above the bottom hand, as a batter holds it, each on the rig's own grip anchor (the anchor the
@@ -159,16 +180,12 @@ export function mannequinParts(p: Pose): Part[] {
       const wrist = p[`${s}_wrist`];
       const grip = gripPoint(hands, dir, s);
       const moves = [`${s}_wrist` as Handle];
-      // Each glove faces by its role, from the bat's face (the owner's reference, approved
-      // 2026-11-28): the top hand's back toward the bowler, the bottom hand's palm toward the bowler,
-      // so their backs face opposite ways round the handle and the Vs of thumb and forefinger line up
-      // down its back. Worked out from the bat, not the batting side: a left-hander's own hold.
-      const back = s === "front" ? batFace : mul(batFace, -1);
+      const back = backOfHand(s, sub(grip, wrist), dir, batFace);
       const knuckles = add(grip, mul(back, HANDLE_R + FINGER.r * 0.6));
       parts.push(
         // The back of the glove: a padded mitt from the wrist to the knuckle row, as broad along the
         // handle as the fingers it carries.
-        { key: `${s}-palm`, kind: "ellipsoid", tone: "glove", a: wrist, b: knuckles, r: FINGER.span * 0.5, r2: FINGER.span * 0.5, depth: FINGER.r * 2.6, across: dir, moves },
+        { key: `${s}-palm`, kind: "ellipsoid", tone: "glove", a: wrist, b: knuckles, r: FINGER.span * 0.52, r2: FINGER.span * 0.52, depth: FINGER.r * 2.3, across: dir, moves },
         // The closed hand round the handle, under the fingers.
         { key: `${s}-fist`, kind: "ellipsoid", tone: "glove", a: add(grip, mul(dir, -FINGER.span / 2)), b: add(grip, mul(dir, FINGER.span / 2)), r: HANDLE_R + 0.006, r2: HANDLE_R + 0.006, depth: HANDLE_R + 0.006, across: back, moves },
       );
@@ -185,6 +202,50 @@ export function mannequinParts(p: Pose): Part[] {
   return parts;
 }
 
+/** Which side of the forearm the thumb is on: toward the blade when the hand is on the bat, else as the arm hangs. */
+function thumbSide(p: Pose, s: "front" | "back"): V3 {
+  if (p.bat_handle && p.bat_toe) {
+    const dir = unit(sub(p.bat_toe, p.bat_handle), [0, -1, 0]);
+    const hand = unit(sub(gripPoint(p.bat_handle, dir, s), p[`${s}_wrist`]), dir);
+    return sub(dir, mul(hand, dot(dir, hand)));
+  }
+  return sub(p[`${s}_shoulder`], p[`${s}_elbow`]);
+}
+
+/**
+ * A forearm that turns as an arm does: at the elbow it lies in the elbow's own bend, at the wrist it is
+ * flat across the hand, thumb side to little-finger side, and the turn between the two is spread along
+ * it. A plain round limb showed no turn at all (the owner, 2026-12-22: "the forearm angle twist still
+ * doesn't align").
+ */
+function forearm(sh: V3, el: V3, wr: V3, thumb: V3): Ring[] {
+  const axis = unit(sub(wr, el), [0, -1, 0]);
+  const atElbow = square(sub(sh, el), axis, [1, 0, 0]);
+  const atWrist = square(thumb, axis, atElbow);
+  const turn = Math.atan2(dot(cross(atElbow, atWrist), axis), dot(atElbow, atWrist));
+  const [e, w] = SIZE.forearm;
+  return ([[0, e, e * 0.96], [0.28, e * 1.12, e * 1.02], [0.6, e * 0.98, e * 0.84], [0.88, w * 1.08, w * 0.8], [1, w * 1.05, w * 0.76]] as const).map(([t, wide, deep]) => {
+    const a = turn * t;
+    const across = add(mul(atElbow, Math.cos(a)), mul(cross(axis, atElbow), Math.sin(a)));
+    return { c: lerp(el, wr, t), w: mul(across, wide), d: mul(cross(axis, across), deep) };
+  });
+}
+
+/**
+ * Which way the back of a glove faces. It is the hand's own: square to the handle and to the line
+ * from the wrist to the grip, the thumb and forefinger toward the blade, so the glove always carries
+ * on from its forearm and the two hands wrap opposite ways round the handle (the top hand's back
+ * toward the bowler, the bottom hand's palm: the owner's reference, approved 2026-11-28; by role,
+ * so a left-hander has their own hold). Where the hand lies nearly along the handle its line says
+ * little, and the bat's face does instead: there each glove sits as its role holds the bat.
+ */
+function backOfHand(s: "front" | "back", hand: V3, dir: V3, batFace: V3): V3 {
+  const byRole = s === "front" ? batFace : mul(batFace, -1);
+  const own = s === "front" ? cross(dir, unit(hand, dir)) : cross(unit(hand, dir), dir);
+  const sure = Math.min(1, len(own) / 0.5);
+  return square(add(mul(own, sure), mul(byRole, 0.5 * (1 - sure))), dir, byRole);
+}
+
 /** The handle's half-width, body heights. */
 const HANDLE_R = 0.0135;
 
@@ -197,10 +258,10 @@ const HANDLE_R = 0.0135;
  * bottom hands are mirror images, so both wrap the same way round the handle, as a batter's do.
  * Drawn on the grip anchor the arm reaches, so they move with the bat. Body heights.
  */
-// Batting gloves are padded: each finger a roll about 3 cm across, the four side by side filling the
+// Batting gloves are padded: each finger a roll about 4 cm across, the four side by side filling the
 // hand's grip on the handle so the two gloves touch (GRIP.top + GRIP.bottom apart), as in a batter's
 // hold (the owner's reference, 2026-11-28: big gloves together on the handle, wrists straight).
-const FINGER = { r: 0.0092, span: GRIP.top + GRIP.bottom, arcs: [235, 255, 250, 225], looseArcs: [150, 175, 185, 170] } as const;
+const FINGER = { r: 0.0112, span: GRIP.top + GRIP.bottom - 0.003, arcs: [235, 255, 250, 225], looseArcs: [185, 205, 210, 195] } as const;
 function fingersRound(side: "front" | "back", grip: V3, dir: V3, back: V3, fromWrist: V3, moves: Handle[]): Part[] {
   // Round the handle from the knuckles (`back`): the fingers curl round the side away from the wrist
   // (`wrap`) to the palm's side; the thumb comes round the wrist's side the other way.
@@ -224,8 +285,8 @@ function fingersRound(side: "front" | "back", grip: V3, dir: V3, back: V3, fromW
   const base = add(grip, mul(dir, -FINGER.span * 0.15));
   const tip = add(grip, mul(dir, FINGER.span * 0.12));
   const thumb = [at(base, -40, R + 0.004), at(lerp(base, tip, 0.5), -95, R + 0.002), at(tip, -150, R)];
-  thumb.forEach((q, k) => parts.push({ key: `${side}-thumb-${k}`, kind: "ball", tone: "glove", a: q, b: q, r: FINGER.r * 1.15, r2: FINGER.r * 1.15, moves }));
-  for (let k = 0; k < 2; k++) parts.push({ key: `${side}-thumb-seg-${k}`, kind: "limb", tone: "glove", a: thumb[k]!, b: thumb[k + 1]!, r: FINGER.r * 1.1, r2: FINGER.r, moves });
+  thumb.forEach((q, k) => parts.push({ key: `${side}-thumb-${k}`, kind: "ball", tone: "glove", a: q, b: q, r: FINGER.r * 1.25, r2: FINGER.r * 1.25, moves }));
+  for (let k = 0; k < 2; k++) parts.push({ key: `${side}-thumb-seg-${k}`, kind: "limb", tone: "glove", a: thumb[k]!, b: thumb[k + 1]!, r: FINGER.r * 1.25, r2: FINGER.r * 1.25, moves });
   return parts;
 }
 

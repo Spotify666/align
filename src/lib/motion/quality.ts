@@ -5,7 +5,7 @@
 // Read by no part of the analysis.
 
 import type { Pose } from "@/engine/pose-model";
-import { BAT, GRIP, angleDeg, cross, distance, dot, gripPoint, holds, palmNormal, sub, unit, type GripState, type V3 } from "@/engine/rig";
+import { BAT, GRIP, angleDeg, armStrain, cross, distance, dot, gripPoint, holds, palmNormal, sub, unit, type GripState, type V3 } from "@/engine/rig";
 import { FIT, JOINTS, frameAt, phaseAt, wristFromGrip, type Fitted, type FootState } from "./fit";
 import type { Take } from "./types";
 
@@ -32,6 +32,8 @@ export interface Quality {
   /** Hands on the bat: the largest error of a holding hand's wrist from its grip anchor's distance (cm), and the wrist's largest bend from its forearm (degrees). */
   gripErrCm: number;
   wristBendMaxDeg: number;
+  /** How far a wrist or forearm goes past what a batter's can do (`ARM_RANGE`), at most, degrees. */
+  armPastMaxDeg: number;
   /** Elbows or knees whose bend flipped to the other side between two neighbouring samples (bent between 15° and 165°: straight or fully folded, a bend has no side). */
   elbowFlips: number;
   kneeFlips: number;
@@ -98,7 +100,7 @@ export function measure(play: Played, fit: Fitted, take: Take | null, sub_ = 4):
     }
   }
   // Hands, elbows, knees, palms
-  let gripErrCm = 0, wristBendMaxDeg = 0, elbowFlips = 0, kneeFlips = 0, palmFlips = 0, collisions = 0;
+  let gripErrCm = 0, wristBendMaxDeg = 0, armPastMaxDeg = 0, elbowFlips = 0, kneeFlips = 0, palmFlips = 0, collisions = 0;
   const contacts = (fit.shot.contacts ?? []).map((c) => [fit.take.events[c.from] ?? -Infinity, fit.take.events[c.to] ?? Infinity] as const);
   let prevBend: Record<string, V3 | null> = {};
   let prevPalm: Record<string, V3 | null> = {};
@@ -121,6 +123,7 @@ export function measure(play: Played, fit: Fitted, take: Take | null, sub_ = 4):
         const grip = gripPoint(p.bat_handle, dir, s);
         gripErrCm = Math.max(gripErrCm, Math.abs(distance(p[`${s}_wrist`], grip) - GRIP.hand) * cm);
         wristBendMaxDeg = Math.max(wristBendMaxDeg, angleDeg(sub(p[`${s}_wrist`], p[`${s}_elbow`]), sub(grip, p[`${s}_wrist`])));
+        armPastMaxDeg = Math.max(armPastMaxDeg, armStrain({ shoulder: p[`${s}_shoulder`], elbow: p[`${s}_elbow`], wrist: p[`${s}_wrist`], grip, dir, side: s }));
         palm[s] = palmNormal(p[`${s}_wrist`], grip, dir, s);
         if (prevPalm[s] && angleDeg(palm[s]!, prevPalm[s]!) > 90) palmFlips++;
       } else palm[s] = null;
@@ -187,6 +190,7 @@ export function measure(play: Played, fit: Fitted, take: Take | null, sub_ = 4):
     worstBone,
     gripErrCm,
     wristBendMaxDeg,
+    armPastMaxDeg,
     elbowFlips,
     kneeFlips,
     palmFlips,

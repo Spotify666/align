@@ -211,3 +211,10 @@ in the trunk's frame (no fixed world direction), and the rig's two-bone reach fo
 An edit that would cross the forearms (the bottom hand's wrist above the top hand's on the handle)
 or put the blade through a leg is refused, and the last pose the batter can hold stays
 (`heldNaturally`, docs/16). A model saved outside that can still be moved back.
+
+### Arms that can hold it (2026-12-22)
+
+The bat goes in the hands, not at the wrists; each arm is the nearest one that can hold it there with its
+wrist and forearm in range (`naturalArm`, docs/16), and the blade turns with the hands. The back-foot starting
+poses have arms of the batter's own length and the front elbow above the shoulder at contact (the tracker had
+lost it). At contact both starting poses bring a near-straight bat to the ball.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HANDLES, MOMENTS, dragHandle, handlePoint, placeBat, type Pose, type V3 } from "@/engine/pose-model";
+import { HANDLES, MOMENTS, dragHandle, handlePoint, type Pose, type V3 } from "@/engine/pose-model";
 import { mannequinParts, partsMovedBy } from "@/lib/mannequin";
-import { starterBat, starterPose } from "@/lib/pose-models";
+import { starterPose, withStarterBat } from "@/lib/pose-models";
 
 // The shot-model mannequin (src/lib/mannequin.ts): every part hangs between the points a person
 // placed, so it follows the pose exactly and never stretches; nothing is drawn that wasn't placed.
@@ -30,7 +30,7 @@ describe("the mannequin", () => {
     }
   });
   it("follows a joint that is moved, however far, without a part leaving its joints", () => {
-    let p = placeBat(starterPose("front_foot_defence", "contact"), starterBat("front_foot_defence", "contact"));
+    let p = withStarterBat(starterPose("front_foot_defence", "contact"), "front_foot_defence", "contact");
     for (const h of [...HANDLES, "bat_toe" as const]) {
       const at = handlePoint(p, h);
       p = dragHandle(p, h, [at[0] + 0.4, at[1] + 0.3, at[2] - 0.2]);
@@ -44,7 +44,7 @@ describe("the mannequin", () => {
   it("holds a bat only when the model has one, and shows what a picked handle moves", () => {
     const p = starterPose("back_foot_defence", "contact");
     expect(mannequinParts(p).some((x) => x.key.startsWith("bat"))).toBe(false);
-    const held = mannequinParts(placeBat(p, starterBat("back_foot_defence", "contact")));
+    const held = mannequinParts(withStarterBat(p, "back_foot_defence", "contact"));
     expect(held.some((x) => x.key === "bat-blade")).toBe(true);
     expect([...partsMovedBy(held, "bat_toe")].sort()).toEqual(["bat-blade", "bat-handle"]);
     expect(partsMovedBy(held, "front_knee").has("front-thigh")).toBe(true);
@@ -53,7 +53,7 @@ describe("the mannequin", () => {
   it("grips the bat as a batter does: both fists on the handle, the top hand just above the bottom one", () => {
     for (const shot of ["front_foot_defence", "back_foot_defence"] as const)
       for (const m of MOMENTS) {
-        const p = placeBat(starterPose(shot, m.id), starterBat(shot, m.id));
+        const p = withStarterBat(starterPose(shot, m.id), shot, m.id);
         const parts = mannequinParts(p);
         const dir = ((d: V3) => { const l = Math.hypot(...d); return d.map((x) => x / l) as unknown as V3; })([p.bat_toe![0] - p.bat_handle![0], p.bat_toe![1] - p.bat_handle![1], p.bat_toe![2] - p.bat_handle![2]]);
         const offAxis = (q: V3) => {

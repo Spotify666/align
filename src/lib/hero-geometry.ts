@@ -2,7 +2,7 @@
 // engine's own 3D track of a generated defence. Pure: the server draws the still (SVG) and the
 // browser draws the moving one (canvas) from the same numbers.
 
-import { GRIP } from "@/engine/rig";
+import { BAT, GRIP } from "@/engine/rig";
 import { JOINTS, type CaptureObservation } from "@/engine/types";
 
 export type V3 = readonly [number, number, number]; // forward (toward the bowler), up, lateral: metres
@@ -167,6 +167,8 @@ export interface Instrument {
   /** The path each part and each foot took to get here. */
   trails: XY[][];
   bat: [XY, XY] | null;
+  /** The bat as it looks: its handle from above the top hand to the blade, and the blade's outline, to scale (2026-12-22). */
+  batShape: { handle: [XY, XY]; blade: XY[] } | null;
   /**
    * The arms and the hands on the bat: shoulder, elbow, wrist and the hand's grip on the handle
    * (the top hand's at the handle mark, the bottom hand's the rig's spacing below it), the lead arm
@@ -203,7 +205,12 @@ export function instrument(data: HeroData, pos: number, w: number, h: number, ca
     };
   });
   const path = (joint: number) => [...data.frames.slice(0, i0 + 1).map((f) => P(f[joint]!)), P(frame[joint]!)];
-  const bat = data.bat[near];
+  // The bat between two frames is between its two places, as the arms are: taken from the nearer
+  // frame it jumped while the hands moved on (2026-12-22).
+  const [b0, b1] = [data.bat[i0], data.bat[i1]];
+  const mix = Math.max(0, Math.min(1, pos - i0));
+  const between = (a: number[], b: number[]) => a.map((v, i) => v + (b[i]! - v) * mix);
+  const bat: [number[], number[]] | null | undefined = b0 && b1 ? [between(b0[0], b1[0]), between(b0[1], b1[1])] : data.bat[near];
   const ballAt = data.ball[near];
   const grip = (k: number): number[] | null => {
     if (!bat) return null;
@@ -216,6 +223,19 @@ export function instrument(data: HeroData, pos: number, w: number, h: number, ca
     const g = grip(lead ? 0 : (GRIP.top + GRIP.bottom) * S);
     return { lead, points: [P(frame[sh]!), P(frame[el]!), P(frame[wr]!), ...(g ? [P(g)] : [])], grip: g ? P(g) : null };
   };
+  const batShape = (): Instrument["batShape"] => {
+    if (!bat) return null;
+    const at = (bh: number) => P(grip(bh * S)!);
+    // From the handle mark (the top hand's grip) to the toe, in the bat's own proportions.
+    const toe = Math.hypot(bat[1][0]! - bat[0][0]!, bat[1][1]! - bat[0][1]!, bat[1][2]! - bat[0][2]!) / S;
+    const shoulder = toe - BAT.blade;
+    const [a, b] = [at(shoulder), at(toe)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const half = (l / BAT.blade) * (BAT.width / 2);
+    const [nx, ny] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+    const edge = (side: number) => ([[0, 0.45], [0.1, 1], [0.97, 1], [1, 0.8]] as const).map(([t, k]): XY => [a[0] + (b[0] - a[0]) * t + nx * half * k * side, a[1] + (b[1] - a[1]) * t + ny * half * k * side]);
+    return { handle: [at(-BAT.aboveHands), a], blade: [...edge(1), ...edge(-1).reverse()] };
+  };
   return {
     groundY: P([0, 0, 0])[1],
     plumb: { x: P([foot[0]!, 0, foot[2]!])[0], top: P([foot[0]!, S * 1.02, foot[2]!])[1] },
@@ -224,6 +244,7 @@ export function instrument(data: HeroData, pos: number, w: number, h: number, ca
     backFoot: P([frame[12]![0]!, 0, frame[12]![2]!]),
     trails: [...LINE_PARTS.map(({ joint }) => path(joint)), path(11), path(12)],
     bat: bat ? [P(bat[0]), P(bat[1])] : null,
+    batShape: batShape(),
     // The rear arm first, so the lead arm is drawn over it.
     arms: [arm(false), arm(true)],
     ball: ballAt ? P(ballAt) : null,
