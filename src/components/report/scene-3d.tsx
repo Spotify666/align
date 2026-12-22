@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { CaptureObservation } from "@/engine/types";
-import { BONES, smoothWorld, worldFrames, type V3, type WorldFrames } from "@/lib/viz";
+import { BAT, add, batFrame, distance, dot, mul, sub } from "@/engine/rig";
+import { bladeGeometry } from "@/components/common/blade";
+import { BONES, HAND_REACH, smoothWorld, worldFrames, type V3, type WorldFrames } from "@/lib/viz";
 import { J } from "@/engine/types";
 
 const COLORS = {
@@ -13,6 +15,7 @@ const COLORS = {
   line: 0xd9d4c7,
   body: 0x5ed6e6,
   bat: 0xd7a62a,
+  grip: 0x7a828c,
   ball: 0xc8372d,
   trail: 0x5ed6e6,
   ref: 0xd7a62a,
@@ -89,7 +92,8 @@ function skeletonSegments(js: (V3 | null)[]) {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
-const v3 = (p: V3) => new THREE.Vector3(p[0], p[1], p[2]);
+type P3 = readonly [number, number, number];
+const v3 = (p: P3) => new THREE.Vector3(p[0], p[1], p[2]);
 const midV = (a: V3, b: V3): V3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 
 /** A tapered limb between two joints (the cylinder's +y end is the far joint). */
@@ -105,7 +109,7 @@ function placeLimb(m: THREE.Object3D, a: V3 | null | undefined, b: V3 | null | u
 }
 
 /** A rounded part spanning `across` (x) and `along` (y), `deep` thick, centred at c. */
-function placeBlock(m: THREE.Object3D, c: V3, along: THREE.Vector3, across: THREE.Vector3, sx: number, sy: number, sz: number) {
+function placeBlock(m: THREE.Object3D, c: P3, along: THREE.Vector3, across: THREE.Vector3, sx: number, sy: number, sz: number) {
   const y = along.clone().normalize();
   const x = across.clone().sub(y.clone().multiplyScalar(across.dot(y)));
   if (x.lengthSq() < 1e-8) x.set(1, 0, 0).sub(y.clone().multiplyScalar(y.x));
@@ -115,6 +119,16 @@ function placeBlock(m: THREE.Object3D, c: V3, along: THREE.Vector3, across: THRE
   m.position.set(...c);
   m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
   m.scale.set(sx, sy, sz);
+}
+
+/** The point of the handle a wrist's hand holds: the nearest, when the wrist is within a hand's reach of it. */
+function gripNear(w: P3, [h, t]: readonly [P3, P3]): P3 | null {
+  const line = sub(t, h);
+  const len = distance(h, t);
+  if (len < 1e-6) return null;
+  const s = Math.max(-0.08, Math.min(0.33, dot(sub(w, h), line) / (len * len)));
+  const grip = add(h, mul(line, s));
+  return distance(w, grip) <= HAND_REACH * len ? grip : null;
 }
 
 const HOLD_S = 1.1; // pause on the finished shot before looping
@@ -248,7 +262,7 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     const head = new THREE.Mesh(ball3(0.11), mat(KIT.helmet, 0.35));
     const face = new THREE.Mesh(ball3(0.072), mat(KIT.skin[0]));
     body.add(trunk, pelvis, neck, head, face);
-    const placeBody = (js: (V3 | null)[]) => {
+    const placeBody = (js: (V3 | null)[], held: [V3, V3] | null) => {
       for (const l of limbs) {
         const a = js[l.a];
         const b = js[l.b];
@@ -263,9 +277,18 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
         const w = js[g.w];
         g.mesh.visible = !!(e && w);
         if (e && w) {
-          const d = v3(w).sub(v3(e)).normalize();
-          const c: V3 = [w[0] + d.x * 0.045, w[1] + d.y * 0.045, w[2] + d.z * 0.045];
-          placeBlock(g.mesh, c, d, new THREE.Vector3(0, 0, 1), 0.04, 0.055, 0.035);
+          // On the handle where the wrist is near enough to be holding it (as `handOnBat` in the 2D view), else along the forearm.
+          const grip = held && gripNear(w, held);
+          if (grip) {
+            const line = v3(held[1]).sub(v3(held[0]));
+            const hand = v3(grip).sub(v3(w));
+            if (hand.lengthSq() < 1e-6) hand.copy(v3(w).sub(v3(e)));
+            placeBlock(g.mesh, [w[0] * 0.35 + grip[0] * 0.65, w[1] * 0.35 + grip[1] * 0.65, w[2] * 0.35 + grip[2] * 0.65], line, hand, Math.max(0.042, hand.length() * 0.35 + 0.03), 0.048, 0.04);
+          } else {
+            const d = v3(w).sub(v3(e)).normalize();
+            const c: V3 = [w[0] + d.x * 0.045, w[1] + d.y * 0.045, w[2] + d.z * 0.045];
+            placeBlock(g.mesh, c, d, new THREE.Vector3(0, 0, 1), 0.04, 0.055, 0.035);
+          }
         }
       }
       const ls = js[J.left_shoulder];
@@ -304,7 +327,14 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     };
 
     // Bat.
-    const bat = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.04, 0.108), new THREE.MeshStandardMaterial({ color: COLORS.bat, roughness: 0.5 }));
+    // Two tracked points give its line; which way the blade looks isn't seen, so it is drawn at rest
+    // for that line (the rig's own, `batFrame`), its handle and blade in a bat's own proportions.
+    const willow = new THREE.MeshStandardMaterial({ color: COLORS.bat, roughness: 0.5 });
+    const rubber = new THREE.MeshStandardMaterial({ color: COLORS.grip, roughness: 0.9 });
+    const bat = new THREE.Group();
+    const blade = new THREE.Mesh(bladeGeometry(), willow);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14), rubber);
+    bat.add(blade, handle);
     scene.add(bat);
 
     // Ball and trajectory.
@@ -370,17 +400,19 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     const update = (f: number) => {
       const fr = Math.max(0, Math.min(world.joints.length - 1, f));
       const js = jointsAt(world, fr);
-      placeBody(js);
-
       const b = at(world.bat, fr, (p, q, t) => (p && q ? ([lerp3(p[0], q[0], t)!, lerp3(p[1], q[1], t)!] as [V3, V3]) : t < 0.5 ? (p ?? q) : (q ?? p)));
+      placeBody(js, b);
       bat.visible = !!b;
       if (b) {
         const [h, t] = b;
-        const dir = new THREE.Vector3(t[0] - h[0], t[1] - h[1], t[2] - h[2]);
-        const len = dir.length() || 0.86;
-        bat.scale.set(len / 0.86, 1, 1);
-        bat.position.set((h[0] + t[0]) / 2, (h[1] + t[1]) / 2, (h[2] + t[2]) / 2);
-        bat.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.normalize());
+        const len = distance(h, t);
+        const { along, across } = batFrame(sub(t, h));
+        const on = (share: number) => add(h, mul(along, share * len));
+        // From the handle mark (the top hand) to the toe, in the bat's own proportions.
+        const shoulder = 1 - BAT.blade / BAT.handsToToe;
+        const top = -BAT.aboveHands / BAT.handsToToe;
+        placeBlock(blade, on((1 + shoulder) / 2), v3(along), v3(across), 0.054, (1 - shoulder) * len, 0.03);
+        placeBlock(handle, on((top + shoulder + 0.03) / 2), v3(along), v3(across), 0.017, (shoulder + 0.03 - top) * len, 0.017);
       }
 
       // The ball only shows where it was seen: no bridging across gaps.
@@ -412,7 +444,7 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     update(playing ? playFrom! : frame);
 
     // Fade the figure out and back in around the loop point, so the replay never snaps.
-    const fading = [...mats, bat.material, ball.material, trailMat, com.material] as THREE.Material[];
+    const fading = [...mats, willow, rubber, ball.material, trailMat, com.material] as THREE.Material[];
     const baseOpacity = fading.map((m) => m.opacity);
     fading.forEach((m) => (m.transparent = true));
     const setAlpha = (a: number) => fading.forEach((m, i) => (m.opacity = baseOpacity[i]! * a));
