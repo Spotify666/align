@@ -21,7 +21,7 @@
 // Units: body heights (1 = the batter's standing height).
 
 import { buildScene, type Scene, type SemanticJoint } from "./scene";
-import { BAT, GRIP, add, angleDeg, armStrain, batFrame, naturalArm, twoBone, cross, distance, dot, faceFromHands, gripPoint, handleInHands, len, mid, mul, onSphere, onTwoSpheres, perpTo, sub, unit, type V3 } from "./rig";
+import { BAT, GRIP, add, angleDeg, armStrain, batFrame, naturalArm, twoBone, cross, distance, dot, faceFromHands, gripPoint, handleInHands, mid, mul, onSphere, onTwoSpheres, perpTo, sub, unit, type V3 } from "./rig";
 import type { AnalysisPayload, CaptureObservation, EventType, Handedness, TargetShot } from "./types";
 
 export const POSE_MODEL_SCHEMA = "aline.pose-model/1" as const;

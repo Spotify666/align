@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BAT, MODEL_JOINTS, MOMENTS, dragHandle, ground, placeBat, type Plane, type Pose, type V3 } from "@/engine/pose-model";
-import { starterBat, starterPose } from "@/lib/pose-models";
+import { BAT, MODEL_JOINTS, MOMENTS, batDirection, dragHandle, ground, heldNaturally, placeBat, type Plane, type Pose, type V3 } from "@/engine/pose-model";
+import { armStrain, gripPoint } from "@/engine/rig";
+import { starterBat, starterPose, withStarterBat } from "@/lib/pose-models";
 import type { ModelPoint } from "@/engine/pose-model";
 import { startersFrom, type SolvedHold } from "@/lib/pose-starters";
 import stored from "@/lib/pose-starters.json";
@@ -67,9 +68,25 @@ describe("a new model starts from the traced batter", () => {
       const t = ffd.moments[m.id] ?? ffd.moments.contact!;
       // The one hold that explains that same clip's tracing (scripts/trace/hold.py), at the same frame.
       const own = hold.frames.find((f) => f.frame === t.frame)!;
-      for (const k of MODEL_JOINTS) expect(stored.front_foot_defence[m.id].joints[k]![2], `${m.id} ${k}`).toBeCloseTo(own.joints[k]![2]! * hold.scale, 3);
+      // Once the bat is down to the ball the arms are worked out again round a straighter bat (below): within a hand's width.
+      const down = (own.dir[1] ?? 0) < -0.4;
+      for (const k of MODEL_JOINTS) {
+        const off = Math.abs(stored.front_foot_defence[m.id].joints[k]![2]! - own.joints[k]![2]! * hold.scale);
+        expect(off, `${m.id} ${k}`).toBeLessThan(down && /_(elbow|wrist)$/.test(k) ? 0.09 : 0.0005);
+      }
       // Where it was filmed (forward and up) is the tracing's own.
       for (const k of MODEL_JOINTS) for (const x of [0, 1] as const) expect(stored.front_foot_defence[m.id].joints[k]![x]).toBe(t.pose[k]![x]);
+    }
+  });
+  it("brings a straight bat to the ball: hardly leaning across from the bowler's end, both arms holding it as arms can", () => {
+    for (const shot of ["front_foot_defence", "back_foot_defence"] as const) {
+      const p = withStarterBat(starterPose(shot, "contact"), shot, "contact");
+      const dir = batDirection(p)!;
+      // How far off upright the bat is, seen from the bowler's end (one side-on camera can't say; 44 as first solved).
+      expect((Math.atan2(Math.abs(dir[2]), -dir[1]) * 180) / Math.PI, shot).toBeLessThan(25);
+      expect(heldNaturally(p), shot).toBe(true);
+      for (const side of ["front", "back"] as const)
+        expect(armStrain({ shoulder: p[`${side}_shoulder`], elbow: p[`${side}_elbow`], wrist: p[`${side}_wrist`], grip: gripPoint(p.bat_handle!, dir, side), dir, side }), `${shot} ${side}`).toBeLessThan(3);
     }
   });
   it("stands on the ground, the bat in its traced direction", () => {

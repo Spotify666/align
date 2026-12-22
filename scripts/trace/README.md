@@ -34,6 +34,28 @@ python scripts/trace/still.py public/art/front-foot-defence.json src/lib/traced-
 `<out-dir>/sheet.png` shows every traced frame for a look before it is used. The four numbers
 are frame positions in the traced sequence (0 is the first traced frame).
 
+The bat, gloves and forearms are drawn over the tracing from the hold solved from it (docs/16), so
+after a new tracing, and before `still.py`:
+
+```bash
+python scripts/trace/hold.py
+```
+
+```bash
+node scripts/trace/hands.mjs
+```
+
+```bash
+node scripts/motion/takes.mjs
+```
+
+```bash
+node scripts/pose-starters.mjs > src/lib/pose-starters.json
+```
+
+`hold.py` needs `scipy` too, and takes about half a minute on four cores; `python scripts/trace/hold.py look.svg`
+also draws the solved arms over the tracing. Its settings are this clip's (which frame is contact).
+
 Only trace clips the owner has the right to use. A left-handed batter needs their own clip:
 a tracing is never mirrored.
 

@@ -18,9 +18,10 @@ those, then solves every frame together for the one hold that explains them:
 
 In: public/art/motion-ffd-side.json (joints), public/art/front-foot-defence.json (the tracing).
 Out: public/art/motion-ffd-hold.json (every joint and the bat, in standing body heights), read by
-scripts/motion/takes.ts. Seen: where the arms, hands and bat are in the picture. Worked out, not
+scripts/motion/takes.ts, scripts/trace/hands.mjs and scripts/pose-starters.mjs. Seen: where the arms, hands and bat are in the picture. Worked out, not
 seen: depth, and which way the face turns between the two ends of the swing.
-Needs numpy, scipy, opencv-python-headless. About 5 seconds.
+Needs numpy, scipy, opencv-python-headless. About half a minute on four cores; quicker with
+OMP_NUM_THREADS=1 and OPENBLAS_NUM_THREADS=1, as it tries six starts side by side.
 """
 import json
 import multiprocessing

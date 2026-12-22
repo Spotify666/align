@@ -5,7 +5,7 @@
 //   node scripts/pose-starters.mjs > src/lib/pose-starters.json
 // tests/traced-figure.test.ts fails whenever the traced figures would give other poses.
 
-import { MODEL_JOINTS, MOMENTS, batDirection, chestOf, pelvisOf, placeBat, segmentGap, type MomentId, type Pose, type V3 } from "@/engine/pose-model";
+import { MODEL_JOINTS, MOMENTS, batDirection, chestOf, heldNaturally, pelvisOf, placeBat, segmentGap, type MomentId, type Pose, type V3 } from "@/engine/pose-model";
 import { BAT, add, angleDeg, armStrain, cross, distance, dot, gripPoint, mul, restFace, sub, unit } from "@/engine/rig";
 import { th } from "@/engine/registry";
 import type { TargetShot } from "@/engine/types";
@@ -44,7 +44,7 @@ export function startersFrom(side: Record<TargetShot, TracedFigure>, front: Part
       const hold = holds[shot];
       const found = hold?.frames.find((x) => x.frame === t.frame);
       if (hold && !found) throw new Error(`the hold has no frame ${t.frame} (${m.id})`);
-      const solved = found ? rescaled(found, hold!.scale) : f && t.bat && arm ? armsFrom(t, f, arm) : null;
+      const solved = found ? straighter(rescaled(found, hold!.scale)) : f && t.bat && arm ? armsFrom(t, f, arm) : null;
       const flat: Xyz = t.bat ? [t.bat.toe[0] - t.bat.handle[0], t.bat.toe[1] - t.bat.handle[1], 0] : [0, -1, 0];
       const tilt = solved ? solved.dir[2]! / Math.hypot(solved.dir[0]!, solved.dir[1]!) : 0;
       const bat: Xyz = [round(flat[0]), round(flat[1]), round(Math.hypot(flat[0], flat[1]) * tilt)];
@@ -62,6 +62,35 @@ const armOf = (h?: SolvedHold): { upper: number; fore: number } | null => {
   const j = h?.frames[0]?.joints;
   return j ? { upper: distance(j.front_shoulder as unknown as V3, j.front_elbow as unknown as V3) * h!.scale, fore: distance(j.front_elbow as unknown as V3, j.front_wrist as unknown as V3) * h!.scale } : null;
 };
+
+/** How far a model's bat leans across at the start, once it is down to the ball: a share of its length in the side view (about 20 degrees from the bowler's end). */
+const LEAN = 0.3;
+
+/**
+ * The clip's hold with the bat brought nearer straight, once it is down to the ball. How far it leans
+ * across is what one side-on camera shows least (a twentieth less length in the picture is twenty
+ * degrees of lean: the solve read 44 at contact), and a model of a right shot starts from a straight
+ * bat. As near straight as both arms can hold with the bat still where the side view shows it: the
+ * hands move a few centimetres to suit, the least that keeps every wrist and forearm in its range.
+ */
+function straighter(q: Solved): Solved {
+  const [x, y, z] = q.dir as [number, number, number];
+  const flat = Math.hypot(x, y);
+  if (y > -0.4 || z / flat <= LEAN) return q;
+  const p = q.joints as unknown as Pose;
+  let best: { cost: number; q: Pose } | null = null;
+  for (const dz of [-0.12, -0.08, -0.04, 0, 0.04, 0.08]) for (const dx of [-0.04, -0.02, 0, 0.02]) for (const dy of [-0.03, 0, 0.03]) {
+    const r = placeBat(p, [x / flat, y / flat, LEAN], add(q.handle as unknown as V3, [dx, dy, dz]), q.face as unknown as V3);
+    const dir = batDirection(r)!;
+    const cost = SIDES.reduce((c, s) => {
+      const moved = (["elbow", "wrist"] as const).reduce((m, j) => m + (Math.hypot(r[`${s}_${j}`][0] - p[`${s}_${j}`][0], r[`${s}_${j}`][1] - p[`${s}_${j}`][1]) / 0.025) ** 2, 0);
+      return c + moved + (armStrain({ shoulder: r[`${s}_shoulder`], elbow: r[`${s}_elbow`], wrist: r[`${s}_wrist`], grip: gripPoint(r.bat_handle!, dir, s), dir, side: s }) / 5) ** 2;
+    }, heldNaturally(r) ? 0 : 100);
+    if (!best || cost < best.cost) best = { cost, q: r };
+  }
+  const r = best!.q;
+  return { joints: Object.fromEntries(MODEL_JOINTS.map((k) => [k, [...r[k]]])), handle: [...r.bat_handle!], dir: [...batDirection(r)!], face: [...r.bat_face!] };
+}
 
 /**
  * A side-on pose with an elbow the tracker lost put back. Behind the head, it reads the elbow at the

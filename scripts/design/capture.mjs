@@ -6,7 +6,8 @@
 // Writes public/design/screens/<id>.jpg (ids: src/lib/screen-map.ts) at 540 px wide.
 //
 // PROFILE_DIR: a browser profile to use. Sessions and Progress show what that profile has
-// saved; with a fresh profile they show their empty states. Playwright comes from the global
+// saved; with a fresh profile they show their empty states, and the line-up and dual-angle steps fail
+// (their buttons stay off until the consent box on /check is ticked in that profile). Playwright comes from the global
 // install (PLAYWRIGHT_PATH overrides). Third-party pictures (the coaching video's thumbnail)
 // are blocked, so no one else's media ends up in a capture.
 

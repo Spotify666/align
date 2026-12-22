@@ -1489,3 +1489,21 @@ Open:
 - Then "Still seeing old logo": the live site served only the new icons; the phone kept its own copy,
   because the icons' addresses hadn't changed. Every icon address now carries the drawing's version
   (`src/lib/icon-version.ts`, `?v=2`), so a phone fetches the redrawn icon on its next visit.
+
+## 2026-12-22 · "The motion of the illustrations near the hands, wrist along with bat dynamics still seem off"
+
+- Asked: "Do a bug hunt and fix them and give the summary of what all you picked, fixed and what changes in
+  popup cards here". Then: "See the forearm angle twist still doesn't align well. You can check for the
+  right forearm which still has the discrepancy".
+- The right forearm: it was turned 140 to 175 degrees from its elbow from the stride to contact; a real arm
+  turns about 85. Fixed on the home batter (every frame, and between frames) and in the shot editor.
+- The rest (docs/16, "The hold, solved from the clip"): the bat in the hands instead of at the wrists,
+  gloves that no longer flip, a blade whose face turns and stays in front of the pad, the swing's real
+  speed, contact on one frame; the editor's back-foot arms the right length with the front elbow
+  high and a near-straight bat for both shots; the landing's bat, gloves and forearms drawn as such; a real
+  bat in the report's 3D view; the home batter no longer cut off at the edge.
+- The analysis is untouched: 156 golden cases identical.
+- The summary goes to the chat as cards, as asked.
+- The screen map's pictures of the landing, the model editor, the lesson and the print page, and its PDF, were
+  taken again; Home's still shows the page above the moving figure, so it stayed.
+- Not verified: a real phone, Safari, a coach's eye. Depth is worked out from one camera, not seen.

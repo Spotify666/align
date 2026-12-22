@@ -87,9 +87,9 @@ here: changing the benchmark or a detector needs labelled real clips (CLAUDE.md,
 
 ## Not done or not verified
 
-- The landing's tracing is from a clip that isn't in the repository, and its four tracked points
-  don't match the real take's (6-8% of height apart at every offset), so the measured hands could
-  not be drawn on it; its grip is as traced.
+- (Corrected 2026-12-22) This page said the landing's tracing and the home batter's take don't match.
+  They do: same clip, same frames; the two files count the batter's height differently (crouched in
+  the picture, standing in the take: 1.10). The hold below is solved from both.
 - Other shots' scripts (drive, pull, cut) put the hands up to 69 cm beyond a rigid arm's reach;
   they were not rewritten.
 - The bat's face (roll) is still never shown as measured. A real phone's touch drag, Safari.
@@ -159,3 +159,57 @@ tucked; the same for a left-hander by role, never mirrored.
   clip's depth is an estimate that puts the hands about level with the body, not out in front of it,
   and no proper grip fits that. Needs the clip itself (a hand tracker, and a second camera or a
   better depth) to show how the owner's hands really turned.
+
+## The hold, solved from the clip (2026-12-22)
+
+The owner: "The motion of the illustrations near the hands, wrist along with bat dynamics still seem
+off", then "See the forearm angle twist still doesn't align well. You can check for the right forearm
+which still has the discrepancy". Pictures before and after: `docs/hands/*-2026-12-22.jpg`.
+
+**Found**
+
+| # | What | How far off |
+|---|---|---|
+| 1 | The right (bottom) forearm was turned from its elbow the way no arm goes, on the home batter from the stride to contact and in the editor | 140 to 175 degrees; an arm turns about 85 |
+| 2 | The bat was put at the wrists, not in the hands; both gloves could flip right round the handle in one step | a hand's length; 177 degrees |
+| 3 | The bat's face never turned; the blade passed behind the arm and the pad | always edge-on or flat |
+| 4 | The home bat was off the clip, its speed came in steps and its peak was flattened | toe 6 cm (11 at worst); 695 against about 935 degrees a second |
+| 5 | Contact on two different frames (home 61, landing 57) | 4 frames |
+| 6 | The editor's back-foot contact had a front arm half its length, the elbow under the chin (the tracker lost it) | half an arm |
+| 7 | In the editor, elbows flipped or jumped as the bat's toe was dragged | up to 42 cm |
+| 8 | The landing's bat was a box floating by the pad, both hands one blob, no forearms; its card's bat jumped between frames while the arms glided | |
+| 9 | The report's 3D view had a plank for a bat, no handle, the gloves beside it | |
+| 10 | The home batter's bat was cut off at the left edge of the picture in the stance | |
+
+**Now**
+
+- `scripts/trace/hold.py` reads the tracing itself (the bat's edges, toe, how wide the blade looks, the
+  hands' outlines) and solves every frame together for one hold: arms of one length, hands fixed on
+  the handle, wrists and forearms within what an arm can do, the bat in front where the clip shows it
+  in front, smooth in time. Out: `public/art/motion-ffd-hold.json`. Against the tracing: the bat's toe
+  1.1 cm off on average (7.1 at worst), its angle 0.3 degrees; the right forearm never past 95 degrees,
+  between frames too (`tests/hold.test.ts`).
+- The rig knows an arm's range (`ARM_RANGE`, `armTurn`, `armStrain`, `naturalArm` in
+  `src/engine/rig.ts`): the editor puts the bat in the hands and finds the nearest arm that can hold
+  it there, refuses what no arm can (`heldNaturally`), and turns the blade with the hands.
+- Starting poses (`src/lib/pose-starters.ts`): the back-foot arms have the batter's own lengths, the
+  lost elbow taken from the bowler's-end clip; both shots bring a near-straight bat to the ball.
+- The landing's bat, gloves and forearms are drawn from the same hold over the tracing
+  (`scripts/trace/hand-steps.ts`, `hands.mjs`), and the caption says so. The report's 3D bat has a handle and a
+  blade, a glove on the handle wherever its wrist is near enough to be holding it.
+
+**What is seen and what is worked out.** Seen: where the arms, hands and bat are in the side-on
+picture. Worked out: depth, which way the face turns between the two ends of the swing, the forearm's
+turn. How far the bat leans across is the weakest: the solve reads about 40 degrees at contact from how
+short the bat looks, where a twentieth less length is twenty degrees of lean. The home batter, seen
+only from the side, keeps the solve; the editor's starting poses bring the bat to about 20 degrees
+(`LEAN`), because a model of a right shot starts from a straight bat.
+
+**Not done, not verified**
+
+- Generated takes in the inspector (`/models/motion`) still turn a forearm past its range (their own
+  movement does); only the real take and the editor are held to it.
+- Dragging the bat's toe right round from the side on the back-foot contact refuses about a quarter of
+  positions, because no arm could hold them.
+- A left-hander's hold is worked out by role, never mirrored; no left-handed clip exists to check it.
+- A hand tracker on the clip, a second camera, a coach's eye, a real phone, Safari.
