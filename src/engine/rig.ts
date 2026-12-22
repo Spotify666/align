@@ -104,11 +104,36 @@ export function gripPoint(handle: V3, dir: V3, side: GripSide): V3 {
   return add(handle, mul(dir, side === "front" ? -GRIP.top : GRIP.bottom));
 }
 
-/** The bat's frame: along (handle to toe), the face's normal (toward the bowler unless observed), and across the blade. */
-export function batFrame(dir: V3, faceHint: V3 | null = null): { along: V3; face: V3; across: V3 } {
+/** Turns `v` the way the shortest turn takes direction `from` to direction `to` (a frame carried along, no twist added). */
+export function carry(v: V3, from: V3, to: V3): V3 {
+  const a = unit(from);
+  const b = unit(to);
+  if (!a || !b) return v;
+  const axis = unit(cross(a, b));
+  if (!axis) return v;
+  return rotate(v, axis, Math.acos(Math.min(1, Math.max(-1, dot(a, b)))));
+}
+/** Down and behind the batter, where a bat rests between the backlift and the ball, and the face it has there. */
+const REST: V3 = [-Math.SQRT1_2, -Math.SQRT1_2, 0];
+const REST_FACE: V3 = [Math.SQRT1_2, -Math.SQRT1_2, 0];
+/**
+ * The hitting face's direction when nothing says which way it looks: toward the bowler with the
+ * blade down, carried round with the bat's swing and never twisted. "Always toward the bowler"
+ * (until 2026-12-22) has no answer as the bat passes horizontal: the face, and the gloves drawn
+ * from it, turned right over there in one step (177 degrees in 1/240 s on the home page). Carried
+ * from the rest position the answer is smooth for every way a bat points but one: forward and up,
+ * away from any defence.
+ */
+export const restFace = (dir: V3): V3 => {
+  const d = unit(dir) ?? ([0, -1, 0] as V3);
+  return unit(perpTo(carry(REST_FACE, REST, d), d)) ?? anyPerp(d);
+};
+
+/** The bat's frame: along (handle to toe), the hitting face's normal (as given, else `restFace`), and across the blade. */
+export function batFrame(dir: V3, face: V3 | null = null): { along: V3; face: V3; across: V3 } {
   const along = unit(dir) ?? ([0, -1, 0] as V3);
-  const face = unit(perpTo(faceHint ?? [1, 0, 0], along)) ?? unit(perpTo([0, 0, 1], along)) ?? anyPerp(along);
-  return { along, face, across: unit(cross(along, face)) ?? anyPerp(along) };
+  const f = (face && unit(perpTo(face, along))) || restFace(along);
+  return { along, face: f, across: unit(cross(along, f)) ?? anyPerp(along) };
 }
 
 // ---------- Two bones ----------

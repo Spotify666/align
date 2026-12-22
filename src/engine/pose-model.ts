@@ -43,9 +43,10 @@ export const MODEL_JOINTS = [
  * A pose: every joint, and the bat when the model has one (it is optional: owner, 2026-11-17,
  * "give the bat as an additional option"). `bat_handle` is where the top hand holds the handle,
  * as a clip's bat is marked; `bat_toe` is the bottom of the blade. The bat is always held: it
- * moves with the hands and keeps its length (`placeBat`).
+ * moves with the hands and keeps its length (`placeBat`). `bat_face` is the way its hitting face
+ * looks (unit), only in a played motion that knows it; a model doesn't set it (`restFace`).
  */
-export type Pose = Record<SemanticJoint, V3> & { bat_handle?: V3; bat_toe?: V3 };
+export type Pose = Record<SemanticJoint, V3> & { bat_handle?: V3; bat_toe?: V3; bat_face?: V3 };
 /** A point a measure can read: a joint, or one end of the bat. */
 export type ModelPoint = SemanticJoint | "bat_handle" | "bat_toe";
 

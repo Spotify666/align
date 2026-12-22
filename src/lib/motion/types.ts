@@ -79,8 +79,14 @@ export interface Take {
   points?: { joints: Partial<Record<SemanticJoint, P3c[]>>; depth: "measured" | "estimated" };
   /** Two or more calibrated views of the same ball: the fit triangulates them. */
   views?: View[];
-  /** The bat's direction (handle to toe) per frame, when only that was tracked; `depth` says whether its across part was seen. */
-  batDir?: { dir: P3c[]; depth: "measured" | "unobserved" };
+  /**
+   * The bat per frame when it wasn't triangulated: its direction (handle to toe) and, when known, its
+   * handle point (where the two gloves meet) and the way its hitting face looks (unit). `depth` says
+   * whether its across part was seen.
+   */
+  batDir?: { dir: P3c[]; handle?: P3c[]; face?: P3c[]; depth: "measured" | "unobserved" };
+  /** The tracing already took the tracker's noise out: the fit doesn't smooth it a second time. */
+  smoothed?: true;
   /** Event id to seconds. */
   events: Record<string, number>;
   /** Generated takes: where everything really was (same units and roles). */

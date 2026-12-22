@@ -13,7 +13,7 @@
 // only, never measured.
 
 import { chestOf, pelvisOf, type Handle, type Pose, type V3 } from "@/engine/pose-model";
-import { BAT, GRIP, gripPoint } from "@/engine/rig";
+import { BAT, GRIP, batFrame, gripPoint } from "@/engine/rig";
 
 /** limb: a tapered cylinder between a and b; ball: a sphere at a; ellipsoid and box: between a and b, `r` wide and `depth` deep. */
 export type PartKind = "limb" | "ball" | "ellipsoid" | "box";
@@ -145,9 +145,8 @@ export function mannequinParts(p: Pose): Part[] {
     const hands = p.bat_handle!;
     const top = sub(hands, mul(dir, BAT.aboveHands + GRIP.top));
     const blade = sub(p.bat_toe!, mul(dir, BAT.blade));
-    // The face looks toward the bowler, square to the bat.
-    const batFace = square([1, 0, 0], dir, [0, 0, 1]);
-    const width = unit(cross(dir, batFace), [0, 0, 1]);
+    // The way the hitting face looks: the motion's own, else carried round with the bat's swing (the rig's).
+    const { face: batFace, across: width } = batFrame(dir, p.bat_face ?? null);
     parts.push(
       { key: "bat-handle", kind: "limb", tone: "grip", a: top, b: blade, r: HANDLE_R, r2: HANDLE_R, moves: ["bat_toe"] },
       { key: "bat-blade", kind: "box", tone: "willow", a: blade, b: p.bat_toe!, r: 0.031, r2: 0.031, depth: 0.017, across: width, moves: ["bat_toe"] },
@@ -159,11 +158,7 @@ export function mannequinParts(p: Pose): Part[] {
       const wrist = p[`${s}_wrist`];
       const grip = gripPoint(hands, dir, s);
       const moves = [`${s}_wrist` as Handle];
-      // Each glove faces by its role, from the bat's face (the owner's reference, approved
-      // 2026-11-28): the top hand's back toward the bowler, the bottom hand's palm toward the bowler,
-      // so their backs face opposite ways round the handle and the Vs of thumb and forefinger line up
-      // down its back. Worked out from the bat, not the batting side: a left-hander's own hold.
-      const back = s === "front" ? batFace : mul(batFace, -1);
+      const back = backOfHand(s, sub(grip, wrist), dir, batFace);
       const knuckles = add(grip, mul(back, HANDLE_R + FINGER.r * 0.6));
       parts.push(
         // The back of the glove: a padded mitt from the wrist to the knuckle row, as broad along the
@@ -183,6 +178,21 @@ export function mannequinParts(p: Pose): Part[] {
     }
   }
   return parts;
+}
+
+/**
+ * Which way the back of a glove faces. It is the hand's own: square to the handle and to the line
+ * from the wrist to the grip, the thumb and forefinger toward the blade, so the glove always carries
+ * on from its forearm and the two hands wrap opposite ways round the handle (the top hand's back
+ * toward the bowler, the bottom hand's palm: the owner's reference, approved 2026-11-28; by role,
+ * so a left-hander has their own hold). Where the hand lies nearly along the handle its line says
+ * little, and the bat's face does instead: there each glove sits as its role holds the bat.
+ */
+function backOfHand(s: "front" | "back", hand: V3, dir: V3, batFace: V3): V3 {
+  const byRole = s === "front" ? batFace : mul(batFace, -1);
+  const own = s === "front" ? cross(dir, unit(hand, dir)) : cross(unit(hand, dir), dir);
+  const sure = Math.min(1, len(own) / 0.5);
+  return square(add(mul(own, sure), mul(byRole, 0.5 * (1 - sure))), dir, byRole);
 }
 
 /** The handle's half-width, body heights. */

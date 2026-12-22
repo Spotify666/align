@@ -116,8 +116,18 @@ export function generatedTake(spec: Spec): Take {
   };
 }
 
-/** The owner's traced side-on front-foot defence, as it was traced (scripts/trace/rig.py, MOTION_OUT). */
-export function tracedTake(file: string): Take {
+/**
+ * The owner's traced side-on front-foot defence: the joints as traced (scripts/trace/rig.py,
+ * MOTION_OUT), the arms and the bat as solved from the tracing's own outlines of the bat and hands
+ * (scripts/trace/hold.py), in standing body heights. Contact is where the bat stands most upright and
+ * starts to give back, the frame the landing's tracing stops on too.
+ */
+export function tracedTake(file: string, holdFile: string): Take {
+  const hold = JSON.parse(readFileSync(holdFile, "utf8")) as {
+    scale: number;
+    contact: number;
+    frames: Array<{ frame: number; joints: Record<string, number[]>; handle: number[]; dir: number[]; face: number[] }>;
+  };
   const m = JSON.parse(readFileSync(file, "utf8")) as {
     fps: number;
     clip: string;
@@ -126,8 +136,12 @@ export function tracedTake(file: string): Take {
   };
   const roles = Object.keys(m.frames[0]!.pose) as SemanticJoint[];
   const joints: NonNullable<Take["points"]>["joints"] = {};
-  // The trace kept no per-joint confidence: every joint is taken as seen (0.8), and said so (docs/15).
-  for (const j of roles) joints[j] = m.frames.map((f) => [f.pose[j]![0]!, f.pose[j]![1]!, f.pose[j]![2]!, 0.8] as const);
+  // The trace kept no per-joint confidence: a joint is taken as seen (0.8; the solved arms 0.95), and said so (docs/15).
+  const r = (p: readonly number[]) => [r4(p[0]!), r4(p[1]!), r4(p[2]!)] as const;
+  m.frames.forEach((f, i) => {
+    if (hold.frames[i]?.frame !== f.frame) throw new Error("the hold and the joints are not the same frames: run scripts/trace/hold.py");
+  });
+  for (const j of roles) joints[j] = hold.frames.map((f) => [...r(f.joints[j]!), /_(shoulder|elbow|wrist)$/.test(j) ? 0.95 : 0.8] as const);
   const time = (frame: number) => r4(frame / m.fps);
   return {
     schema: TAKE_SCHEMA,
@@ -135,13 +149,19 @@ export function tracedTake(file: string): Take {
     label: "The owner's front-foot defence (side-on, traced)",
     shot: "front_foot_defence",
     battingSide: "right",
-    provenance: { source: "traced", clip: m.clip, note: "The owner's own clip (2026-11-17), one side-on camera; traced and smoothed by scripts/trace/rig.py. Depth is the pose model's estimate; the bat was found in the picture only." },
+    provenance: { source: "traced", clip: m.clip, note: "The owner's own clip (2026-11-17), one side-on camera; traced and smoothed by scripts/trace/rig.py. The arms, hands and bat are solved from the tracing's outlines (scripts/trace/hold.py): where they are in the picture was seen; their depth and the turn of the bat's face are worked out. Depth elsewhere is the pose model's estimate." },
     units: "body_height",
     statureM: H,
     times: m.frames.map((f) => time(f.frame)),
     points: { joints, depth: "estimated" },
-    batDir: { dir: m.frames.map((f) => [f.bat[0]!, f.bat[1]!, f.bat[2]!, 0.8] as const), depth: "unobserved" },
-    events: { backlift_top: time(m.moments.backlift!), foot_down: time(m.moments.foot_down!), contact: time(m.moments.contact!) },
+    smoothed: true,
+    batDir: {
+      dir: hold.frames.map((f) => [...r(f.dir), 0.95] as const),
+      handle: hold.frames.map((f) => [...r(f.handle), 0.95] as const),
+      face: hold.frames.map((f) => [...r(f.face), 0.5] as const),
+      depth: "unobserved",
+    },
+    events: { backlift_top: time(m.moments.backlift!), foot_down: time(m.moments.foot_down!), contact: time(hold.contact) },
   };
 }
 
