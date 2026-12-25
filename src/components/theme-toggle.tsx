@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useSyncExternalStore } from "react";
+import { DAYLIGHT_BAR } from "@/lib/theme";
 
 // Two honest choices: the dark field Aline is drawn on, and a daylight theme for reading outdoors.
 // (There was a third, "System": it never followed the phone, it was always the dark one.)
@@ -16,6 +17,9 @@ const subscribe = (cb: () => void) => {
 
 function apply(m: Mode) {
   document.documentElement.setAttribute("data-theme", m);
+  // The browser's own bar round the page: black, as the page says, unless daylight is chosen.
+  document.getElementById("bar-colour")?.remove();
+  if (m === "light") document.head.prepend(Object.assign(document.createElement("meta"), { id: "bar-colour", name: "theme-color", content: DAYLIGHT_BAR }));
   try {
     localStorage.setItem("align.theme", m);
   } catch {

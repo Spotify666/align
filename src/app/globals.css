@@ -219,6 +219,9 @@
   html {
     background: var(--bg);
     -webkit-text-size-adjust: 100%;
+    /* Windows and Linux: the room a scroll bar takes stays put, so nothing jumps sideways when a
+       sheet opens or a page is short. */
+    scrollbar-gutter: stable;
   }
   body {
     /* Notches and rounded corners in landscape and installed (standalone) mode. */
@@ -231,7 +234,7 @@
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.55;
     letter-spacing: -0.006em;
     text-rendering: optimizeLegibility;
@@ -771,9 +774,11 @@
 .hold:focus-visible .hold-mark {
   color: var(--brand);
 }
-/* A sheet takes the focus when it opens (lib/open-sheet.ts); it isn't a control, so no ring. */
+/* A sheet, or the next step of a check, takes the focus when it shows (so a screen reader starts
+   there). It isn't a control, so no ring. */
 :root[data-ui="2"] dialog:focus-visible,
-dialog:focus {
+dialog:focus,
+:root[data-ui="2"] [tabindex="-1"]:focus-visible {
   outline: none;
 }
 /* Sheets that slide up from the bottom of a phone (and sit in the middle of a wide screen). */
@@ -918,7 +923,6 @@ dialog:focus {
 /* Nothing behind an open sheet or menu scrolls. */
 html:has(dialog[open]) {
   overflow: hidden;
-  scrollbar-gutter: stable;
 }
 
 /* The screen map's larger view (/design). */

@@ -3,6 +3,7 @@
 // or write what (migration 20261114000200); a coach never edits Aline's result.
 
 import { supabase } from "./supabase/client";
+import { everyRow, rowsById } from "./supabase/rows";
 import type { FocusArea } from "@/engine/category";
 
 export type Agreement = "agree" | "disagree" | "unsure";
@@ -142,23 +143,24 @@ export async function removeFromSquad(squadId: string, playerId: string) {
   ok(await db().from("squad_members").delete().eq("squad_id", squadId).eq("player_id", playerId));
 }
 
+const QUEUE_COLUMNS = "id, owner_id, title, recorded_at, status, observed_label, capture_confidence, requested_shot";
+/** The review list holds the players' latest shots, up to this many. */
+export const QUEUE_HOLDS = 100;
+
 export async function listQueue(playerIds: string[]): Promise<QueueItem[]> {
   if (!playerIds.length) return [];
-  return ok(
-    await db()
-      .from("analyses")
-      .select("id, owner_id, title, recorded_at, status, observed_label, capture_confidence, requested_shot")
-      .in("owner_id", playerIds)
-      .order("recorded_at", { ascending: false })
-      .limit(100),
-  ) as QueueItem[];
+  return ok(await db().from("analyses").select(QUEUE_COLUMNS).in("owner_id", playerIds).order("recorded_at", { ascending: false }).limit(QUEUE_HOLDS)) as QueueItem[];
 }
 
-/** Assessments: a coach gets their own; a player gets their coaches' on the shots asked for. */
-export async function listAssessments(analysisIds?: string[]): Promise<Assessment[]> {
-  let q = db().from("coach_assessments").select("id, analysis_id, coach_id, agrees, focus, notes, reviewed_at, updated_at");
-  if (analysisIds) q = q.in("analysis_id", analysisIds.length ? analysisIds : ["00000000-0000-0000-0000-000000000000"]);
-  return ok(await q.order("updated_at", { ascending: false })) as Assessment[];
+/** Shots by their ids, however old: for a list that names more than the review list holds. */
+export const listShots = (ids: string[]) => rowsById<QueueItem>(ids, (some) => db().from("analyses").select(QUEUE_COLUMNS).in("id", some));
+
+/** What a coach wrote (`coachId`), or what a player's coaches wrote about one shot (`analysisId`). Newest first. */
+export async function listAssessments(of: { coachId: string } | { analysisId: string }): Promise<Assessment[]> {
+  return everyRow<Assessment>((from, to) => {
+    const q = db().from("coach_assessments").select("id, analysis_id, coach_id, agrees, focus, notes, reviewed_at, updated_at");
+    return ("coachId" in of ? q.eq("coach_id", of.coachId) : q.eq("analysis_id", of.analysisId)).order("updated_at", { ascending: false }).order("id").range(from, to);
+  });
 }
 
 export async function saveAssessment(a: { analysis_id: string; coach_id: string; agrees: Agreement | null; focus: FocusArea | null; notes: string; reviewed: boolean }) {
@@ -172,11 +174,12 @@ export async function saveAssessment(a: { analysis_id: string; coach_id: string;
   );
 }
 
-/** Assignments: a coach gets the ones they set; a player gets theirs. */
-export async function listAssignments(analysisId?: string): Promise<Assignment[]> {
-  let q = db().from("assignments").select("id, coach_id, player_id, analysis_id, focus, drill, retest_by, note, status, created_at, updated_at");
-  if (analysisId) q = q.eq("analysis_id", analysisId);
-  return ok(await q.order("created_at", { ascending: false })) as Assignment[];
+/** The drills a coach set (`coachId`), or those set on one shot (`analysisId`). Newest first. */
+export async function listAssignments(of: { coachId: string } | { analysisId: string }): Promise<Assignment[]> {
+  return everyRow<Assignment>((from, to) => {
+    const q = db().from("assignments").select("id, coach_id, player_id, analysis_id, focus, drill, retest_by, note, status, created_at, updated_at");
+    return ("coachId" in of ? q.eq("coach_id", of.coachId) : q.eq("analysis_id", of.analysisId)).order("created_at", { ascending: false }).order("id").range(from, to);
+  });
 }
 
 export async function addAssignment(a: { player_id: string; analysis_id: string | null; focus: FocusArea | null; drill: string; retest_by: string | null; note: string }) {

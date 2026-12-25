@@ -9,11 +9,7 @@ import { fixture } from "@/engine/fixtures";
 import { plainSummary } from "@/engine/summary";
 import { forDisplay } from "@/lib/display-text";
 
-export const metadata: Metadata = {
-  title: { absolute: "Aline · Every shot, explained" },
-  description:
-    "AI-assisted cricket analysis. Film a front-foot or back-foot defence on your phone: Aline shows what was good and the one thing to fix. Your video stays on your phone.",
-};
+export const metadata: Metadata = { title: { absolute: "Aline · Every shot, explained" } };
 
 const AT = { analysisId: "landing-sample", createdAt: "2026-01-01T00:00:00.000Z" };
 

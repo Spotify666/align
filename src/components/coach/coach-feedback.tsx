@@ -19,7 +19,7 @@ export function CoachFeedback({ analysisId }: { analysisId: string }) {
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
-    const [a, b] = await Promise.all([listAssessments([analysisId]), listAssignments(analysisId)]);
+    const [a, b] = await Promise.all([listAssessments({ analysisId }), listAssignments({ analysisId })]);
     setViews(a);
     setTasks(b);
   }, [analysisId]);

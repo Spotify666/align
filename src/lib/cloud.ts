@@ -3,6 +3,7 @@
 // immutable payload, narrow metric rows and the written report — never raw video.
 
 import { supabase } from "./supabase/client";
+import { everyRow, rowsById } from "./supabase/rows";
 import { POLICY_VERSION } from "./supabase/config";
 import { getAnalysis, getTracks, updateAnalysis } from "./store";
 import { templateReport } from "@/engine/report";
@@ -164,6 +165,41 @@ export async function deleteFromCloud(id: string) {
   if (error) throw error;
   // A shared shot profile made from this analysis goes with it.
   await sb.from("shot_profiles").delete().eq("analysis_id", id);
+}
+
+// What the account holds about its owner, for "Download my data". Where the database also lets a
+// coach read a player's rows, only the person's own are asked for; the rest are rows they are part
+// of (a coach's words about their shot, a link, what was done).
+const MINE: Array<[table: string, own: string | null, order: string[]]> = [
+  ["profiles", "id", ["id"]],
+  ["consents", "user_id", ["id"]],
+  ["analyses", "owner_id", ["id"]],
+  ["analysis_payloads", "owner_id", ["analysis_id"]],
+  ["metric_values", "owner_id", ["analysis_id", "metric_id"]],
+  ["reports", "owner_id", ["id"]],
+  ["baselines", "owner_id", ["id"]],
+  ["annotations", null, ["id"]],
+  ["coach_links", null, ["coach_id", "player_id"]],
+  ["squads", null, ["id"]],
+  ["squad_members", null, ["squad_id", "player_id"]],
+  ["coach_assessments", null, ["id"]],
+  ["assignments", null, ["id"]],
+  ["audit_log", null, ["id"]],
+];
+
+/** Every row of it, or an error: never a part of it. `here` are the shots on this device (a shared shot may be only here). */
+export async function accountData(userId: string, here: string[]): Promise<Record<string, unknown[]>> {
+  const all: Record<string, unknown[]> = {};
+  for (const [table, own, order] of MINE)
+    all[table] = await everyRow((from, to) => {
+      let q = supabase().from(table).select("*");
+      if (own) q = q.eq(own, userId);
+      for (const c of order) q = q.order(c);
+      return q.range(from, to);
+    });
+  const shots = [...new Set([...here, ...(all.analyses as Array<{ id: string }>).map((a) => a.id)])];
+  all.shot_profiles = await rowsById(shots, (ids) => supabase().from("shot_profiles").select(PROFILE_COLUMNS).in("analysis_id", ids));
+  return all;
 }
 
 // ---------- Shot profiles: a shot's signature, shareable for comparison ----------

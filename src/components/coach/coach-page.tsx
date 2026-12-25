@@ -11,8 +11,8 @@ import type { FocusArea } from "@/engine/category";
 import type { TargetShot } from "@/engine/types";
 import { currentUser } from "@/lib/cloud";
 import {
-  addAssignment, addToSquad, createSquad, exportCsv, listAssessments, listAssignments, listHistory, listQueue, listSquads,
-  queueOrder, removeFromSquad, saveAssessment, setAssignmentStatus,
+  addAssignment, addToSquad, createSquad, exportCsv, listAssessments, listAssignments, listHistory, listQueue, listShots, listSquads,
+  QUEUE_HOLDS, queueOrder, removeFromSquad, saveAssessment, setAssignmentStatus,
   type Agreement, type Assessment, type Assignment, type HistoryRow, type QueueItem, type Squad,
 } from "@/lib/coach";
 import { copyText, saveFile, shareOrCopy } from "@/lib/share";
@@ -65,11 +65,11 @@ export function CoachPage() {
       const ids = (links.data ?? []).filter((l) => l.status === "active").map((l) => l.player_id as string);
       const { data: profs } = ids.length ? await sb.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
       setPlayers(ids.map((id, i) => ({ id, name: profs?.find((p) => p.id === id)?.display_name || `Player ${i + 1}` })));
-      const [sq, q, as, ag, hi] = await Promise.all([listSquads(), listQueue(ids), listAssessments(), listAssignments(), listHistory()]);
+      const [sq, q, as, ag, hi] = await Promise.all([listSquads(), listQueue(ids), listAssessments({ coachId: u.id }), listAssignments({ coachId: u.id }), listHistory()]);
       setSquads(sq);
       setQueue(q);
-      setAssessments(as.filter((a) => a.coach_id === u.id));
-      setAssignments(ag.filter((a) => a.coach_id === u.id));
+      setAssessments(as);
+      setAssignments(ag);
       setHistory(hi);
       setProblem(null);
     } catch {
@@ -153,6 +153,7 @@ export function CoachPage() {
               <div className="border-t border-line">{waiting.map(row)}</div>
             </section>
           )}
+          {queue.length === QUEUE_HOLDS && <p className="mt-3 text-sm text-fg-subtle">Your players&apos; latest {QUEUE_HOLDS} shots are listed here.</p>}
           {!shown.length && <p className="mt-6 text-fg-muted">No shots yet. A shot appears here when a player saves it to their account.</p>}
 
           <div className="mt-11 border-t border-line">
@@ -213,8 +214,16 @@ export function CoachPage() {
               <button
                 type="button"
                 className="btn btn-ghost mt-5"
-                onClick={() => {
-                  const csv = exportCsv({ players: nameOf, analyses: new Map(queue.map((q) => [q.id, q])), assessments, assignments });
+                onClick={async () => {
+                  // Every shot the file names, not only the latest ones listed above.
+                  const shots = new Map(queue.map((q) => [q.id, q]));
+                  const older = new Set([...assessments, ...assignments].flatMap((a) => (a.analysis_id && !shots.has(a.analysis_id) ? [a.analysis_id] : [])));
+                  try {
+                    for (const q of await listShots([...older])) shots.set(q.id, q);
+                  } catch {
+                    return setProblem("The spreadsheet couldn't be made. Check your connection.");
+                  }
+                  const csv = exportCsv({ players: nameOf, analyses: shots, assessments, assignments });
                   saveFile({ name: `aline-coach-${new Date().toISOString().slice(0, 10)}.csv`, blob: new Blob([csv], { type: "text/csv" }) });
                 }}
               >

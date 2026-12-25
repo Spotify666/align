@@ -514,7 +514,7 @@ export function CaptureFlow() {
       stage("shot", "done", shotNote(res, best));
       await fromBatter(id);
     } catch (e) {
-      if (alive()) fail("Couldn't read this clip", plainFailure(e), () => void startVideo(f));
+      if (alive()) fail(...plainFailure("Couldn't read this clip", e), () => void startVideo(f));
     }
   }
 
@@ -623,7 +623,7 @@ export function CaptureFlow() {
       stage("check", "done", q.status === "pass" ? "Recording looks good" : `Good enough, with ${warns} ${warns === 1 ? "note" : "notes"} in the report`);
       await track(id);
     } catch (e) {
-      if (alive()) fail("Couldn't read this clip", plainFailure(e), () => void startVideo(fileRef.current!));
+      if (alive()) fail(...plainFailure("Couldn't read this clip", e), () => void startVideo(fileRef.current!));
     }
   }
 
@@ -972,7 +972,7 @@ export function CaptureFlow() {
       setMarks(fm);
       await finish(fm, out);
     } catch (e) {
-      if (alive()) fail("Couldn't follow the batter", plainFailure(e), () => void startVideo(fileRef.current!));
+      if (alive()) fail(...plainFailure("Couldn't follow the batter", e), () => void startVideo(fileRef.current!));
     }
   }
 
@@ -1017,7 +1017,7 @@ export function CaptureFlow() {
       stage("batter", "done", found === res.items.length ? "Found in every photo" : `Found in ${found} of ${res.items.length}`);
       await continuePhotos(res);
     } catch (e) {
-      if (id === run.current) fail("Couldn't read the photos", plainFailure(e), () => void startPhotos(files));
+      if (id === run.current) fail(...plainFailure("Couldn't read the photos", e), () => void startPhotos(files));
     }
   }
 
@@ -1205,7 +1205,7 @@ export function CaptureFlow() {
       }
       router.push(`/report/${id}`);
     } catch (e) {
-      fail("Couldn't finish the report", plainFailure(e));
+      fail(...plainFailure("Couldn't finish the report", e));
     }
   }
 
@@ -1406,7 +1406,7 @@ export function CaptureFlow() {
                         const o = it.options[batter] ?? it.options[0]!;
                         Object.assign(it, { frame: o.frame, batter: o.box, ambiguous: false });
                         setPhase("working");
-                        void continuePhotos(pick.res).catch((e) => fail("Couldn't finish the report", plainFailure(e)));
+                        void continuePhotos(pick.res).catch((e) => fail(...plainFailure("Couldn't finish the report", e)));
                         return;
                       }
                       resume("camera");

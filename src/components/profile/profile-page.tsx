@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { decodeTracks } from "@/engine/tracks-codec";
-import { currentUser, latestConsent, setConsent } from "@/lib/cloud";
+import { accountData, currentUser, latestConsent, setConsent } from "@/lib/cloud";
 import { listModels } from "@/lib/pose-models";
 import { saveFile } from "@/lib/share";
 import { BODY_MEASUREMENTS, deleteEverything, getTracks, isMinor, listAnalyses, loadProfile, NO_MEASUREMENTS, saveProfile, type LocalProfile } from "@/lib/store";
@@ -76,6 +76,7 @@ export function ProfilePage() {
         .then(() => null);
   };
 
+  const [dataSaid, setDataSaid] = useState<string | null>(null);
   async function exportData() {
     const local = await Promise.all(
       (await listAnalyses()).map(async (a) => {
@@ -85,9 +86,13 @@ export function ProfilePage() {
     );
     let cloud: Record<string, unknown> | null = null;
     if (user) {
-      const tables = ["profiles", "consents", "analyses", "analysis_payloads", "metric_values", "reports", "baselines", "annotations", "coach_links", "coach_assessments", "assignments", "audit_log"];
-      cloud = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await supabase().from(t).select("*")).data ?? []])));
+      try {
+        cloud = await accountData(user.id, local.map((a) => a.id));
+      } catch {
+        return setDataSaid("Your account couldn't be reached, so nothing was downloaded. Check your connection and try again.");
+      }
     }
+    setDataSaid(null);
     saveFile({
       name: `aline-my-data-${new Date().toISOString().slice(0, 10)}.json`,
       blob: new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile: p, local, models: listModels(), cloud }, null, 2)], { type: "application/json" }),
@@ -208,8 +213,9 @@ export function ProfilePage() {
           {kept === null ? "Kept on this device." : kept === 0 ? "Nothing is kept on this device yet." : `${kept} ${kept === 1 ? "report" : "reports"} on this device.`} No video is ever kept.{" "}
           <Link href="/privacy" className="inline-flex min-h-11 items-center text-fg underline underline-offset-4">Privacy</Link>
         </p>
+        {dataSaid && <p role="status" className="mt-2 text-bad">{dataSaid}</p>}
         <div className="mt-3 flex flex-wrap gap-3">
-          <button type="button" className="btn btn-ghost" onClick={exportData}>
+          <button type="button" className="btn btn-ghost" onClick={() => void exportData().catch(() => setDataSaid("This device's reports couldn't be read, so nothing was downloaded. Try again."))}>
             <Download size={16} /> Download my data
           </button>
           <AskFirst
