@@ -178,7 +178,7 @@ export function LocalReport({ id }: { id: string }) {
     await saveAnalysis({ id: newId, createdAt, recordedAt: state.stored.recordedAt, payload, title, notes: "", tags: [], representative: false, cloud: null }, await encodeTracks(obs), keyframes);
     if (media) sessionMedia.set(newId, media);
     const cap = sessionCapture.get(id);
-    if (cap) sessionCapture.set(newId, { ...cap, title, createdAt, target });
+    if (cap) sessionCapture.set(newId, { ...cap, title, createdAt, target, unchosen: false });
     router.push(`/report/${newId}`);
   };
   // Optional: the same ball from the other angle (a refined, combined result).

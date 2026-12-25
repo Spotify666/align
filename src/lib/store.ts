@@ -152,6 +152,26 @@ export async function saveAnalysis(a: StoredAnalysis, tracks: Uint8Array, keyfra
   }
 }
 
+/**
+ * A shot checked again with the ball and bat marked: the new result, with everything the batter wrote on
+ * it and chose for it kept. `next.id` is another one when the first is already in their account, where a
+ * result never changes (a coach may have answered it): both are then kept, and only the first is the
+ * one shared.
+ */
+export function checkedAgain(was: StoredAnalysis | undefined, next: StoredAnalysis): StoredAnalysis {
+  if (!was) return next;
+  return {
+    ...next,
+    title: was.title,
+    notes: was.notes,
+    tags: was.tags,
+    representative: was.representative,
+    otherAngle: was.otherAngle,
+    session: was.session ? { ...was.session, intended: next.session?.intended } : next.session,
+    ...(next.id === was.id ? { sharedProfileId: was.sharedProfileId } : {}),
+  };
+}
+
 /** Asks the browser not to clear the reports when the device runs short of space. Firefox would put the question to the person, so it isn't asked there. */
 function askToKeep() {
   if (!/Firefox/.test(navigator.userAgent)) void navigator.storage?.persist?.().catch(() => undefined);

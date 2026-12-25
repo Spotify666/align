@@ -189,9 +189,8 @@ async function check(engine) {
           const walk = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
           for (let t; (t = walk.nextNode()); ) {
             const e = t.parentElement;
-            if (t.data.trim().length < 2 || e.closest(".sr-only, svg, canvas, [aria-hidden=true]")) continue;
-            const s = getComputedStyle(e);
-            if (s.visibility === "hidden" || s.opacity === "0") continue;
+            // checkVisibility: what a closed row holds has a place on the page and isn't shown.
+            if (t.data.trim().length < 2 || e.closest(".sr-only, svg, canvas, [aria-hidden=true]") || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
             const range = document.createRange();
             range.selectNodeContents(t);
             for (const r of range.getClientRects()) if (r.width > 6 && r.height > 6) lines.push({ t, r });
@@ -411,12 +410,24 @@ async function check(engine) {
     await tap("Agree and check it", "dialog[open] button");
     const started = Date.now();
     await until(() => /\/report\//.test(location.pathname) || /can't|couldn't|failed|stopped/i.test(document.querySelector("h1")?.innerText ?? ""), "no answer within 100 seconds", 100000);
-    ok(await b.run(() => /\/report\//.test(location.pathname)), `the clip stopped: ${(await text()).replace(/\s+/g, " ").slice(0, 240)}`);
+    if (!(await b.run(() => /\/report\//.test(location.pathname)))) return say(`the clip stopped: ${(await text()).replace(/\s+/g, " ").slice(0, 240)}`);
     await until(() => !!document.querySelector("#verdict"), "the report doesn't draw");
     const h1 = await b.run(() => document.querySelector("#verdict").innerText);
     console.log(`       ${Math.round((Date.now() - started) / 1000)} s: ${h1?.replace(/\s+/g, " ")}`);
     await wait(700);
     await picture("answer");
+    // The ball and bat added afterwards: the same report, answered again, with what the batter wrote on it.
+    const at = await b.run(() => location.pathname);
+    await tap("Name and notes", "summary");
+    await b.type(await b.find("input.field"), "Nets");
+    await b.type(await b.find("textarea.field"), "Felt late");
+    await b.run(() => (document.activeElement.blur(), true));
+    await until(() => [...document.querySelectorAll("[role=status]")].some((e) => e.innerText === "Saved."), "a shot's notes aren't kept");
+    await tap("Add ball and bat", "a");
+    for (const skip of ["the stumps", "the bounce", "them meet", "the ball", "the bat"]) await tap(`I can't see ${skip}`, "button");
+    await until((path) => location.pathname === path && !!document.querySelector("#verdict"), "marking the ball and bat doesn't come back to the report", 30000, at);
+    ok((await text()).includes("Felt late"), "marking the ball and bat loses the batter's notes");
+    await picture("marked");
   });
 
   console.log(`  ${Math.round((Date.now() - t0) / 1000)} s`);

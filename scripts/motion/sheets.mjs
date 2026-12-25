@@ -35,7 +35,7 @@ for (const id of TAKES) {
   }
   const files = [];
   for (const [n, c] of cells.entries()) {
-    await page.goto(`${base}/models/motion?take=${id}&played=${c.played}&view=${c.view}&zoom=${c.zoom}&t=${c.t}`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/models/motion?take=${id}&played=${c.played}&view=${c.view}&zoom=${c.zoom}&lines=elbow,grip,feet&t=${c.t}`, { waitUntil: "networkidle" });
     await page.waitForTimeout(700);
     const fig = page.locator('div[style*="aspect-ratio"]').first();
     const file = `${frames}/${id}-${n}.png`;

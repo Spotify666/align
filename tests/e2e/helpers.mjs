@@ -84,3 +84,33 @@ export const offlineAccount = (ctx) =>
     const auth = r.request().url().includes("/auth/");
     return r.fulfill({ status: auth ? 401 : 200, contentType: "application/json", body: auth ? "{}" : "[]" });
   });
+
+/** The browser of someone who has answered the first questions before (which hand, and yes to reading the video here). */
+export const answered = (ctx, profile = {}) =>
+  ctx.addInitScript((p) => localStorage.getItem("align.profile.v1") ?? localStorage.setItem("align.profile.v1", JSON.stringify({ consentProcessing: true, handedness: "right", ...p })), profile);
+
+/** A browser that can run the body models without a graphics card. */
+export const SOFT_GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"];
+
+const oneLine = (s) => s.replace(/\s+/g, " ").trim();
+/**
+ * Follows a check until the page leaves for `until` (null) or stops (what the screen says). Each step's
+ * decision goes to `say` as it appears; asked which of two people bats, it takes the suggestion. Reads
+ * the step from the page's own `data-step`, never from its words.
+ */
+export async function follow(page, until, say = () => {}, onStep = () => {}) {
+  const said = new Set();
+  const tell = (line) => said.has(line) || (said.add(line), say(line));
+  for (const deadline = Date.now() + 900_000; Date.now() < deadline; await page.waitForTimeout(400)) {
+    if (until.test(page.url())) return null;
+    const step = await page.locator("[data-step]").first().getAttribute("data-step", { timeout: 2000 }).catch(() => null);
+    if (step === "error" || step === "blocked") return oneLine(await page.locator("[data-step]").first().innerText());
+    if (step === "batter") {
+      tell("asked which one is the batter: took the suggestion");
+      await page.getByRole("button", { name: /^(Analyse|Follow) this person$/ }).click({ timeout: 2000 }).catch(() => {});
+    }
+    for (const row of await page.locator("[aria-label='Analysis progress'] li:has(.step-note)").allInnerTexts().catch(() => [])) tell(`  ${oneLine(row)}`);
+    await onStep();
+  }
+  throw new Error("no answer in 15 minutes");
+}

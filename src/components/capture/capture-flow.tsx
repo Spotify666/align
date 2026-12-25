@@ -52,7 +52,7 @@ import { graphics, type AnyCanvas } from "@/lib/capture/canvas";
 import { canvasBlob, loadPhotos, type PhotoLoad } from "@/lib/capture/photos";
 import { feetHandedness, gripHandedness } from "@/lib/capture/grip";
 import { buildObservation, EMPTY_MARKS, type Marks, type TrackingResult } from "@/lib/capture/build-observation";
-import { getAnalysis, getTracks, loadProfile, saveAnalysis, saveProfile, updateAnalysis, type LocalProfile } from "@/lib/store";
+import { checkedAgain, getAnalysis, getTracks, loadProfile, saveAnalysis, saveProfile, updateAnalysis, type LocalProfile } from "@/lib/store";
 import { angleFamily, otherAngleView, type AngleFamily } from "@/engine/angles";
 import { handsHeight, sameBall, sameBallTwoVideos, shotTime, type Movement } from "@/engine/same-ball";
 import { soundEnvelope } from "@/lib/capture/audio";
@@ -341,7 +341,7 @@ export function CaptureFlow() {
       setView(cap.view);
       setBowlerSide(cap.bowlerSide);
       job.current.target = cap.target ?? "front_foot_defence";
-      job.current.unchosen = false;
+      job.current.unchosen = cap.unchosen ?? false;
       setShotState(cap.target ?? "front_foot_defence");
       setRemark({ id, title: cap.title, createdAt: cap.createdAt, recordedAt: cap.recordedAt });
       setPhase("mark");
@@ -1081,10 +1081,13 @@ export function CaptureFlow() {
     stage("report", "active", "Checking each part of the shot");
     timeStart("report");
     try {
-      const id = remark?.id ?? reportId();
-      const unchosen = job.current.unchosen && !remark;
+      // Checked again with the ball and bat marked, a shot stays the same report, unless its first
+      // result is already in the batter's account.
+      const was = remark ? await getAnalysis(remark.id) : undefined;
+      const id = remark && !was?.cloud ? remark.id : reportId();
+      const unchosen = job.current.unchosen;
       const raw = buildObservation({ id, tracking: tr, marks: finalMarks, tier, handedness: tr.handedness ?? profile.handedness, heightCm: profile.heightCm, target: job.current.target });
-      const createdAt = remark?.createdAt ?? new Date().toISOString();
+      const createdAt = remark?.id === id ? remark.createdAt : new Date().toISOString();
       // Left unsaid, the shot is told by Aline: the front-foot analysis, or the back-foot one
       // when the first result itself points there (the report's own hand-off, done for the batter).
       const told = unchosen ? analyzeUnchosen(quantise(raw), { analysisId: id, createdAt }) : null;
@@ -1164,10 +1167,12 @@ export function CaptureFlow() {
       const target: TargetShot = payload.requested_shot ?? "front_foot_defence";
       const title = remark?.title ?? (tr.kind === "photo" ? (tr.body.length > 1 ? `${tr.body.length} photos` : (name ?? "Photo")) : (name ?? SHOT_TITLE[target]));
       const recordedAt = remark?.recordedAt ?? (f?.lastModified ? new Date(f.lastModified).toISOString() : createdAt);
-      await saveAnalysis({ id, createdAt, recordedAt, payload, title, notes: "", tags: [], representative: false, cloud: null, session: { level: profile.level, focusAreas: profile.focusAreas, intended: unchosen ? null : target, modelId: chosenModelId() } }, gz, keyframes);
+      const kept = checkedAgain(was, { id, createdAt, recordedAt, payload, title, notes: "", tags: [], representative: false, cloud: null, session: { level: profile.level, focusAreas: profile.focusAreas, intended: unchosen ? null : target, modelId: chosenModelId() } });
+      await saveAnalysis(kept, gz, keyframes);
+      if (was?.otherAngle && was.id !== id) await updateAnalysis(was.otherAngle, { otherAngle: id });
       if (clipUrl && tr.kind === "video") {
         sessionMedia.set(id, { url: clipUrl, mediaTimes: mediaTimesRef.current });
-        sessionCapture.set(id, { tracking: tr, view: finalMarks.view === "front_on" || finalMarks.view === "behind" ? finalMarks.view : "side_on", bowlerSide: finalMarks.bowlerSide, title, createdAt, recordedAt, target });
+        sessionCapture.set(id, { tracking: tr, view: finalMarks.view === "front_on" || finalMarks.view === "behind" ? finalMarks.view : "side_on", bowlerSide: finalMarks.bowlerSide, title: kept.title, createdAt, recordedAt, target, unchosen });
       }
       stage("report", "done", firstOfTwo && twoRef.current?.second ? "Saved. Now the second video" : "Opening it now");
       timeEnd("report");

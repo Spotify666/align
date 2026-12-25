@@ -6,6 +6,7 @@
 //    pages, taps, the analysis they tried, time spent.
 import { readFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
+import { answered } from "./helpers.mjs";
 const [, , base, log] = process.argv;
 // The visits the server received for a session, oldest first.
 const printed = (s) =>
@@ -52,6 +53,7 @@ const hide = (page) =>
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: ANDROID, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+  await answered(ctx);
   const page = await ctx.newPage();
   const sent = beacons(page);
   await page.goto(base + "/home");
@@ -60,9 +62,8 @@ const hide = (page) =>
   await page.locator("h1, h2").first().tap();
   await page.waitForTimeout(300);
   check(sent.length === 1, `first touch sends the visit (${sent.length})`);
-  await page.locator('nav[aria-label=Tabs] a[href="/analyse"]').tap();
-  await page.waitForURL(/\/analyse/);
-  await page.getByLabel(/Analyse my movement on this device/).check();
+  await page.locator('nav[aria-label=Tabs] a[href="/check"]').tap();
+  await page.waitForURL(/\/check/);
   await page.locator("input[type=file]").first().setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
   await page.waitForTimeout(6000);
   await hide(page);
@@ -73,7 +74,7 @@ const hide = (page) =>
   console.log(JSON.stringify(last, null, 1));
   check(rows.length === sent.length, `every beacon reached the server (${rows.length} of ${sent.length})`);
   check(last.p_device === "Phone · SM-S911B" && last.p_os === "Android 14" && last.p_browser === "Samsung Internet 26", "device, OS and browser");
-  check(last.p_paths?.join(" ") === "/home /analyse", `pages in order (${last.p_paths})`);
+  check(last.p_paths?.join(" ") === "/home /check", `pages in order (${last.p_paths})`);
   const kinds = (last.p_events ?? []).map((e) => `${e.k}${e.d ? `:${e.d}` : ""}`);
   check(kinds.some((k) => k.startsWith("tap:")), "taps recorded");
   check(kinds.includes("analyse:unsupported file"), "analysis tried recorded");

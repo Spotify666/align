@@ -1,12 +1,14 @@
 // End-to-end check of the automatic capture flow in Chromium.
 //   node tests/e2e/capture-flow.mjs <baseUrl> <clip-or-photo[,photo…]> <outPrefix> [width] [height]
 // Add screen → (automatic: read, shot, batter, camera, check, track, report) → report → PDF.
-// MARK=1 then opens "Add ball and bat" from the report and skips every mark.
+// MARK=1 then names the shot, opens "Add ball and bat" from the report and skips every mark (the name stays). AGE=u13|13_15|16_18|adult|masters
+// opens the report as that age sees it.
 import { chromium } from "@playwright/test";
+import { answered, follow, SOFT_GL } from "./helpers.mjs";
 const [, , base, media, out, w = "390", h = "844"] = process.argv;
 const files = media.split(",");
 const isPhoto = files.every((f) => /\.(jpe?g|png|webp|heic)$/i.test(f));
-const launchArgs = { executablePath: process.env.CHROMIUM_PATH, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"] };
+const launchArgs = { executablePath: process.env.CHROMIUM_PATH, args: SOFT_GL };
 const ctxOpts = { viewport: { width: +w, height: +h }, deviceScaleFactor: 1, acceptDownloads: true, isMobile: +w < 700, hasTouch: +w < 700 };
 // USER_DATA=<dir> keeps the device's saved analyses between runs (e.g. to test Compare).
 const launched = process.env.USER_DATA ? null : await chromium.launch(launchArgs);
@@ -17,6 +19,7 @@ const browser = { close: () => (launched ? launched.close() : ctx.close()) };
 // NO_WORKERS=1 runs every step on the page (no worker pool).
 if (process.env.NO_WORKERS) await ctx.addInitScript(() => localStorage.setItem("align:workers", "off"));
 if (process.env.POSE_DELEGATE) await ctx.addInitScript((d) => localStorage.setItem("align:pose-delegate", d), process.env.POSE_DELEGATE);
+await answered(ctx, process.env.AGE ? { ageBand: process.env.AGE } : {});
 const page = await ctx.newPage();
 const t0 = Date.now();
 // THROTTLE=<n> slows the page's CPU n× (4 ≈ a mid-range phone), to time each step as a phone would.
@@ -35,49 +38,24 @@ const step = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s}`
 const shot = (name) => page.screenshot({ path: `${out}_${name}.png`, fullPage: false });
 
 // SHOT=back runs the back-foot defence analysis instead.
-await page.goto(base + "/analyse" + (process.env.SHOT === "back" ? "?shot=back" : ""), { waitUntil: "load" });
-await page.getByLabel(/Analyse my movement on this device/).check();
+await page.goto(base + "/check" + (process.env.SHOT === "back" ? "?shot=back" : ""), { waitUntil: "load" });
 await shot("add");
+// The photo picker is the only one that takes several files.
 await page.locator(isPhoto ? "input[type=file][multiple]" : "input[type=file]").first().setInputFiles(files);
 step("files set");
 if (process.env.PROFILE) await cdp.send("Profiler.start");
 
-// Log each automatic decision as it appears.
-const seen = new Set();
 let shotTaken = false;
-const deadline = Date.now() + 600000;
-while (Date.now() < deadline) {
-  if (/\/report\//.test(page.url())) break;
-  const h1 = await page.locator("h1").first().innerText().catch(() => "");
-  if (/can't analyse|can’t analyse|Couldn't|can't be|Tracking stopped|Analysis failed|No batter|Can.t read|Unsupported|too short/i.test(h1)) {
-    step("STOPPED: " + h1);
-    await shot("stopped");
-    console.log(await page.locator("main").innerText().catch(() => ""));
-    await browser.close();
-    process.exit(0);
-  }
-  // Asked who bats (two people look alike): take the suggestion, as most athletes would.
-  if (/Which one is the batter/.test(h1)) {
-    step("ASKED: which one is the batter → suggested");
-    await page.getByRole("button", { name: /Analyse this person|Follow this person/ }).click();
-    await page.waitForTimeout(500);
-    continue;
-  }
-  const items = await page.locator("[aria-label='Analysis progress'] li").allInnerTexts().catch(() => []);
-  for (const it of items) {
-    const line = it.replace(/\s+/g, " ").trim();
-    if (!seen.has(line) && !/^\S+ing\b.*$/.test("")) {
-      if (/Change$|·|found|Found|frames|looks|Usable|Shot at|Side|Bowler|Behind|person|people/.test(line)) {
-        seen.add(line);
-        step("  " + line);
-      }
-    }
-  }
-  if (!shotTaken && items.some((x) => /Checking the recording\s*\S/.test(x))) {
-    await shot("working");
-    shotTaken = true;
-  }
-  await page.waitForTimeout(500);
+const stopped = await follow(page, /\/report\//, step, async () => {
+  if (shotTaken || !(await page.locator("[aria-label='Analysis progress'] li:has(.step-note)").count().catch(() => 0))) return;
+  shotTaken = true;
+  await shot("working");
+});
+if (stopped) {
+  step("STOPPED: " + stopped);
+  await shot("stopped");
+  await browser.close();
+  process.exit(0);
 }
 await page.waitForURL(/\/report\//, { timeout: 60000 });
 await page.locator("#verdict").waitFor({ timeout: 30000 });
@@ -88,9 +66,9 @@ if (process.env.PROFILE) {
 step("report: " + (await page.locator("#verdict").innerText()));
 step("summary: " + (await page.getByRole("list", { name: "Summary" }).innerText().catch(() => "")).replace(/\s+/g, " "));
 await shot("summary");
-// Everything else sits in the report's sections, closed until opened.
-await page.getByRole("button", { name: "Evidence" }).click();
-step(`sections: observations=${await page.getByText("What we could still see").count()} posture=${await page.getByText(/What the photos? shows?/).count()} addBallBat=${await page.getByRole("link", { name: "Add ball and bat" }).count()}`);
+// Everything else sits in the report's rows, closed until opened.
+await page.getByRole("button", { name: /^(Evidence|See your shot)/ }).click();
+step(`rows: ${(await page.locator("main button[aria-expanded]").allInnerTexts()).map((t) => t.split("\n")[0]).filter(Boolean).join(", ")} | addBallBat=${await page.getByRole("link", { name: "Add ball and bat" }).count()}`);
 await page.waitForTimeout(1500);
 await shot("report");
 if (process.env.EXPORT_TRACKS) {
@@ -119,39 +97,45 @@ if (await stage.count()) {
   await page.waitForTimeout(800);
   await stage.screenshot({ path: `${out}_evidence.png` });
 }
+const viewer = page.getByRole("region", { name: "The shot" });
 if (process.env.VIEWER && (await stage.count())) {
-  // Play at ¼ speed and capture the stage: the skeleton must sit on the batter in every shot.
+  // Play slowly and capture the stage: what is drawn must sit on the batter in every shot.
   await page.getByRole("button", { name: "Play" }).first().click();
   for (let k = 0; k < 4; k++) {
     await page.waitForTimeout(1600);
     await stage.screenshot({ path: `${out}_play${k}.png` });
   }
   await page.waitForTimeout(9000);
-  step("after play: " + (await page.locator("text=/frame \\d+\\/\\d+/").first().innerText().catch(() => "?")));
-  await page.getByRole("tab", { name: "3D" }).click();
-  await page.waitForTimeout(2500);
-  await stage.screenshot({ path: `${out}_3d.png` });
-  await page.getByRole("button", { name: "Play" }).first().click();
-  // A burst of shots 80 ms apart: the figure should move a little in every one (fluid), not jump.
-  for (let k = 0; k < 8; k++) {
-    await page.waitForTimeout(80);
-    await stage.screenshot({ path: `${out}_3d_burst${k}.png` });
-  }
-  await page.getByRole("button", { name: "Pause" }).first().click().catch(() => {});
-  if (await page.getByRole("tab", { name: "Compare" }).count()) {
-    await page.getByRole("tab", { name: "Compare" }).click();
+  step("after play: " + (await viewer.locator("input[type=range]").getAttribute("aria-valuetext").catch(() => "?")));
+  for (const tab of ["3D", "Compare"]) {
+    if (!(await page.getByRole("tab", { name: tab }).count())) {
+      step(`${tab}: not offered here`);
+      continue;
+    }
+    await page.getByRole("tab", { name: tab }).click();
     await page.waitForTimeout(2500);
-    await page.locator("[aria-label='Evidence viewer']").screenshot({ path: `${out}_compare.png` });
-    step("compare: " + (await page.locator("[aria-label='Evidence viewer']").innerText()).replace(/\s+/g, " ").slice(0, 400));
-  } else step("compare: no earlier comparable shot (tab hidden)");
-  await page.getByRole("tab", { name: "Tracked" }).click();
+    await viewer.screenshot({ path: `${out}_${tab.toLowerCase()}.png` });
+    step(`${tab}: ${(await viewer.innerText()).replace(/\s+/g, " ").slice(0, 300)}`);
+  }
+  if (await page.getByRole("tab", { name: "The shot" }).count()) await page.getByRole("tab", { name: "The shot" }).click();
 }
 await page.screenshot({ path: `${out}_report_full.png`, fullPage: true });
-const [download] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.getByRole("button", { name: /Download PDF/ }).click()]);
-await download.saveAs(`${out}_report.pdf`);
-step("pdf saved " + download.suggestedFilename());
+const reportUrl = page.url();
+{
+  // The paper version, in a tab of its own: the clip stays open in this one.
+  const paper = await ctx.newPage();
+  await paper.goto(`${reportUrl}/print`, { waitUntil: "load" });
+  const [download] = await Promise.all([paper.waitForEvent("download", { timeout: 30000 }), paper.getByRole("button", { name: "Download PDF" }).click()]);
+  await download.saveAs(`${out}_report.pdf`);
+  step("pdf saved " + download.suggestedFilename());
+  await paper.close();
+}
 if (process.env.MARK && (await page.getByRole("link", { name: "Add ball and bat" }).count())) {
-  const url = page.url();
+  await page.locator("summary", { hasText: "Name and notes" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Nets, Tuesday");
+  await page.getByLabel("Notes").fill("Felt late");
+  await page.getByLabel("Notes").blur();
+  await page.getByText("Saved.", { exact: true }).waitFor();
   await page.getByRole("link", { name: "Add ball and bat" }).click();
   await page.getByRole("button", { name: "I can't see the stumps" }).waitFor({ timeout: 30000 });
   step("marking opened from report");
@@ -159,8 +143,20 @@ if (process.env.MARK && (await page.getByRole("link", { name: "Add ball and bat"
   for (const label of ["I can't see the stumps", "I can't see the bounce", "I can't see them meet", "I can't see the ball", "I can't see the bat"]) {
     await page.getByRole("button", { name: label }).click({ timeout: 10000 }).catch(() => console.log("skip missing", label));
   }
-  await page.waitForURL(url, { timeout: 60000 });
+  await page.waitForURL(reportUrl, { timeout: 60000 });
   await page.locator("#verdict").waitFor({ timeout: 30000 });
   step("report after marking: " + (await page.locator("#verdict").innerText()));
+  // The shot itself, as this device keeps it: its name, the notes, and whether it was left to Aline.
+  const kept = await page.evaluate(
+    (id) =>
+      new Promise((done) => {
+        indexedDB.open("align").onsuccess = (e) => {
+          const get = e.target.result.transaction("analyses").objectStore("analyses").get(id);
+          get.onsuccess = () => done([get.result.title, get.result.notes, get.result.session?.intended]);
+        };
+      }),
+    reportUrl.split("/report/")[1],
+  );
+  step(`  kept: ${JSON.stringify(kept)}`);
 }
 await browser.close();

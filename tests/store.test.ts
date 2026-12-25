@@ -119,3 +119,40 @@ describe("Safari's 7 days", () => {
     expect(says("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0")).toBeNull();
   });
 });
+
+describe("a shot checked again with the ball and bat marked", () => {
+  const was = {
+    ...shot("a"),
+    title: "Nets, Tuesday",
+    notes: "Felt late",
+    tags: ["nets"],
+    representative: true,
+    otherAngle: "side",
+    sharedProfileId: "shared",
+    session: { level: "amateur", focusAreas: ["footwork"], intended: null, modelId: "mine", view: "young" },
+  } as unknown as StoredAnalysis;
+  const next = (id: string) => ({ ...shot(id), title: "clip", payload: { fresh: true }, session: { level: null, focusAreas: [], intended: null, modelId: null } }) as unknown as StoredAnalysis;
+
+  it("takes the new result and keeps everything the batter wrote and chose", async () => {
+    const { checkedAgain } = (await browser()).store;
+    const kept = checkedAgain(was, next("a"));
+    expect(kept.payload).toEqual({ fresh: true });
+    expect(kept).toMatchObject({ id: "a", title: "Nets, Tuesday", notes: "Felt late", tags: ["nets"], representative: true, otherAngle: "side", sharedProfileId: "shared", session: { level: "amateur", focusAreas: ["footwork"], modelId: "mine", view: "young" } });
+  });
+
+  it("is one more report when the first is in the account: not the shared one, not said to be saved there", async () => {
+    const { checkedAgain } = (await browser()).store;
+    const kept = checkedAgain({ ...was, cloud: { syncedAt: "2026-12-20T10:00:00.000Z" } }, next("b"));
+    expect(kept).toMatchObject({ id: "b", title: "Nets, Tuesday", notes: "Felt late", cloud: null });
+    expect(kept.sharedProfileId).toBeUndefined();
+  });
+
+  it("says which shot it is for as this check left it, and a first check is saved as it is", async () => {
+    const { checkedAgain } = (await browser()).store;
+    const named = { ...next("a"), session: { level: null, focusAreas: [], intended: "back_foot_defence" } } as unknown as StoredAnalysis;
+    expect(checkedAgain(was, named).session?.intended).toBe("back_foot_defence");
+    expect(checkedAgain(was, next("a")).session?.intended).toBeNull();
+    const first = next("a");
+    expect(checkedAgain(undefined, first)).toBe(first);
+  });
+});
