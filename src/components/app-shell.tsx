@@ -4,6 +4,7 @@ import { ENGINE_VERSION } from "@/engine/registry";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { openSheet } from "@/lib/open-sheet";
 import { Home, List, Menu, Plus, Trend, User, Cross } from "./icons";
 import { Logo } from "./brand/logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -68,7 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (path === "/" || path.endsWith("/print")) return <>{children}</>;
 
   const show = () => {
-    menu.current?.showModal();
+    openSheet(menu.current);
     setOpen(true);
   };
   const hide = () => menu.current?.close();
@@ -150,7 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </dialog>
 
-      <main id="main" className="flex-1 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-0">
+      <main id="main" className="flex-1 pb-[calc(min(5.25rem,96px)+env(safe-area-inset-bottom))] md:pb-0">
         <div className="min-h-[calc(100dvh-4rem)]">{children}</div>
         <footer className="md:hidden mt-10 flex flex-wrap gap-x-5 border-t border-line px-4 py-2 text-sm text-fg-subtle">
           {SMALL_PRINT.map((l) => (
@@ -178,10 +179,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href={href}
                 aria-current={active(href) ? "page" : undefined}
-                className={`flex h-[4.5rem] flex-col items-center justify-center gap-1 text-[0.8rem] font-medium transition-colors ${active(href) ? "text-fg" : "text-fg-subtle"}`}
+                className={`flex h-[min(4.5rem,84px)] flex-col items-center justify-center gap-1 text-[clamp(13px,0.8rem,3.9vw)] font-medium transition-colors ${active(href) ? "text-fg" : "text-fg-subtle"}`}
               >
                 {primary ? (
-                  <span className="flex h-10 w-14 items-center justify-center rounded-full bg-brand text-brand-fg">
+                  <span className="flex h-[min(2.5rem,44px)] w-[min(3.5rem,62px)] items-center justify-center rounded-full bg-brand text-brand-fg">
                     <Icon size={22} />
                   </span>
                 ) : (

@@ -99,7 +99,7 @@ export function ModelsPage() {
         >
           <label className="block">
             <span className="text-sm font-semibold">Paste what &ldquo;As text&rdquo; gave you</span>
-            <textarea className="field num mt-1.5 h-56 text-sm" value={text} onChange={(e) => { setText(e.target.value); setProblem(null); }} />
+            <textarea className="field num mt-1.5 h-56" value={text} onChange={(e) => { setText(e.target.value); setProblem(null); }} />
           </label>
           {problem && <p role="alert" className="text-bad">{problem}</p>}
           <div className="flex flex-wrap gap-3">

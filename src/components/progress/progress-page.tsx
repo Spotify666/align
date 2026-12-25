@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { CantRead } from "@/components/common/cant-read";
 import { PageLoading } from "@/components/common/page-loading";
 import type { Baseline } from "@/engine/baseline";
 import { friendlyValue, readingLevel } from "@/engine/summary";
@@ -31,6 +32,7 @@ const FIRST = 3;
 
 export function ProgressPage({ example }: { example: { count: number; trends: Trend[] } }) {
   const [all, setAll] = useState<StoredAnalysis[] | null>(null);
+  const [unread, setUnread] = useState(false);
   const [demo, setDemo] = useState(false);
   const [picked, setPicked] = useState<TargetShot | null>(null);
   const profile = useMemo(() => loadProfile(), []);
@@ -38,7 +40,12 @@ export function ProgressPage({ example }: { example: { count: number; trends: Tr
   const child = ageView(profile.ageBand) === "child";
 
   useEffect(() => {
-    listAnalyses().then(setAll).catch(() => setAll([]));
+    listAnalyses()
+      .then(setAll)
+      .catch(() => {
+        setUnread(true);
+        setAll([]);
+      });
   }, []);
 
   const of = useMemo(() => ({ front_foot_defence: confirmed(all ?? [], "front_foot_defence"), back_foot_defence: confirmed(all ?? [], "back_foot_defence") }), [all]);
@@ -63,6 +70,8 @@ export function ProgressPage({ example }: { example: { count: number; trends: Tr
           </div>
           {child ? <ChildTrends lines={example.trends} open={null} /> : <Trends lines={example.trends} numbers={numbers} open={null} />}
         </>
+      ) : unread ? (
+        <CantRead what="your shots" />
       ) : (
         <>
           {all.length > 0 && (

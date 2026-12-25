@@ -8,6 +8,7 @@
 // (<HoldSheet>, mounted once in the layout).
 
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { openSheet } from "@/lib/open-sheet";
 import { Info } from "../icons";
 
 const HOLD_MS = 420;
@@ -83,7 +84,7 @@ export function HoldSheet() {
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open) openSheet(d);
     if (!open && d.open) d.close();
   }, [open]);
 

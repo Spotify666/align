@@ -47,6 +47,7 @@
   --ill-ink: #000000;
   --shadow-card: none;
   --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.3);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a7a74' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -124,7 +125,7 @@
   --sunken: rgb(244 241 232 / 0.04);
   --tint: rgb(244 241 232 / 0.07);
   --line: #2a2a28;
-  --line-strong: #4a4944;
+  --line-strong: #66645d;
   --fg: var(--ink);
   --fg-muted: #c9c5bb;
   --fg-subtle: #a9a59d;
@@ -144,7 +145,8 @@
   --ill-paper: #121212;
   --ill-ink: #f4f1e8;
   --shadow-card: none;
-  --shadow-pop: 0 0 0 1px #4a4944;
+  --shadow-pop: 0 0 0 1px #66645d;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9c5bb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 :root[data-ui="2"][data-theme="light"] {
@@ -155,7 +157,7 @@
   --sunken: rgb(5 5 5 / 0.04);
   --tint: rgb(5 5 5 / 0.06);
   --line: rgb(5 5 5 / 0.16);
-  --line-strong: rgb(5 5 5 / 0.36);
+  --line-strong: #8a8983;
   --fg-muted: #33322f;
   --fg-subtle: #55534e;
   --brand: #b54700;
@@ -172,7 +174,8 @@
   --band-muted: #c9c5bb;
   --ill-paper: #f4f1e8;
   --ill-ink: #050505;
-  --shadow-pop: 0 0 0 1px rgb(5 5 5 / 0.36);
+  --shadow-pop: 0 0 0 1px #8a8983;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333322f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 
@@ -345,6 +348,8 @@
     font-weight: 550;
     font-size: 1rem;
     letter-spacing: -0.01em;
+    max-width: 100%;
+    text-align: center;
     white-space: nowrap;
     transition:
       background-color 0.15s ease,
@@ -357,6 +362,12 @@
   }
   .btn:active:not(:disabled) {
     transform: scale(0.98);
+  }
+  /* A phone whose owner set large text (the width is in their letters): a button's words may wrap. */
+  @media (max-width: 19em) {
+    .btn {
+      white-space: normal;
+    }
   }
   .btn-primary {
     background: var(--brand);
@@ -413,6 +424,17 @@
     transition:
       border-color 0.15s ease,
       box-shadow 0.15s ease;
+  }
+  /* One dropdown everywhere: Safari and Firefox each draw their own. */
+  select.field {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.5rem;
+    background-image: var(--chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 1.1rem;
+    text-overflow: ellipsis;
   }
   .field:focus {
     outline: none;
@@ -749,6 +771,11 @@
 .hold:focus-visible .hold-mark {
   color: var(--brand);
 }
+/* A sheet takes the focus when it opens (lib/open-sheet.ts); it isn't a control, so no ring. */
+:root[data-ui="2"] dialog:focus-visible,
+dialog:focus {
+  outline: none;
+}
 /* Sheets that slide up from the bottom of a phone (and sit in the middle of a wide screen). */
 .hold-sheet {
   margin: auto auto 0;
@@ -816,7 +843,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   text-align: center;
-  font-size: 0.9375rem;
+  font-size: clamp(0.8125rem, 3.9vw, 0.9375rem);
   font-weight: 550;
   line-height: 1.2;
   color: var(--fg-muted);
@@ -861,6 +888,32 @@
 }
 .menu-sheet[open] {
   animation: page-in 160ms ease-out;
+}
+/* Windows' contrast themes paint over every background, so what a fill alone said has to be said
+   again: which choice is on, where a button is, which colour a mark has. */
+@media (forced-colors: active) {
+  .btn {
+    border: 1px solid;
+  }
+  .pill-on,
+  .pill-on:hover,
+  .bg-fg {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+  .bg-ok, .bg-bad, .bg-warn, .bg-brand, .bg-data, .bg-line-strong, .bg-fg\/20 {
+    forced-color-adjust: none;
+  }
+  .scrub {
+    forced-color-adjust: none;
+  }
+  select.field {
+    appearance: auto;
+    padding-right: 0.8rem;
+    background-image: none;
+  }
 }
 /* Nothing behind an open sheet or menu scrolls. */
 html:has(dialog[open]) {

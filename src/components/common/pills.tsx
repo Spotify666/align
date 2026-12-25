@@ -21,6 +21,7 @@ export function Pills<T extends string>({
   options: ReadonlyArray<{ id: T; label: string }>;
   value: T | null;
   onChange: (id: T) => void;
+  /** At most this many side by side; fewer where the words need the room (large text, a small phone). */
   columns?: number;
 }) {
   const name = useId();
@@ -30,7 +31,7 @@ export function Pills<T extends string>({
         {label}
         {hint && <span className="font-normal text-fg-subtle"> {hint}</span>}
       </legend>
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(max(5.4rem, calc(100% / ${columns + 1} + 1px)), 1fr))` }}>
         {options.map((o) => (
           <label key={o.id} className={`pill ${value === o.id ? "pill-on" : ""}`}>
             <input type="radio" className="sr-only" name={name} checked={value === o.id} onChange={() => onChange(o.id)} />

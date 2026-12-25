@@ -5,6 +5,8 @@
 import type { AnalysisLevel } from "@/engine/summary";
 import type { AnalysisPayload, TargetShot } from "@/engine/types";
 import type { AgeView } from "./age-view";
+import { keep, recall } from "./keep";
+import { forgetModels } from "./pose-models";
 
 export interface StoredAnalysis {
   id: string;
@@ -53,100 +55,163 @@ export const ANALYSIS_LEVELS: ReadonlyArray<{ id: AnalysisLevel; label: string; 
 const DB = "align";
 const VERSION = 1;
 
+/** A picture as a browser keeps it: as bytes where it won't take a Blob (Safari's private windows). */
+type Picture = Blob | { type: string; bytes: ArrayBuffer };
+const asBlob = (p: Picture) => (p instanceof Blob ? p : new Blob([p.bytes], { type: p.type }));
+
+/** Reports this browser refused to store: here until the page is closed, and each says so. */
+const unkept = new Map<string, { stored: StoredAnalysis; tracks: Uint8Array; pictures: Record<number, Blob> }>();
+/** This report couldn't be stored: it goes when the page is closed. */
+export const isUnkept = (id: string) => unkept.has(id);
+
+/** The browser keeps nothing for Aline: its storage is switched off. */
+class NoStorage extends Error {}
+
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, VERSION);
+    let req: IDBOpenDBRequest;
+    try {
+      req = indexedDB.open(DB, VERSION);
+    } catch (e) {
+      return reject(new NoStorage(String(e)));
+    }
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains("analyses")) db.createObjectStore("analyses", { keyPath: "id" }).createIndex("recordedAt", "recordedAt");
       if (!db.objectStoreNames.contains("tracks")) db.createObjectStore("tracks");
       if (!db.objectStoreNames.contains("keyframes")) db.createObjectStore("keyframes");
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // "Delete everything" in another tab isn't held up by this one.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
 }
 
 async function tx<T>(stores: string[], mode: IDBTransactionMode, fn: (t: IDBTransaction) => IDBRequest<T> | void): Promise<T | undefined> {
-  const db = await open();
-  return new Promise((resolve, reject) => {
-    const t = db.transaction(stores, mode);
-    const req = fn(t);
-    t.oncomplete = () => resolve(req ? (req.result as T) : undefined);
-    t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error);
+  const db = await open().catch(async (e) => {
+    if (e instanceof NoStorage) throw e;
+    // Safari can lose hold of its storage while a page sleeps; the next try finds it again.
+    await new Promise((r) => setTimeout(r, 200));
+    return open();
   });
+  try {
+    return await new Promise<T | undefined>((resolve, reject) => {
+      const t = db.transaction(stores, mode);
+      let req: IDBRequest<T> | void;
+      // What fails is undone here, not left to the browser: Safari refuses a picture and then
+      // neither ends the transaction nor cancels it.
+      t.onerror = (e) => {
+        reject((e.target as IDBRequest | null)?.error ?? t.error ?? new Error("The browser refused to store this"));
+        t.abort();
+      };
+      t.onabort = () => reject(t.error ?? new Error("The browser refused to store this"));
+      t.oncomplete = () => resolve(req ? req.result : undefined);
+      try {
+        req = fn(t);
+      } catch (e) {
+        reject(e);
+        t.abort();
+      }
+    });
+  } finally {
+    db.close();
+  }
 }
 
-export async function saveAnalysis(a: StoredAnalysis, tracks: Uint8Array, keyframes: Record<number, Blob>) {
-  await tx(["analyses", "tracks", "keyframes"], "readwrite", (t) => {
-    t.objectStore("analyses").put(a);
-    t.objectStore("tracks").put(tracks, a.id);
-    for (const [frame, blob] of Object.entries(keyframes)) t.objectStore("keyframes").put(blob, `${a.id}:${frame}`);
+/** A read, where a browser that keeps nothing simply has nothing. */
+const read = <T>(stores: string[], fn: (t: IDBTransaction) => IDBRequest<T> | void) =>
+  tx<T>(stores, "readonly", fn).catch((e) => {
+    if (e instanceof NoStorage) return undefined;
+    throw e;
   });
+
+export async function saveAnalysis(a: StoredAnalysis, tracks: Uint8Array, keyframes: Record<number, Blob>) {
+  const put = (pictures: Record<number, Picture>) =>
+    tx(["analyses", "tracks", "keyframes"], "readwrite", (t) => {
+      t.objectStore("analyses").put(a);
+      t.objectStore("tracks").put(tracks, a.id);
+      for (const [frame, picture] of Object.entries(pictures)) t.objectStore("keyframes").put(picture, `${a.id}:${frame}`);
+    });
+  const inBytes = async () => {
+    const out: Record<number, Picture> = {};
+    for (const [frame, blob] of Object.entries(keyframes)) out[Number(frame)] = { type: blob.type, bytes: await blob.arrayBuffer() };
+    return put(out);
+  };
+  try {
+    await put(keyframes).catch(inBytes);
+    unkept.delete(a.id);
+    askToKeep();
+  } catch (e) {
+    // The check itself worked: it is shown, and the report says it won't last.
+    console.warn("[align] this browser didn't store the report", e);
+    unkept.set(a.id, { stored: a, tracks, pictures: keyframes });
+  }
+}
+
+/** Asks the browser not to clear the reports when the device runs short of space. Firefox would put the question to the person, so it isn't asked there. */
+function askToKeep() {
+  if (!/Firefox/.test(navigator.userAgent)) void navigator.storage?.persist?.().catch(() => undefined);
 }
 
 export async function updateAnalysis(id: string, patch: Partial<Pick<StoredAnalysis, "title" | "notes" | "tags" | "representative" | "cloud" | "sharedProfileId" | "otherAngle" | "session">>) {
   const cur = await getAnalysis(id);
   if (!cur) return;
+  const here = unkept.get(id);
+  if (here) return void (here.stored = { ...cur, ...patch });
   await tx(["analyses"], "readwrite", (t) => {
     t.objectStore("analyses").put({ ...cur, ...patch });
   });
 }
 
-export const getAnalysis = (id: string) => tx<StoredAnalysis>(["analyses"], "readonly", (t) => t.objectStore("analyses").get(id));
-export const getTracks = (id: string) => tx<Uint8Array>(["tracks"], "readonly", (t) => t.objectStore("tracks").get(id));
+export const getAnalysis = async (id: string) => unkept.get(id)?.stored ?? read<StoredAnalysis>(["analyses"], (t) => t.objectStore("analyses").get(id));
+export const getTracks = async (id: string) => unkept.get(id)?.tracks ?? read<Uint8Array>(["tracks"], (t) => t.objectStore("tracks").get(id));
 
 export async function listAnalyses(): Promise<StoredAnalysis[]> {
-  const all = (await tx<StoredAnalysis[]>(["analyses"], "readonly", (t) => t.objectStore("analyses").getAll())) ?? [];
+  const all = [...[...unkept.values()].map((u) => u.stored), ...((await read<StoredAnalysis[]>(["analyses"], (t) => t.objectStore("analyses").getAll())) ?? [])];
   return all.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
 }
 
 export async function getKeyframes(id: string, frames: number[]): Promise<Record<number, string>> {
   const out: Record<number, string> = {};
-  const db = await open();
-  await Promise.all(
-    frames.map(
-      (f) =>
-        new Promise<void>((resolve) => {
-          const req = db.transaction(["keyframes"], "readonly").objectStore("keyframes").get(`${id}:${f}`);
-          req.onsuccess = () => {
-            if (req.result) out[f] = URL.createObjectURL(req.result as Blob);
-            resolve();
-          };
-          req.onerror = () => resolve();
-        }),
-    ),
-  );
+  const show = (f: number, p: Picture | undefined) => {
+    if (p) out[f] = URL.createObjectURL(asBlob(p));
+  };
+  const here = unkept.get(id);
+  if (here) for (const f of frames) show(f, here.pictures[f]);
+  else
+    await read(["keyframes"], (t) => {
+      for (const f of frames) {
+        const req: IDBRequest<Picture | undefined> = t.objectStore("keyframes").get(`${id}:${f}`);
+        req.onsuccess = () => show(f, req.result);
+      }
+    }).catch(() => undefined); // a report without its pictures is still the report
   return out;
 }
 
 export async function deleteAnalysis(id: string) {
-  const db = await open();
-  const keys: IDBValidKey[] = await new Promise((resolve) => {
-    const req = db.transaction(["keyframes"], "readonly").objectStore("keyframes").getAllKeys(IDBKeyRange.bound(`${id}:`, `${id}:￿`));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => resolve([]);
-  });
+  if (unkept.delete(id)) return;
   await tx(["analyses", "tracks", "keyframes"], "readwrite", (t) => {
     t.objectStore("analyses").delete(id);
     t.objectStore("tracks").delete(id);
-    for (const k of keys) t.objectStore("keyframes").delete(k);
+    t.objectStore("keyframes").delete(IDBKeyRange.bound(`${id}:`, `${id}:\uffff`));
   });
 }
 
+/** Every report, picture and tracked point, the shot models and the profile. */
 export async function deleteEverything() {
+  unkept.clear();
   await new Promise<void>((resolve, reject) => {
     const req = indexedDB.deleteDatabase(DB);
     req.onsuccess = () => resolve();
     req.onerror = () => reject(req.error);
-    req.onblocked = () => resolve();
+    req.onblocked = () => reject(new Error("open in another tab"));
   });
-  try {
-    localStorage.removeItem(PROFILE_KEY);
-  } catch {
-    /* storage unavailable */
-  }
+  keep(PROFILE_KEY, null);
+  forgetModels();
 }
 
 // ---------- Profile (local, signed-out) ----------
@@ -206,17 +271,11 @@ export const DEFAULT_PROFILE: LocalProfile = {
 
 export function loadProfile(): LocalProfile {
   try {
-    const raw = localStorage.getItem(PROFILE_KEY);
+    const raw = recall(PROFILE_KEY);
     return raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : DEFAULT_PROFILE;
   } catch {
     return DEFAULT_PROFILE;
   }
 }
 
-export function saveProfile(p: LocalProfile) {
-  try {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
-  } catch {
-    /* private mode: profile lasts for this session only */
-  }
-}
+export const saveProfile = (p: LocalProfile) => keep(PROFILE_KEY, JSON.stringify(p));

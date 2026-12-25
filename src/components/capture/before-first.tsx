@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Pills } from "@/components/common/pills";
+import { openSheet } from "@/lib/open-sheet";
 import { AGE_BANDS, isMinor, type LocalProfile } from "@/lib/store";
 
 const HANDS = [
@@ -42,10 +43,7 @@ export function BeforeFirst({ profile, action, onAgree, onClose }: { profile: Lo
   const [parent, setParent] = useState(false);
   const minor = isMinor(age);
 
-  useEffect(() => {
-    const d = dialog.current;
-    if (d && !d.open) d.showModal();
-  }, []);
+  useEffect(() => openSheet(dialog.current), []);
 
   return (
     <dialog ref={dialog} className="hold-sheet" aria-labelledby="before-h" onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current?.close()}>

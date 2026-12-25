@@ -298,7 +298,7 @@ export function MotionInspector() {
       </div>
       {take && (
         <p className="mt-6 text-sm text-fg-subtle">
-          {take.provenance.source === "traced" ? "From a real clip, filmed by one camera: how deep each part sits is worked out, so it isn't turned round." : "Made by Aline's own generator, not a real player."} Which way the bat&apos;s face looks is worked out too.
+          {take.provenance.source === "traced" ? "From a real clip, filmed by one camera, so it can't be turned round. Depth and the bat's face are worked out." : "Made by Aline, not a real player. The bat's face is worked out."}
         </p>
       )}
 

@@ -48,7 +48,7 @@ import { LumaTrack } from "@/lib/capture/picture-cuts";
 import { CameraMotion } from "@/lib/capture/camera-motion";
 import { playFrames } from "@/lib/capture/frames";
 import { openDecoded, type DecodedVideo } from "@/lib/capture/decoder";
-import type { AnyCanvas } from "@/lib/capture/canvas";
+import { graphics, type AnyCanvas } from "@/lib/capture/canvas";
 import { canvasBlob, loadPhotos, type PhotoLoad } from "@/lib/capture/photos";
 import { feetHandedness, gripHandedness } from "@/lib/capture/grip";
 import { buildObservation, EMPTY_MARKS, type Marks, type TrackingResult } from "@/lib/capture/build-observation";
@@ -69,6 +69,7 @@ import { timeEnd, timeFlush, timeStart } from "@/lib/capture/timing";
 import {
   GATE_SAMPLES,
   MAX_AUTO_TRIES,
+  NO_GRAPHICS,
   SHOT_TITLE,
   VIDEO_EXT,
   WINDOW_SEC,
@@ -81,6 +82,7 @@ import {
   loaded,
   noPerson,
   pictureAreaOf,
+  plainFailure,
   rank,
   resultWords,
   shotNote,
@@ -175,7 +177,7 @@ export function CaptureFlow() {
   const [photoAspect, setPhotoAspect] = useState<number | null>(null);
   const [stages, setStages] = useState<Partial<Record<StageKey, StageState>>>({});
   const [notes, setNotes] = useState<Partial<Record<StageKey, string>>>({});
-  const [error, setError] = useState<{ title: string; body: string } | null>(null);
+  const [error, setError] = useState<{ title: string; body: string; again?: () => void } | null>(null);
   const [remark, setRemark] = useState<{ id: string; title: string; createdAt: string; recordedAt: string } | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
@@ -357,10 +359,11 @@ export function CaptureFlow() {
     want === "front_on" ? "Not the front angle" : "Not the side angle",
     `This video is filmed ${got === "side_on" ? "from the side" : got === "front_on" ? "from the front" : got === "behind" ? "from behind" : "at an angle"}, so it isn't used. Choose a video of the same ball filmed from the ${want === "front_on" ? "front (the bowler's end)" : "side"}.`,
   ];
-  const fail = (title: string, body: string) => {
+  /** `again`: the device gave up, not the recording, so the same one can be tried once more. */
+  const fail = (title: string, body: string, again?: () => void) => {
     logVisit("failed", title);
     run.current++;
-    setError({ title, body });
+    setError({ title, body, again });
     setPhase("error");
   };
   const stage = (k: StageKey, st: StageState, note?: string) => {
@@ -418,6 +421,7 @@ export function CaptureFlow() {
   // ---------- Video: read → scan → shot ----------
   async function startVideo(f: File) {
     resetClip();
+    if (graphics() === "none") return fail(NO_GRAPHICS.title, NO_GRAPHICS.body);
     const id = ++run.current;
     const alive = () => id === run.current;
     setPhotoMode(false);
@@ -510,7 +514,7 @@ export function CaptureFlow() {
       stage("shot", "done", shotNote(res, best));
       await fromBatter(id);
     } catch (e) {
-      if (alive()) fail("Couldn't scan this clip", e instanceof Error ? e.message : "The on-device vision model failed to load. Check your connection and try again.");
+      if (alive()) fail("Couldn't read this clip", plainFailure(e), () => void startVideo(f));
     }
   }
 
@@ -619,7 +623,7 @@ export function CaptureFlow() {
       stage("check", "done", q.status === "pass" ? "Recording looks good" : `Good enough, with ${warns} ${warns === 1 ? "note" : "notes"} in the report`);
       await track(id);
     } catch (e) {
-      if (alive()) fail("Couldn't check this clip", e instanceof Error ? e.message : "The quality check failed on this device.");
+      if (alive()) fail("Couldn't read this clip", plainFailure(e), () => void startVideo(fileRef.current!));
     }
   }
 
@@ -968,13 +972,14 @@ export function CaptureFlow() {
       setMarks(fm);
       await finish(fm, out);
     } catch (e) {
-      if (alive()) fail("Tracking stopped", e instanceof Error ? e.message : "Tracking failed on this device. Close other apps and try again.");
+      if (alive()) fail("Couldn't follow the batter", plainFailure(e), () => void startVideo(fileRef.current!));
     }
   }
 
   // ---------- Photos: read → batter → report ----------
   async function startPhotos(files: File[]) {
     resetClip();
+    if (graphics() === "none") return fail(NO_GRAPHICS.title, NO_GRAPHICS.body);
     const id = ++run.current;
     setPhotoMode(true);
     fileRef.current = files[0] ?? null;
@@ -1012,7 +1017,7 @@ export function CaptureFlow() {
       stage("batter", "done", found === res.items.length ? "Found in every photo" : `Found in ${found} of ${res.items.length}`);
       await continuePhotos(res);
     } catch (e) {
-      if (id === run.current) fail("Couldn't read the photos", e instanceof Error ? e.message : "The on-device vision model failed to load. Check your connection and try again.");
+      if (id === run.current) fail("Couldn't read the photos", plainFailure(e), () => void startPhotos(files));
     }
   }
 
@@ -1200,7 +1205,7 @@ export function CaptureFlow() {
       }
       router.push(`/report/${id}`);
     } catch (e) {
-      fail("Analysis failed", e instanceof Error ? e.message : "Something went wrong while preparing the report.");
+      fail("Couldn't finish the report", plainFailure(e));
     }
   }
 
@@ -1401,7 +1406,7 @@ export function CaptureFlow() {
                         const o = it.options[batter] ?? it.options[0]!;
                         Object.assign(it, { frame: o.frame, batter: o.box, ambiguous: false });
                         setPhase("working");
-                        void continuePhotos(pick.res).catch((e) => fail("Analysis failed", e instanceof Error ? e.message : "Something went wrong while preparing the report."));
+                        void continuePhotos(pick.res).catch((e) => fail("Couldn't finish the report", plainFailure(e)));
                         return;
                       }
                       resume("camera");
@@ -1483,7 +1488,8 @@ export function CaptureFlow() {
                 <h1 className="display text-[2.2rem] sm:text-5xl">{error.title}</h1>
                 <p className="whitespace-pre-line text-lg leading-snug text-fg-muted">{error.body}</p>
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <button className="btn btn-primary btn-lg" onClick={() => { resetClip(); setPhase("add"); }}>Try another file</button>
+                  {error.again && <button className="btn btn-primary btn-lg" onClick={error.again}>Try again</button>}
+                  <button className={`btn btn-lg ${error.again ? "btn-ghost" : "btn-primary"}`} onClick={() => { resetClip(); setPhase("add"); }}>Try another file</button>
                   {pair ? <Link className="btn btn-ghost btn-lg" href={`/report/${pair.id}`}>Back to the report</Link> : <Link className="btn btn-ghost btn-lg" href="/guide">How to film</Link>}
                 </div>
               </>

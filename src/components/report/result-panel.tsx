@@ -72,12 +72,10 @@ export function ResultPanel({ result: r, payload, obs }: { result: AnalysisResul
       <p>{OUTCOME[r.action.outcome](r.category.name)}</p>
       <dl className="divide-y divide-line border-y border-line">
         {rows.map(([name, value, note]) => (
-          <div key={name} className="py-3">
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="font-medium">{name}</dt>
-              <dd className="num shrink-0">{value}</dd>
-            </div>
-            <dd className="text-sm text-fg-muted">{note}</dd>
+          <div key={name} className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 py-3">
+            <dt className="font-medium">{name}</dt>
+            <dd className="num">{value}</dd>
+            <dd className="col-span-2 text-sm text-fg-muted">{note}</dd>
           </div>
         ))}
       </dl>

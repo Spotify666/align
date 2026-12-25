@@ -187,6 +187,25 @@ export function loaded(v: HTMLVideoElement): Promise<void> {
   });
 }
 
+/** Said when a browser can't run the body models at all, before anything is read. */
+export const NO_GRAPHICS = {
+  title: "This browser can't read movement",
+  body: "Aline needs the browser's graphics (WebGL 2), and here they are off or missing. Update the browser, turn on graphics acceleration in its settings, or use another device.",
+};
+
+/**
+ * Why a check stopped part-way, in words a person can use. A library's own message ("undefined is
+ * not an object…") helps no one who bats: it goes to the console.
+ */
+export function plainFailure(e: unknown): string {
+  console.error("[align]", e);
+  const said = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "This device is offline, and the part of Aline that reads movement is loaded the first time it's used. Connect to the internet, then try again.";
+  if (/fetch|network|import|chunk|load/i.test(said)) return "The part of Aline that reads movement didn't load. Check your connection, then try again.";
+  if (e instanceof RangeError || /memory|alloc/i.test(said)) return "This device ran out of memory. Close other apps and pages, or use a shorter clip, then try again.";
+  return "Something stopped part-way on this device. Close other apps, then try again. If it stops in the same place, try another recording.";
+}
+
 /** A specific, fixable explanation for a clip this browser can't decode. */
 export function decodeMessage(f: File, track: VideoTrackInfo | null): { title: string; body: string } {
   const ext = f.name.split(".").pop()?.toLowerCase() ?? "";

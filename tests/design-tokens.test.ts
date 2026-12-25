@@ -44,6 +44,10 @@ describe.each([["dark", dark], ["daylight", light]] as const)("design tokens, %s
   it.each(PAIRS)("%s on %s is at least 4.5:1", (text, ground) => {
     expect(contrast(hex(tokens, text), hex(tokens, ground))).toBeGreaterThanOrEqual(4.5);
   });
+  // WCAG 1.4.11: a box, a pill or a button without a fill is known by its edge.
+  it.each(["bg", "surface"])("the edge of a control on %s is at least 3:1", (ground) => {
+    expect(contrast(hex(tokens, "line-strong"), hex(tokens, ground))).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe("design tokens", () => {

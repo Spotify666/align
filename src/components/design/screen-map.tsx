@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Fold } from "@/components/common/fold";
+import { openSheet } from "@/lib/open-sheet";
 import { FLOWS, SCREEN_SIZE, screenById, screenImage, type Flow, type Screen } from "@/lib/screen-map";
 
 type Open = { flow: Flow; index: number };
@@ -18,7 +19,7 @@ export function ScreenMap() {
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open) openSheet(d);
     if (!open && d.open) d.close();
   }, [open]);
 

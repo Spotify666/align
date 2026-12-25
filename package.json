@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "check": "npm run lint && npm run typecheck && npm run test",
     "check:pages": "node scripts/checks/pages.mjs",
+    "check:browsers": "node scripts/checks/browsers.mjs",
     "vendor": "node scripts/vendor-mediapipe.mjs"
   },
   "dependencies": {

@@ -227,7 +227,7 @@ function Measures({ of }: { of: MetricDefinition[] }) {
   return (
     <div className="space-y-8">
       {groups.map((g) => (
-        <section key={g} aria-label={g}>
+        <div key={g}>
           <h4 className="font-semibold">{g}</h4>
           <ul className="mt-2 divide-y divide-line border-y border-line">
             {of.filter((m) => GROUP[m.domain] === g).map((m) => (
@@ -247,7 +247,7 @@ function Measures({ of }: { of: MetricDefinition[] }) {
               </li>
             ))}
           </ul>
-        </section>
+        </div>
       ))}
     </div>
   );

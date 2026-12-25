@@ -175,8 +175,9 @@ export function Visitors() {
         void loadRows(k, 0);
       }
       const { data: d, error } = await supabase().rpc("visits_overview");
-      if (error || !d) setFailed(true);
-      else setData(d as Overview);
+      const got = d as Overview | null;
+      if (error || !got?.month || !got.lists) setFailed(true);
+      else setData(got);
     })();
   }, []);
 

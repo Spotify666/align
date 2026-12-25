@@ -5,9 +5,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { CantRead } from "@/components/common/cant-read";
 import { PageLoading } from "@/components/common/page-loading";
 import type { AnalysisStatus, TargetShot } from "@/engine/types";
 import { currentUser } from "@/lib/cloud";
+import { safariClears } from "@/lib/device";
 import { ownTitle, shotWords } from "@/lib/shot-words";
 import { listAnalyses, loadProfile, type StoredAnalysis } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
@@ -42,12 +44,18 @@ const dayOf = (iso: string) => {
 
 export function SessionsPage() {
   const [shots, setShots] = useState<StoredAnalysis[] | null>(null);
+  const [unread, setUnread] = useState(false);
   const [cloud, setCloud] = useState<CloudRow[]>([]);
   const [find, setFind] = useState("");
   const [result, setResult] = useState<AnalysisStatus | "all">("all");
 
   useEffect(() => {
-    listAnalyses().then(setShots).catch(() => setShots([]));
+    listAnalyses()
+      .then(setShots)
+      .catch(() => {
+        setUnread(true);
+        setShots([]);
+      });
     currentUser()
       .then(async (u) => {
         if (!u) return;
@@ -80,6 +88,7 @@ export function SessionsPage() {
 
   if (shots === null) return <PageLoading what="Reading your shots from this device…" width="max-w-3xl" />;
 
+  const clears = shots.length > 0 ? safariClears() : null;
   const needle = find.trim().toLowerCase();
   const found = rows.filter((r) => (result === "all" || r.status === result) && (!needle || r.text.includes(needle)));
   const days = found.reduce<Array<{ day: string; rows: Row[] }>>((ds, r) => {
@@ -93,7 +102,8 @@ export function SessionsPage() {
     <div className="mx-auto max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
       <h1 className="display text-[2.2rem] sm:text-5xl">Your shots</h1>
 
-      {rows.length === 0 ? (
+      {unread && <CantRead what="your shots" />}
+      {rows.length === 0 && !unread && (
         <div className="mt-5 max-w-xl">
           <p className="text-lg">Every shot you check is kept here, on this device.</p>
           <div className="mt-6 flex flex-wrap gap-3">
@@ -101,7 +111,8 @@ export function SessionsPage() {
             <Link href="/sample" className="btn btn-ghost btn-lg">Sample results</Link>
           </div>
         </div>
-      ) : (
+      )}
+      {rows.length > 0 && (
         <>
           {rows.length >= SEARCH_FROM && (
             <div className="mt-5 flex gap-2">
@@ -141,6 +152,11 @@ export function SessionsPage() {
               </ul>
             </section>
           ))}
+          {clears && (
+            <p className="mt-6 text-sm text-fg-muted">
+              Safari clears these after 7 days without a visit. Save a report to your account{clears === "phone" ? ", or use Aline from your Home Screen," : ""} to keep it.
+            </p>
+          )}
         </>
       )}
     </div>

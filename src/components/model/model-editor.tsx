@@ -393,7 +393,7 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
             <Fold as="h2" title="As text" hint="To keep, send or open on another device" onToggle={(open) => { setAsText(open); setCopied(false); }}>
               {text !== null && (
                 <>
-                  <textarea className="field num h-64 text-sm" readOnly value={text} aria-label="The model as text" onFocus={(e) => e.currentTarget.select()} />
+                  <textarea className="field num h-64" readOnly value={text} aria-label="The model as text" onFocus={(e) => e.currentTarget.select()} />
                   <div className="mt-4 flex flex-wrap gap-3">
                     <button type="button" className="btn btn-primary"
                       onClick={async () => {

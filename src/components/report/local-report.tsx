@@ -13,7 +13,7 @@ import { ageView, readingFor, type AgeView } from "@/lib/age-view";
 import { listModels } from "@/lib/pose-models";
 import { ownTitle, SHOT_NAME, shotOf } from "@/lib/shot-words";
 import { confirmed, usualFrom } from "@/lib/usual";
-import { deleteAnalysis, getAnalysis, getKeyframes, getTracks, listAnalyses, loadProfile, saveAnalysis, updateAnalysis, type StoredAnalysis } from "@/lib/store";
+import { deleteAnalysis, getAnalysis, getKeyframes, getTracks, isUnkept, listAnalyses, loadProfile, saveAnalysis, updateAnalysis, type StoredAnalysis } from "@/lib/store";
 import { ANALYSIS_ID, currentUser, deleteFromCloud, loadCloudAnalysis } from "@/lib/cloud";
 import { Annotations } from "../coach/annotations";
 import { CoachFeedback } from "../coach/coach-feedback";
@@ -232,7 +232,9 @@ export function LocalReport({ id }: { id: string }) {
       }
       markHref={canMark ? `/check?mark=${id}` : null}
       notice={
-        canMark
+        !state.remote && isUnkept(id)
+          ? "This browser didn't keep this report: it goes when you close the page. Save the PDF to keep it."
+          : canMark
           ? p.analysis_status === "valid"
             ? `Tap the ${unseen} in a few pictures, about 30 seconds, for the checks that need ${unseen === "ball and bat" ? "them" : "it"}.`
             : `Aline couldn't follow the ${unseen}. Tapping ${unseen === "ball and bat" ? "them" : "it"} in a few pictures, about 30 seconds, can confirm the shot.`

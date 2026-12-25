@@ -214,7 +214,7 @@ export function ProfilePage() {
           </button>
           <AskFirst
             label={<><Trash size={16} /> Delete from this device</>}
-            question="Delete every report, picture and tracked point on this device? It can't be undone."
+            question="Delete every report, picture, tracked point and shot model on this device? It can't be undone."
             yes="Delete everything"
             busy="Deleting…"
             failed="Nothing was deleted: this device didn't allow it. Close Aline's other tabs and try again."

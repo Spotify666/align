@@ -6,6 +6,7 @@
 import { MODEL_JOINTS, POSE_MODEL_SCHEMA, STRICTNESS, ground, handsOf, modelFromText, placeBat, type ModelAngles, type MomentId, type Pose, type PoseModel, type V3 } from "@/engine/pose-model";
 import { add, perpTo, unit } from "@/engine/rig";
 import type { Handedness, TargetShot } from "@/engine/types";
+import { keep, recall } from "./keep";
 import starters from "./pose-starters.json";
 import type { Starters } from "./pose-starters";
 
@@ -55,7 +56,7 @@ const valid = (m: unknown): m is PoseModel =>
 export function listModels(): PoseModel[] {
   if (typeof window === "undefined") return [];
   try {
-    const all = JSON.parse(localStorage.getItem(KEY) ?? "[]") as unknown[];
+    const all = JSON.parse(recall(KEY) ?? "[]") as unknown[];
     return Array.isArray(all) ? all.filter(valid).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : [];
   } catch {
     return [];
@@ -65,7 +66,7 @@ export const getModel = (id: string | null | undefined): PoseModel | null => (id
 
 export function saveModel(model: PoseModel): PoseModel {
   const saved = { ...model, updatedAt: new Date().toISOString() };
-  localStorage.setItem(KEY, JSON.stringify([saved, ...listModels().filter((m) => m.id !== model.id)]));
+  keep(KEY, JSON.stringify([saved, ...listModels().filter((m) => m.id !== model.id)]));
   return saved;
 }
 /** The passcode asked before a model is deleted (the owner's choice, 2026-11-17). A guard
@@ -74,7 +75,7 @@ export const DELETE_PASSCODE = "1000";
 export const passcodeOk = (typed: string) => typed.trim() === DELETE_PASSCODE;
 
 export function deleteModel(id: string) {
-  localStorage.setItem(KEY, JSON.stringify(listModels().filter((m) => m.id !== id)));
+  keep(KEY, JSON.stringify(listModels().filter((m) => m.id !== id)));
   if (chosenModelId() === id) chooseModel(null);
 }
 
@@ -89,10 +90,12 @@ export function importModel(text: string): { ok: true; model: PoseModel } | { ok
 /** The model new checks are set against; null: Aline's own. */
 export function chosenModelId(): string | null {
   if (typeof window === "undefined") return null;
-  const id = localStorage.getItem(CHOSEN);
+  const id = recall(CHOSEN);
   return id && listModels().some((m) => m.id === id) ? id : null;
 }
-export function chooseModel(id: string | null) {
-  if (id) localStorage.setItem(CHOSEN, id);
-  else localStorage.removeItem(CHOSEN);
+export const chooseModel = (id: string | null) => keep(CHOSEN, id);
+
+export function forgetModels() {
+  keep(KEY, null);
+  keep(CHOSEN, null);
 }

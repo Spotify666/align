@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { detectFrame, loadPose } from "@/lib/capture/pose";
 import { GUIDES, LEVEL_WITHIN, framing, ready, tiltFromGravity, type Check as State, type Framing, type LineUpView, type Tilt } from "@/lib/capture/line-up";
+import { openSheet } from "@/lib/open-sheet";
 import { CAMERA_STEPS } from "./pitch-guide";
 import { Check, Cross, Info, Record as RecordIcon } from "../icons";
 
@@ -59,8 +60,7 @@ export function CameraLineUp({ onClose, onFiles, initialView = "side" }: { onClo
   };
 
   useEffect(() => {
-    const d = dialog.current;
-    if (d && !d.open) d.showModal();
+    openSheet(dialog.current);
     return release;
   }, []);
 

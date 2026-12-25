@@ -4,6 +4,7 @@
 // it runs the models alone; only the finished images go to a worker. So the results are the
 // page's own, to the pixel. Anything that fails here falls back to the page.
 
+import { graphics } from "./canvas";
 import { openDecoded } from "./decoder";
 import type { Box, PoseFrame, Roi } from "./pose";
 import { finishScan, joinParts, scanGrid, scanPartRemote, splitGrid, THUMB_W, type ScanResult } from "./scan";
@@ -146,7 +147,7 @@ export function visionPool(): Pool | null {
           return false;
         }
       })();
-      pool = !off && typeof Worker !== "undefined" && typeof createImageBitmap !== "undefined" ? new Pool(n) : null;
+      pool = !off && graphics() === "off" && typeof Worker !== "undefined" && typeof createImageBitmap !== "undefined" ? new Pool(n) : null;
     } catch {
       pool = null;
     }
