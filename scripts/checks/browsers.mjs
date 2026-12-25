@@ -270,6 +270,32 @@ async function check(engine) {
     await b.run((h) => document.querySelector(`a[href="${h}"]`).click(), `/report/${id(2)}`);
     await until(() => /front-foot defence/i.test(document.querySelector("#verdict")?.innerText ?? ""), "a saved report doesn't open");
     await picture("saved-report");
+    await tap("Share", "button");
+    await until(() => {
+      const i = document.querySelector("dialog[open] img");
+      return !!i && i.complete && i.naturalWidth === 1080 && i.naturalHeight === 1350;
+    }, "the result isn't made into a picture", 15000);
+    // Its own pixels: the batter's kit, and the orange of the one thing to fix.
+    const drawn = await b.run(() => {
+      const c = document.createElement("canvas");
+      c.width = 270;
+      c.height = 338;
+      const g = c.getContext("2d");
+      g.drawImage(document.querySelector("dialog[open] img"), 0, 0, 270, 338);
+      const d = g.getImageData(0, 0, 270, 338).data;
+      let kit = 0, orange = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 150 && d[i + 1] > 140 && d[i + 2] > 120) kit++;
+        if (d[i] > 200 && d[i + 1] > 60 && d[i + 1] < 150 && d[i + 2] < 60) orange++;
+      }
+      return { kit, orange };
+    });
+    ok(drawn.kit > 1500 && drawn.orange > 60, `the picture to share is empty (${drawn.kit} light, ${drawn.orange} orange)`);
+    await wait(400);
+    await picture("share");
+    ok(await b.run(() => [...document.querySelectorAll("dialog[open] button")].filter((e) => /^(Send it|Save the picture|Copy the words)$/.test(e.innerText.trim())).length >= 2), "the picture can't be sent or saved");
+    await tap("Close", "dialog[open] button");
+    await until(() => !document.querySelector("dialog[open]"), "the sharing sheet doesn't close");
     await tap("Name and notes", "summary");
     await b.type(await b.find("input[maxlength='120']"), "Nets with Sam");
     await tap("Tags", "label");

@@ -4,7 +4,8 @@
 # e.g. scripts/db/check-rls.sh -h /tmp -p 54329 -U postgres
 # --rollback: afterwards, runs supabase/rollback/*.down.sql newest first, checks what is left
 # (rollback-check.sql), then applies the migrations again (rolling forward works too).
-# Creates and drops the database "rls_check". Needs psql and a server you may create databases on.
+# Creates and drops the databases "rls_check" and "visits_check". Needs psql and a server you may
+# create databases on.
 # Applies the core schema and its access rules, the reference library, the coach workspace and
 # the guardian rule for players under 18, and the sharing rule worked out once per request
 # (retention is left out: it needs pg_cron), then runs each check file.
@@ -33,3 +34,18 @@ if [ "$rollback" = 1 ]; then
   echo "rolled forward again: ok"
 fi
 run "$@" -c "drop database rls_check"
+
+# The visitor log, on its own: its first migration makes its own list of admins, and the host's
+# timer is stood in for by a table.
+run "$@" -c "drop database if exists visits_check" -c "create database visits_check"
+run "$@" -d visits_check -f "$here/supabase-stub.sql"
+run "$@" -d visits_check -c "drop function public.is_site_admin(); drop table public.site_admins; create schema cron; create table cron.jobs (name text primary key, schedule text, command text); create function cron.schedule(text, text, text) returns bigint language sql as 'insert into cron.jobs values (\$1, \$2, \$3); select 1::bigint'; create function cron.unschedule(text) returns boolean language sql as 'delete from cron.jobs where name = \$1; select true'"
+visits="20261007000100_visits 20261007000300_visits_overview 20261126000100_visits_overview_cached 20261225000300_visits_kept_180_days"
+for m in $visits; do sed 's/^create extension if not exists pg_cron;$//' "$root/supabase/migrations/$m.sql" | run "$@" -d visits_check -f - > /dev/null; done
+run "$@" -d visits_check -f "$here/visits-check.sql"
+if [ "$rollback" = 1 ]; then
+  for m in 20261225000300_visits_kept_180_days 20261126000100_visits_overview_cached; do run "$@" -d visits_check -f "$root/supabase/rollback/$m.down.sql" > /dev/null; done
+  test "$(psql "$@" -d visits_check -Atc 'select count(*) from cron.jobs')" = 0
+  echo "visitor log rolled back: ok"
+fi
+run "$@" -c "drop database visits_check"

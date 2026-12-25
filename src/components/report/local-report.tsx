@@ -77,25 +77,32 @@ export function LocalReport({ id }: { id: string }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [stored, tracks] = await Promise.all([getAnalysis(id), getTracks(id)]);
-      if (!stored || !tracks) {
+      const [kept, tracks] = await Promise.all([getAnalysis(id), getTracks(id)]);
+      let stored: StoredAnalysis;
+      if (!kept || !tracks) {
         const timeout = new Promise<"timeout">((r) => setTimeout(() => r("timeout"), CLOUD_WAIT_MS));
         const cloud = await Promise.race([loadCloudAnalysis(id).catch(() => "timeout" as const), timeout]);
         if (cloud === "timeout") return alive && setState({ kind: ANALYSIS_ID.test(id) ? "unreachable" : "missing" });
         if (!cloud) return alive && setState({ kind: "missing" });
-        const stub: StoredAnalysis = { id, createdAt: cloud.payload.created_at, recordedAt: cloud.recordedAt, payload: cloud.payload, title: cloud.title, notes: "", tags: [], representative: false, cloud: { syncedAt: cloud.recordedAt } };
+        stored = { id, createdAt: cloud.payload.created_at, recordedAt: cloud.recordedAt, payload: cloud.payload, title: cloud.title, notes: "", tags: [], representative: false, cloud: { syncedAt: cloud.recordedAt } };
         const viewer = await currentUser().catch(() => null);
-        return alive && setState({ kind: "ready", stored: stub, obs: cloud.obs, keyframes: cloud.keyframes, baseline: [], reference: null, remote: true, ownerId: cloud.ownerId, shared: !!viewer && viewer.id !== cloud.ownerId });
+        const shared = !!viewer && viewer.id !== cloud.ownerId;
+        if (!alive) return;
+        setState({ kind: "ready", stored, obs: cloud.obs, keyframes: cloud.keyframes, baseline: [], reference: null, remote: true, ownerId: cloud.ownerId, shared });
+        // What is kept on a coach's device isn't this batter's.
+        if (shared) return;
+      } else {
+        stored = kept;
+        const otherId = stored.otherAngle;
+        const [obs, keyframes, other] = await Promise.all([
+          decodeTracks(tracks),
+          getKeyframes(id, stored.payload.evidence_frames),
+          otherId ? getAnalysis(otherId).then((o) => (o ? { id: otherId, payload: o.payload } : null)) : null,
+        ]);
+        if (!alive) return;
+        // The report shows now; the comparisons with earlier analyses (inside its sections) follow.
+        setState({ kind: "ready", stored, obs, keyframes, baseline: [], reference: null, other });
       }
-      const otherId = stored.otherAngle;
-      const [obs, keyframes, other] = await Promise.all([
-        decodeTracks(tracks),
-        getKeyframes(id, stored.payload.evidence_frames),
-        otherId ? getAnalysis(otherId).then((o) => (o ? { id: otherId, payload: o.payload } : null)) : null,
-      ]);
-      if (!alive) return;
-      // The report shows now; the comparisons with earlier analyses (inside its sections) follow.
-      setState({ kind: "ready", stored, obs, keyframes, baseline: [], reference: null, other });
       // Personal baseline from earlier valid analyses of the same shot on this device.
       const all = await listAnalyses();
       const earlier = confirmed(all, shotOf(stored)).filter((a) => a.id !== id && a.recordedAt <= stored.recordedAt);
@@ -191,7 +198,7 @@ export function LocalReport({ id }: { id: string }) {
   const own = ownTitle(state.stored);
   return (
     <ReportView
-      back={state.shared ? { href: "/coach", label: "Your players" } : { href: "/sessions", label: "Your shots" }}
+      back={state.shared ? { href: `/coach?shot=${id}`, label: "Your players" } : { href: "/sessions", label: "Your shots" }}
       angleLink={angleLink}
       otherAngle={state.other ?? null}
       // A coach reads a player's report as an adult does.
@@ -210,6 +217,7 @@ export function LocalReport({ id }: { id: string }) {
       unchosen={state.stored.session?.intended === null}
       printHref={`/report/${id}/print`}
       canShare={!state.shared}
+      answerHref={state.shared ? `/coach?shot=${id}` : undefined}
       modelCheck={check && model ? { name: model.name, applied: check.applied, lines: modelLines(check, model, numbers) } : null}
       modelRow={
         models.length

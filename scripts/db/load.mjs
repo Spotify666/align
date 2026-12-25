@@ -17,7 +17,7 @@ if (!where.length) throw new Error("say which server: node scripts/db/load.mjs -
 const root = new URL("../../", import.meta.url).pathname;
 const db = "load_check";
 const psql = (...args) => execFileSync("psql", [...where, "-v", "ON_ERROR_STOP=1", "-q", ...args], { stdio: ["ignore", "pipe", "inherit"] }).toString();
-const MIGRATIONS = ["20261001000100_core_schema", "20261001000200_security", "20261006000100_shot_profiles", "20261007000100_visits", "20261007000300_visits_overview", "20261114000100_reference_library", "20261114000200_coach_workspace", "20261114000300_guardian_consent", "20261114000400_foreign_key_indexes", "20261126000100_visits_overview_cached", "20261225000200_sharing_rule_once"];
+const MIGRATIONS = ["20261001000100_core_schema", "20261001000200_security", "20261006000100_shot_profiles", "20261007000100_visits", "20261007000300_visits_overview", "20261114000100_reference_library", "20261114000200_coach_workspace", "20261114000300_guardian_consent", "20261114000400_foreign_key_indexes", "20261126000100_visits_overview_cached", "20261225000200_sharing_rule_once", "20261225000300_visits_kept_180_days"];
 const PEOPLE = 1000;
 const POOL = 10;
 const LONGEST = 3;

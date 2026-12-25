@@ -50,6 +50,7 @@ export function CoachPage() {
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [squad, setSquad] = useState<string>("all");
   const [open, setOpen] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -72,6 +73,7 @@ export function CoachPage() {
       setAssignments(ag);
       setHistory(hi);
       setProblem(null);
+      return as;
     } catch {
       setProblem("Your players' shots couldn't be loaded. Check your connection.");
     } finally {
@@ -80,9 +82,16 @@ export function CoachPage() {
   };
 
   useEffect(() => {
-    currentUser().then((u) => {
+    currentUser().then(async (u) => {
       setUser(u);
-      if (u) load(u);
+      if (!u) return;
+      const answered = await load(u);
+      // Back from a player's report: that shot's own row, open to be answered.
+      const id = new URLSearchParams(window.location.search).get("shot");
+      if (!id) return;
+      setOpen(id);
+      setShowDone(!!answered?.some((a) => a.analysis_id === id && a.reviewed_at));
+      requestAnimationFrame(() => document.getElementById(`shot-${id}`)?.scrollIntoView({ block: "start" }));
     });
   }, []);
 
@@ -105,6 +114,7 @@ export function CoachPage() {
     return (
       <Fold
         key={q.id}
+        id={`shot-${q.id}`}
         as="h3"
         open={open === q.id}
         onToggle={(o) => setOpen((was) => (o ? q.id : was === q.id ? null : was))}
@@ -158,7 +168,7 @@ export function CoachPage() {
 
           <div className="mt-11 border-t border-line">
             {done.length > 0 && (
-              <Fold as="h2" title="Reviewed" hint={done.length === 1 ? "1 shot" : `${done.length} shots`}>
+              <Fold as="h2" title="Reviewed" hint={done.length === 1 ? "1 shot" : `${done.length} shots`} open={showDone} onToggle={setShowDone}>
                 <div className="border-t border-line">{done.map(row)}</div>
               </Fold>
             )}
@@ -262,13 +272,25 @@ function historyWords(h: HistoryRow): string {
   return `${what[h.subject_type] ?? h.subject_type} ${verb}${status}`.replace(/^./, (c) => c.toUpperCase());
 }
 
+interface Draft {
+  agrees: Agreement | null;
+  focus: FocusArea | "";
+  notes: string;
+  drill: string;
+  again: string;
+}
+// What is half written stays while the app is open: a coach opens the report and comes back to it.
+const drafts = new Map<string, Draft>();
+
 /** The coach's answer to one shot: one form, one button. A drill or a date makes it something to do. */
 function Answer({ q, player, was, coachId, onSent }: { q: QueueItem; player: string; was: Assessment | null; coachId: string; onSent: () => void }) {
-  const [agrees, setAgrees] = useState<Agreement | null>(was?.agrees ?? null);
-  const [focus, setFocus] = useState<FocusArea | "">(was?.focus ?? "");
-  const [notes, setNotes] = useState(was?.notes ?? "");
-  const [drill, setDrill] = useState("");
-  const [again, setAgain] = useState("");
+  const [draft, setDraft] = useState<Draft>(() => drafts.get(q.id) ?? { agrees: was?.agrees ?? null, focus: was?.focus ?? "", notes: was?.notes ?? "", drill: "", again: "" });
+  const { agrees, focus, notes, drill, again } = draft;
+  const write = (patch: Partial<Draft>) => {
+    const next = { ...draft, ...patch };
+    drafts.set(q.id, next);
+    setDraft(next);
+  };
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   return (
@@ -281,6 +303,7 @@ function Answer({ q, player, was, coachId, onSent }: { q: QueueItem; player: str
         try {
           await saveAssessment({ analysis_id: q.id, coach_id: coachId, agrees, focus: focus || null, notes, reviewed: true });
           if (drill.trim() || again) await addAssignment({ player_id: q.owner_id, analysis_id: q.id, focus: focus || null, drill, retest_by: again || null, note: "" });
+          drafts.delete(q.id);
           onSent();
         } catch {
           setErr(true);
@@ -289,26 +312,26 @@ function Answer({ q, player, was, coachId, onSent }: { q: QueueItem; player: str
       }}
     >
       <Link href={`/report/${q.id}`} className="btn btn-ghost">Open the report</Link>
-      <Pills label="Do you agree with Aline?" options={AGREE} value={agrees} onChange={setAgrees} />
+      <Pills label="Do you agree with Aline?" options={AGREE} value={agrees} onChange={(v) => write({ agrees: v })} />
       <label className="block">
         <span className="text-sm font-semibold">Main thing to work on</span>
-        <select className="field mt-1.5" value={focus} onChange={(e) => setFocus(e.target.value as FocusArea | "")}>
+        <select className="field mt-1.5" value={focus} onChange={(e) => write({ focus: e.target.value as FocusArea | "" })}>
           <option value="">Choose one</option>
           {FOCUS_AREAS.filter((a) => a.id !== "reference").map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select>
       </label>
       <label className="block">
         <span className="text-sm font-semibold">Your words for {player}</span>
-        <textarea className="field mt-1.5 min-h-24" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea className="field mt-1.5 min-h-24" maxLength={2000} value={notes} onChange={(e) => write({ notes: e.target.value })} />
       </label>
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block">
           <span className="text-sm font-semibold">A drill</span> <span className="text-sm text-fg-subtle">(optional)</span>
-          <input className="field mt-1.5" maxLength={120} value={drill} onChange={(e) => setDrill(e.target.value)} placeholder="Mirror drill, 3 sets of 10" />
+          <input className="field mt-1.5" maxLength={120} value={drill} onChange={(e) => write({ drill: e.target.value })} placeholder="Mirror drill, 3 sets of 10" />
         </label>
         <label className="block">
           <span className="text-sm font-semibold">Check again by</span> <span className="text-sm text-fg-subtle">(optional)</span>
-          <input type="date" className="field mt-1.5" value={again} onChange={(e) => setAgain(e.target.value)} />
+          <input type="date" className="field mt-1.5" value={again} onChange={(e) => write({ again: e.target.value })} />
         </label>
       </div>
       <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? "Sending…" : `Send to ${player}`}</button>

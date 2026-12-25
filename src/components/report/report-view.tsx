@@ -82,6 +82,8 @@ interface Props {
   printHref: string;
   /** The batter's own result, to show to someone as a picture. */
   canShare?: boolean;
+  /** The reader is the batter's coach, and this is where they answer the shot. Then nothing about the reader's own shots shows. */
+  answerHref?: string;
 }
 
 const noSubscribe = () => () => {};
@@ -89,7 +91,7 @@ const noSubscribe = () => () => {};
 type SectionId = "model" | "evidence" | "training" | "comparison" | "progress" | "technical";
 
 export function ReportView({
-  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, analysisId, onAnalyseAs, unchosen, printHref, canShare, modelCheck, modelRow,
+  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, analysisId, onAnalyseAs, unchosen, printHref, canShare, answerHref, modelCheck, modelRow,
 }: Props) {
   // The stored result's own sentences, in a reader's words (lib/display-text.ts).
   const p = useMemo(() => forDisplay(stored), [stored]);
@@ -201,18 +203,18 @@ export function ReportView({
           {
             id: "comparison" as const,
             name: "Comparison",
-            hint: "Beside the textbook, other batters and your own shots",
+            hint: answerHref ? "Beside the textbook and other batters" : "Beside the textbook, other batters and your own shots",
             body: () => (
               <div className="space-y-10">
                 {confirmed && !photo && <SideBySide p={p} obs={obs} keyframes={keyframes} previous={reference ?? null} age={age} />}
                 {otherAngle && angleLink && <BothAngles payload={p} other={otherAngle} level={level} href={angleLink.href} />}
-                <ComparePanel payload={p} fps={obs.media.fps} analysisId={analysisId} numbers={level !== "simple"} />
+                <ComparePanel payload={p} fps={obs.media.fps} analysisId={analysisId} numbers={level !== "simple"} withYours={!answerHref} />
               </div>
             ),
           },
         ]
       : []),
-    ...(confirmed && !child ? [{ id: "progress" as const, name: "Progress", hint: "Against your own usual", body: () => <ProgressSection baseline={baseline ?? []} metrics={p.metrics} numbers={level !== "simple"} /> }] : []),
+    ...(confirmed && !child && !answerHref ? [{ id: "progress" as const, name: "Progress", hint: "Against your own usual", body: () => <ProgressSection baseline={baseline ?? []} metrics={p.metrics} numbers={level !== "simple"} /> }] : []),
     ...(child
       ? []
       : [
@@ -227,6 +229,7 @@ export function ReportView({
 
   const about = [p.demo ? "Sample" : title, p.handedness === "left" ? "left-handed" : null].filter(Boolean).join(", ");
   const drill = !!p.plan && showTraining;
+  const seeDrill = <button type="button" className="btn btn-ghost btn-lg" onClick={() => choose("training", "training")}>See the drill</button>;
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-12 pt-2 sm:px-6 sm:pt-6">
@@ -270,6 +273,8 @@ export function ReportView({
             >
               {switching ? "Checking…" : `Check as ${SHOT_NAME[switchTo].toLowerCase()}`}
             </button>
+          ) : answerHref ? (
+            <Link href={answerHref} className="btn btn-primary btn-lg">Answer this shot</Link>
           ) : p.demo ? (
             <Link href="/check" className="btn btn-primary btn-lg">Check your shot</Link>
           ) : !confirmed && markHref ? (
@@ -279,8 +284,8 @@ export function ReportView({
           ) : (
             <Link href={photo || confirmed ? "/check" : recordHref} className="btn btn-primary btn-lg">{photo ? "Check a video" : confirmed ? "Check another shot" : "Film it again"}</Link>
           )}
-          {switchTo ? null : p.demo ? (
-            drill && <button type="button" className="btn btn-ghost btn-lg" onClick={() => choose("training", "training")}>See the drill</button>
+          {switchTo ? null : answerHref || p.demo ? (
+            drill && seeDrill
           ) : !confirmed && markHref ? (
             <Link href={recordHref} className="btn btn-ghost btn-lg">Film it again</Link>
           ) : drill ? (

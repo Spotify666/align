@@ -30,7 +30,8 @@ const facts = (...xs: Array<string | null | undefined | false>) => {
   return s && s[0]!.toUpperCase() + s.slice(1);
 };
 
-export function ComparePanel({ payload, fps, analysisId, numbers = true }: { payload: AnalysisPayload; fps: number | null; analysisId?: string; numbers?: boolean }) {
+/** `withYours`: the shots on this device are the batter's own (not so for a coach reading a player's report). */
+export function ComparePanel({ payload, fps, analysisId, numbers = true, withYours = true }: { payload: AnalysisPayload; fps: number | null; analysisId?: string; numbers?: boolean; withYours?: boolean }) {
   const mine = useMemo(() => signatureOf(payload, fps), [payload, fps]);
   const [refs, setRefs] = useState<Reference[] | null>(null);
   const [own, setOwn] = useState<Reference[]>([]);
@@ -64,7 +65,7 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true }: { pay
       )
       .catch(() => {});
     (async () => {
-      const all = await listAnalyses().catch(() => []);
+      const all = withYours ? await listAnalyses().catch(() => []) : [];
       const mineStored = analysisId ? all.find((a) => a.id === analysisId) : undefined;
       if (alive) setSharedId(mineStored?.sharedProfileId ?? null);
       const others: Reference[] = [];
@@ -98,7 +99,7 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true }: { pay
       alive = false;
       clearTimeout(t);
     };
-  }, [mine, analysisId]);
+  }, [mine, analysisId, withYours]);
 
   if (!mine) return null;
 
