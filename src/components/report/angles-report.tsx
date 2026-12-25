@@ -13,6 +13,7 @@ import { Chevron } from "../icons";
 import { Angle, AnswerLines } from "./answer";
 import { Mark } from "./checks";
 import { Part } from "./part";
+import { WholeWords } from "../common/whole-words";
 
 type State = { kind: "loading" } | { kind: "missing" } | { kind: "ready"; a: StoredAnalysis; b: StoredAnalysis };
 const noSubscribe = () => () => {};
@@ -68,7 +69,7 @@ export function AnglesReport() {
           <span>Two angles, one ball</span>
           <Angle label={c.summary.angle.short} />
         </div>
-        <h1 id="verdict" className="display mt-3 text-[2.2rem] sm:text-6xl">{c.summary.verdict}</h1>
+        <h1 id="verdict" className="display mt-3 text-[2.2rem] sm:text-6xl"><WholeWords text={c.summary.verdict} /></h1>
         {c.summary.lines.length > 0 && <AnswerLines lines={c.summary.lines} className="mt-6 max-w-2xl" />}
         <Link href={recordHref} className="btn btn-primary btn-lg mt-8">Film the next one</Link>
       </section>

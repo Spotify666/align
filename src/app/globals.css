@@ -715,8 +715,6 @@
 }
 
 /* Figures take no touches: a finger on one scrolls the page. */
-.hero-figure canvas,
-.hero-figure svg,
 .batter-figure canvas,
 .batter-figure svg {
   pointer-events: none;

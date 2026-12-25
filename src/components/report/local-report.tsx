@@ -14,7 +14,7 @@ import { listModels } from "@/lib/pose-models";
 import { ownTitle, SHOT_NAME, shotOf } from "@/lib/shot-words";
 import { confirmed, usualFrom } from "@/lib/usual";
 import { deleteAnalysis, getAnalysis, getKeyframes, getTracks, listAnalyses, loadProfile, saveAnalysis, updateAnalysis, type StoredAnalysis } from "@/lib/store";
-import { ANALYSIS_ID, deleteFromCloud, loadCloudAnalysis } from "@/lib/cloud";
+import { ANALYSIS_ID, currentUser, deleteFromCloud, loadCloudAnalysis } from "@/lib/cloud";
 import { Annotations } from "../coach/annotations";
 import { CoachFeedback } from "../coach/coach-feedback";
 import { sessionCapture, sessionMedia } from "@/lib/session-media";
@@ -39,6 +39,9 @@ type State =
       baseline: BaselineComparison[];
       reference: CompareReference | null;
       remote?: boolean;
+      /** From an account: whose it is, and whether that is someone who shares with the viewer (a coach's player). */
+      ownerId?: string;
+      shared?: boolean;
       /** The same ball from the other angle, when added and still on this device. */
       other?: { id: string; payload: AnalysisPayload } | null;
     };
@@ -81,7 +84,8 @@ export function LocalReport({ id }: { id: string }) {
         if (cloud === "timeout") return alive && setState({ kind: ANALYSIS_ID.test(id) ? "unreachable" : "missing" });
         if (!cloud) return alive && setState({ kind: "missing" });
         const stub: StoredAnalysis = { id, createdAt: cloud.payload.created_at, recordedAt: cloud.recordedAt, payload: cloud.payload, title: cloud.title, notes: "", tags: [], representative: false, cloud: { syncedAt: cloud.recordedAt } };
-        return alive && setState({ kind: "ready", stored: stub, obs: cloud.obs, keyframes: cloud.keyframes, baseline: [], reference: null, remote: true });
+        const viewer = await currentUser().catch(() => null);
+        return alive && setState({ kind: "ready", stored: stub, obs: cloud.obs, keyframes: cloud.keyframes, baseline: [], reference: null, remote: true, ownerId: cloud.ownerId, shared: !!viewer && viewer.id !== cloud.ownerId });
       }
       const otherId = stored.otherAngle;
       const [obs, keyframes, other] = await Promise.all([
@@ -176,77 +180,76 @@ export function LocalReport({ id }: { id: string }) {
   const day = new Date(state.stored.recordedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const own = ownTitle(state.stored);
   return (
-    <>
-      <ReportView
-        back={{ href: "/sessions", label: "Your shots" }}
-        angleLink={angleLink}
-        otherAngle={state.other ?? null}
-        session={state.stored.session}
-        payload={p}
-        obs={state.obs}
-        videoUrl={media?.url ?? null}
-        mediaTimes={media?.mediaTimes ?? null}
-        keyframes={media ? undefined : state.keyframes}
-        baseline={state.baseline}
-        reference={state.reference}
-        title={own ? `${own}, ${day}` : day}
-        analysisId={state.remote ? undefined : id}
-        onAnalyseAs={state.remote ? undefined : analyseAs}
-        unchosen={state.stored.session?.intended === null}
-        printHref={`/report/${id}/print`}
-        modelCheck={check && model ? { name: model.name, applied: check.applied, lines: modelLines(check, model, numbers) } : null}
-        modelRow={
-          models.length
-            ? {
-                hint: model ? model.name : "Set this shot against it",
-                body: (
-                  <ModelCheckPanel
-                    models={models}
-                    modelId={model?.id ?? null}
-                    check={check}
-                    model={model}
-                    numbers={numbers}
-                    onChoose={(next) => {
-                      setModelId(next);
-                      if (!state.remote) void updateAnalysis(id, { session: { level: null, focusAreas: [], ...state.stored.session, modelId: next } });
-                    }}
-                  />
-                ),
-              }
-            : null
-        }
-        markHref={canMark ? `/check?mark=${id}` : null}
-        notice={
-          canMark
-            ? p.analysis_status === "valid"
-              ? `Tap the ${unseen} in a few pictures, about 30 seconds, for the checks that need ${unseen === "ball and bat" ? "them" : "it"}.`
-              : `Aline couldn't follow the ${unseen}. Tapping ${unseen === "ball and bat" ? "them" : "it"} in a few pictures, about 30 seconds, can confirm the shot.`
-            : null
-        }
-        notes={state.remote ? null : <ShotNotes shot={state.stored} onChange={(patch) => setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, ...patch } } : s))} />}
-        actions={
-          state.remote ? null : (
-            <>
-              <CloudSave id={id} />
-              <DeleteReport
-                inAccount={!!state.stored.cloud}
-                onDelete={async () => {
-                  if (state.stored.cloud) await deleteFromCloud(id);
-                  await deleteAnalysis(id);
-                  router.push("/sessions");
-                }}
-              />
-            </>
-          )
-        }
-      />
-      {state.stored.cloud && (
-        <div className="mx-auto max-w-5xl space-y-10 px-4 pb-12 sm:px-6">
-          <CoachFeedback analysisId={id} />
-          <Annotations analysisId={id} payload={p} />
-        </div>
-      )}
-    </>
+    <ReportView
+      back={state.shared ? { href: "/coach", label: "Your players" } : { href: "/sessions", label: "Your shots" }}
+      angleLink={angleLink}
+      otherAngle={state.other ?? null}
+      session={state.stored.session}
+      payload={p}
+      obs={state.obs}
+      videoUrl={media?.url ?? null}
+      mediaTimes={media?.mediaTimes ?? null}
+      keyframes={media ? undefined : state.keyframes}
+      baseline={state.baseline}
+      reference={state.reference}
+      title={own ? `${own}, ${day}` : day}
+      analysisId={state.remote ? undefined : id}
+      onAnalyseAs={state.remote ? undefined : analyseAs}
+      unchosen={state.stored.session?.intended === null}
+      printHref={`/report/${id}/print`}
+      modelCheck={check && model ? { name: model.name, applied: check.applied, lines: modelLines(check, model, numbers) } : null}
+      modelRow={
+        models.length
+          ? {
+              hint: model ? model.name : "Set this shot against it",
+              body: (
+                <ModelCheckPanel
+                  models={models}
+                  modelId={model?.id ?? null}
+                  check={check}
+                  model={model}
+                  numbers={numbers}
+                  onChoose={(next) => {
+                    setModelId(next);
+                    if (!state.remote) void updateAnalysis(id, { session: { level: null, focusAreas: [], ...state.stored.session, modelId: next } });
+                  }}
+                />
+              ),
+            }
+          : null
+      }
+      markHref={canMark ? `/check?mark=${id}` : null}
+      notice={
+        canMark
+          ? p.analysis_status === "valid"
+            ? `Tap the ${unseen} in a few pictures, about 30 seconds, for the checks that need ${unseen === "ball and bat" ? "them" : "it"}.`
+            : `Aline couldn't follow the ${unseen}. Tapping ${unseen === "ball and bat" ? "them" : "it"} in a few pictures, about 30 seconds, can confirm the shot.`
+          : null
+      }
+      coach={state.stored.cloud && !state.shared ? <CoachFeedback analysisId={id} /> : null}
+      notes={
+        <>
+          {!state.remote && <ShotNotes shot={state.stored} onChange={(patch) => setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, ...patch } } : s))} />}
+          {state.stored.cloud && <Annotations analysisId={id} payload={p} ownerId={state.ownerId} />}
+        </>
+      }
+      actions={
+        // A coach looks; only the batter keeps or deletes it, on this device or in their account.
+        state.shared ? null : (
+          <>
+            {!state.remote && <CloudSave id={id} />}
+            <DeleteReport
+              inAccount={!!state.stored.cloud}
+              onDelete={async () => {
+                if (state.stored.cloud) await deleteFromCloud(id);
+                if (!state.remote) await deleteAnalysis(id);
+                router.push("/sessions");
+              }}
+            />
+          </>
+        )
+      }
+    />
   );
 }
 

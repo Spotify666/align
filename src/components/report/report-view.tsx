@@ -30,6 +30,7 @@ import { ProgressSection } from "./progress-section";
 import { SideBySide, sideOnFrontFoot } from "./side-by-side";
 import { TechnicalSection, type TechnicalPart } from "./technical-section";
 import { TrainingSection } from "./training-section";
+import { WholeWords } from "../common/whole-words";
 
 interface Props {
   payload: AnalysisPayload;
@@ -42,6 +43,8 @@ interface Props {
   narrative?: Report;
   /** Where the report was opened from. */
   back: { href: string; label: string };
+  /** What a coach said about it: the first row, there only when there is something to read. */
+  coach?: ReactNode;
   /** The batter's own name and notes for it: the last row. */
   notes?: ReactNode;
   /** Keeping and deleting it, at the end of the page. */
@@ -77,7 +80,7 @@ const noSubscribe = () => () => {};
 type SectionId = "model" | "evidence" | "training" | "comparison" | "progress" | "technical";
 
 export function ReportView({
-  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, notes, actions, notice, markHref, angleLink, otherAngle, session, title, analysisId, onAnalyseAs, unchosen, printHref, modelCheck, modelRow,
+  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, title, analysisId, onAnalyseAs, unchosen, printHref, modelCheck, modelRow,
 }: Props) {
   // The stored result's own sentences, in a reader's words (lib/display-text.ts).
   const p = useMemo(() => forDisplay(stored), [stored]);
@@ -215,7 +218,7 @@ export function ReportView({
           <span>{about}</span>
           <Angle label={sum.angle.short} />
         </div>
-        <h1 id="verdict" className="display mt-3 text-[2.2rem] sm:text-6xl">{sum.verdict}</h1>
+        <h1 id="verdict" className="display mt-3 text-[2.2rem] sm:text-6xl"><WholeWords text={sum.verdict} /></h1>
         {modelCheck?.applied && <p className="mt-4 text-fg-muted">Checked against your model: {modelCheck.name}</p>}
         {lines.length > 0 && <AnswerLines lines={lines} className="mt-6 max-w-2xl" />}
 
@@ -263,6 +266,7 @@ export function ReportView({
       </section>
 
       <div className="mt-10 border-t border-line [overflow-anchor:none]">
+        {coach}
         {rows.map((s) => {
           const open = section === s.id;
           return (
@@ -295,7 +299,7 @@ export function ReportView({
             </section>
           );
         })}
-        {notes && <div className="border-b border-line">{notes}</div>}
+        {notes}
       </div>
 
       {actions && <div className="mt-8 flex flex-wrap items-center gap-3">{actions}</div>}

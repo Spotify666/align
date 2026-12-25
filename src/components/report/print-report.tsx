@@ -9,12 +9,14 @@ import { buildScene, semanticToJoint } from "@/engine/scene";
 import { readingLevel, type ReadingLevel } from "@/engine/summary";
 import { J, type AnalysisPayload, type CaptureObservation, type LinePartId } from "@/engine/types";
 import { forDisplay } from "@/lib/display-text";
-import { reportPdf, saveFile } from "@/lib/pdf";
+import { reportPdf } from "@/lib/pdf";
+import { saveFile } from "@/lib/share";
 import { DRILL_STEP, reportOnPaper } from "@/lib/report-paper";
 import { loadProfile } from "@/lib/store";
 import { batterCrop, BONES, SEEN_MIN, SURE_MIN } from "@/lib/viz";
 import { Chevron, Download } from "../icons";
 import { momentsOf } from "./moments";
+import { WholeWords } from "../common/whole-words";
 
 const noSubscribe = () => () => {};
 const PART_NAME: Record<LinePartId, string> = { head: "Head", shoulder: "Front shoulder", knee: "Front knee" };
@@ -232,7 +234,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
       {p.demo && <p className="mt-3 text-sm text-fg-muted">A sample made from generated movement, not a real recording.</p>}
 
       <section aria-labelledby="p-summary" className="print-keep mt-6">
-        <h1 id="p-summary" className="display text-3xl">{paper.verdict}</h1>
+        <h1 id="p-summary" className="display text-3xl"><WholeWords text={paper.verdict} /></h1>
         <ul className="mt-4 space-y-1.5">
           {paper.lines.map((l) => (
             <li key={l.text} className={l.word ? "grid grid-cols-[6rem_1fr] gap-x-3" : ""}>

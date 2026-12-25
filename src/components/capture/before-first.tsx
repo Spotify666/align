@@ -10,12 +10,12 @@ const HANDS = [
   { id: "left", label: "Left-handed" },
 ] as const;
 
-/** Optional, and says why it is asked. Also in the check screen's options. */
-export function AgeChoice({ value, onChange }: { value: LocalProfile["ageBand"]; onChange: (age: LocalProfile["ageBand"]) => void }) {
+/** Optional, and says why it is asked. Whoever holds the phone at a check may not be the batter; `mine` on the batter's own profile. */
+export function AgeChoice({ value, onChange, mine }: { value: LocalProfile["ageBand"]; onChange: (age: LocalProfile["ageBand"]) => void; mine?: boolean }) {
   return (
     <Pills
-      label="Age"
-      hint="(so the words suit them)"
+      label={mine ? "Your age" : "Age"}
+      hint={mine ? "(so the words suit you)" : "(so the words suit them)"}
       options={[...AGE_BANDS, { id: "none", label: "Rather not say" } as const]}
       value={value ?? "none"}
       onChange={(id) => onChange(id === "none" ? null : id)}
@@ -24,8 +24,8 @@ export function AgeChoice({ value, onChange }: { value: LocalProfile["ageBand"];
   );
 }
 
-export function HandChoice({ value, onChange }: { value: LocalProfile["handedness"] | null; onChange: (hand: LocalProfile["handedness"]) => void }) {
-  return <Pills label="How do they bat?" options={HANDS} value={value} onChange={onChange} />;
+export function HandChoice({ value, onChange, mine }: { value: LocalProfile["handedness"] | null; onChange: (hand: LocalProfile["handedness"]) => void; mine?: boolean }) {
+  return <Pills label={mine ? "How do you bat?" : "How do they bat?"} options={HANDS} value={value} onChange={onChange} />;
 }
 
 /**

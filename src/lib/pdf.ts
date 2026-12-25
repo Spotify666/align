@@ -159,15 +159,3 @@ export async function reportPdf(paper: Paper, opts: { title?: string; pictures?:
   }
   return { name: `aline-${paper.shot.toLowerCase().replaceAll(" ", "-")}-${paper.day.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`, blob: doc.output("blob") };
 }
-
-/** Hands a file made on this device to the browser to keep. */
-export function saveFile({ name, blob }: { name: string; blob: Blob }) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}

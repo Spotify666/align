@@ -9,6 +9,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { decodeTracks } from "@/engine/tracks-codec";
 import { currentUser, latestConsent, setConsent } from "@/lib/cloud";
+import { listModels } from "@/lib/pose-models";
+import { saveFile } from "@/lib/share";
 import { BODY_MEASUREMENTS, deleteEverything, getTracks, isMinor, listAnalyses, loadProfile, NO_MEASUREMENTS, saveProfile, type LocalProfile } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
 import { LevelChoice } from "../capture/analysis-options";
@@ -83,15 +85,13 @@ export function ProfilePage() {
     );
     let cloud: Record<string, unknown> | null = null;
     if (user) {
-      const tables = ["profiles", "consents", "analyses", "analysis_payloads", "metric_values", "reports", "baselines", "annotations", "coach_links", "audit_log"];
+      const tables = ["profiles", "consents", "analyses", "analysis_payloads", "metric_values", "reports", "baselines", "annotations", "coach_links", "coach_assessments", "assignments", "audit_log"];
       cloud = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await supabase().from(t).select("*")).data ?? []])));
     }
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile: p, local, cloud }, null, 2)], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `aline-my-data-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveFile({
+      name: `aline-my-data-${new Date().toISOString().slice(0, 10)}.json`,
+      blob: new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), profile: p, local, models: listModels(), cloud }, null, 2)], { type: "application/json" }),
+    });
   }
 
   return (
@@ -99,8 +99,8 @@ export function ProfilePage() {
       <h1 className="display text-[2.2rem] sm:text-5xl">Profile</h1>
 
       <div className="mt-6 space-y-7">
-        <HandChoice value={p.handedness} onChange={(handedness) => update({ handedness })} />
-        <AgeChoice value={p.ageBand} onChange={(ageBand) => update({ ageBand })} />
+        <HandChoice mine value={p.handedness} onChange={(handedness) => update({ handedness })} />
+        <AgeChoice mine value={p.ageBand} onChange={(ageBand) => update({ ageBand })} />
         <LevelChoice value={p.level} onChange={(level) => update({ level })} />
         {minor && <p className="border-l-2 border-warn pl-4">Under 18, a parent or guardian agrees before each check, and before a coach is linked.</p>}
       </div>
@@ -269,7 +269,7 @@ function LinkCoach({ userId, minor, ageBand, onLinked }: { userId: string; minor
             await supabase().from("profiles").upsert({ id: userId, age_band: ageBand, is_minor: true });
             await setConsent("guardian", true);
           }
-          const { error } = await supabase().rpc("redeem_coach_invite", { invite_code: code.trim() });
+          const { error } = await supabase().rpc("redeem_coach_invite", { invite_code: code.replace(/\s+/g, "").toLowerCase() });
           if (error) setSaid({ ok: false, text: LINK_PROBLEM[error.message] ?? "That code didn't work. Codes last 14 days: ask your coach for a new one." });
           else {
             onLinked();

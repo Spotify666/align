@@ -7,6 +7,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { VISITS_OFF } from "@/lib/visit";
+import { Fold } from "./common/fold";
+import { Chevron } from "./icons";
 
 type Totals = { visits: number; visitors: number; median_ms: number | null };
 type Item = { k: string; n: number };
@@ -66,16 +68,22 @@ const PAGE_NAMES: Record<string, string> = {
   "/home": "Home",
   "/analyse": "Check your shot",
   "/check": "Check your shot",
+  "/check/pair": "Two phones",
   "/report/…": "A report",
-  "/angles": "Two-angle report",
-  "/sessions": "Sessions",
+  "/angles": "Both angles",
+  "/sessions": "Your shots",
   "/progress": "Progress",
   "/profile": "Profile",
-  "/guide": "How it works",
-  "/science": "Science",
+  "/library": "Reference library",
+  "/models": "Shot models",
+  "/models/edit": "Shot model editor",
+  "/models/motion": "Shots in motion",
+  "/guide": "How to film",
+  "/science": "How it's measured",
   "/privacy": "Privacy",
   "/visitors": "Visitors",
-  "/sample": "Sample reports",
+  "/sample": "Sample results",
+  "/design": "Screens and flows",
   "/coach": "Coach",
   "/signin": "Sign in",
 };
@@ -87,7 +95,7 @@ export const pageName = (k: string) => {
 /** A button's own words, without the smaller line under them (the log keeps both). */
 export function tapName(k: string): string {
   if (/^I am under 18/i.test(k)) return "Under 18: parent agreed";
-  if (/^Analyse my movement/i.test(k)) return "Agreed to analyse on this device";
+  if (/^Analyse my movement|^Agree/i.test(k)) return "Agreed to read the movement on this device";
   const m = /^(.+?[a-z0-9.)])\s+(?=[A-Z])/.exec(k);
   return m ? m[1]! : k;
 }
@@ -184,87 +192,68 @@ export function Visitors() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 px-4 py-8 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Visitors</h1>
-        <p className="mt-1 text-sm text-fg-muted">Who used Aline. One person is one phone or computer. Bots aren&apos;t counted.</p>
-      </div>
-      {failed && <p className="text-sm text-bad">Couldn&apos;t load visitors. Try again.</p>}
-      {!data && !failed && <p className="text-sm text-fg-subtle">Loading…</p>}
+    <div className="mx-auto max-w-2xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
+      <h1 className="display text-[2.2rem] sm:text-5xl">Visitors</h1>
+      <p className="mt-3 text-lg text-fg-muted">Who used Aline. One person is one phone or computer, and bots aren&apos;t counted.</p>
+      {failed && <p role="alert" className="mt-6 text-bad">The numbers couldn&apos;t be loaded. Check your connection and try again.</p>}
+      {!data && !failed && <p className="mt-6 text-fg-muted" role="status">Counting…</p>}
       {data && (
         <>
-          <table className="w-full table-fixed border-collapse text-sm">
+          <table className="mt-7 w-full table-fixed">
             <thead>
-              <tr className="border-b border-line text-fg-subtle">
-                <th scope="col" className="w-[34%] py-2 text-left font-normal"><span className="sr-only">What is counted</span></th>
-                {["Today", "7 days", "30 days"].map((h) => (
-                  <th key={h} className="py-2 text-right font-medium">{h}</th>
-                ))}
+              <tr className="border-b border-line text-sm text-fg-muted">
+                <th scope="col" className="w-[31%] py-2.5 text-left font-medium"><span className="sr-only">What is counted</span></th>
+                {["Today", "7 days", "30 days"].map((h) => <th key={h} scope="col" className="py-2.5 text-right font-medium">{h}</th>)}
               </tr>
             </thead>
-            <tbody className="tabular-nums">
+            <tbody className="num divide-y divide-line border-b border-line">
               {(
                 [
                   ["People", (t: Totals) => String(t.visitors)],
                   ["Visits", (t: Totals) => String(t.visits)],
-                  ["Typical visit", (t: Totals) => (t.median_ms ? duration(t.median_ms) : "–")],
+                  ["Usual stay", (t: Totals) => (t.median_ms ? duration(t.median_ms) : "–")],
                 ] as const
               ).map(([label, value]) => (
-                <tr key={label} className="border-b border-line">
-                  <th scope="row" className="py-2 text-left font-normal text-fg-muted">{label}</th>
-                  {[data.day, data.week, data.month].map((t, i) => (
-                    <td key={i} className={`py-2 text-right ${label === "People" ? "text-lg font-semibold" : ""}`}>{value(t)}</td>
-                  ))}
+                <tr key={label}>
+                  <th scope="row" className="py-3 text-left font-normal text-fg-muted">{label}</th>
+                  {[data.day, data.week, data.month].map((t, i) => <td key={i} className={`py-3 text-right ${label === "People" ? "text-2xl font-semibold" : ""}`}>{value(t)}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
 
           {rows && rows.length > 0 && <VisitList rows={rows} open={open} setOpen={setOpen} />}
-          {rows && more && key && (
-            <button className="btn btn-quiet w-full text-sm" onClick={() => void loadRows(key, rows.length)}>
-              Show more visits
-            </button>
-          )}
+          {rows && more && key && <button type="button" className="btn btn-ghost mt-5 w-full" onClick={() => void loadRows(key, rows.length)}>Show more visits</button>}
 
-          <p className="text-xs text-fg-subtle">Everything below: the last 30 days.</p>
-
-          <Section title="Analyses">
-            <p className="text-sm">
-              <span className="font-semibold tabular-nums">{data.analyses}</span> started
-            </p>
-            <Results items={data.lists.results} />
-            {!!data.lists.failures?.length && (
-              <>
-                <h3 className="mt-3 text-sm font-medium">Stopped without a result</h3>
-                <Rows items={merged(data.lists.failures, (k) => k)} />
-              </>
-            )}
-          </Section>
-
-          <Section title="Where people came from">
-            <Rows items={merged(data.lists.countries, country)} unit={["person", "people"]} />
-            <Inline label="Devices" items={merged(data.lists.devices, (k) => (k === "Desktop" ? "Computer" : k))} />
-            <Inline label="Systems" items={merged(data.lists.systems, (k) => k)} />
-            <Inline label="Browsers" items={merged(data.lists.browsers, (k) => k)} />
-            <Inline label="Arrived" items={merged(data.lists.sources, (k) => (k === "direct" ? "typed the address or opened the app" : `from ${k}`))} unit={["visit", "visits"]} />
-          </Section>
-
-          <Section title="Pages opened">
-            <Rows items={merged(data.lists.pages, pageName)} unit={["visit", "visits"]} />
-          </Section>
-
-          <Section title="Buttons tapped most">
-            <Rows items={merged(data.lists.taps, tapName).slice(0, 8)} unit={["tap", "taps"]} />
-          </Section>
+          <h2 className="display mt-11 text-2xl sm:text-3xl">In the last 30 days</h2>
+          <div className="mt-3 border-t border-line">
+            <Fold as="h3" title="Shots checked" hint={data.analyses === 1 ? "1 started" : `${data.analyses} started`}>
+              <Results items={data.lists.results} />
+              {!!data.lists.failures?.length && (
+                <>
+                  <h4 className="mb-2 mt-6 font-semibold">Stopped without a result</h4>
+                  <Rows items={merged(data.lists.failures, (k) => k)} />
+                </>
+              )}
+            </Fold>
+            <Fold as="h3" title="Where people came from" hint={merged(data.lists.countries, country).slice(0, 3).map((c) => c.k).join(", ") || "Nothing yet"}>
+              <Rows items={merged(data.lists.countries, country)} />
+              <Named title="Devices" items={merged(data.lists.devices, (k) => (k === "Desktop" ? "Computer" : k))} />
+              <Named title="Systems" items={merged(data.lists.systems, (k) => k)} />
+              <Named title="Browsers" items={merged(data.lists.browsers, (k) => k)} />
+              <Named title="How they arrived" items={merged(data.lists.sources, (k) => (k === "direct" ? "Typed the address or opened the app" : `From ${k}`))} />
+            </Fold>
+            <Fold as="h3" title="Pages opened" hint={merged(data.lists.pages, pageName)[0]?.k ?? "Nothing yet"}>
+              <Rows items={merged(data.lists.pages, pageName)} />
+            </Fold>
+            <Fold as="h3" title="Buttons used most" hint={merged(data.lists.taps, tapName)[0]?.k ?? "Nothing yet"}>
+              <Rows items={merged(data.lists.taps, tapName).slice(0, 8)} />
+            </Fold>
+          </div>
         </>
       )}
-      <p className="text-[0.7rem] text-fg-subtle">
-        {rows ? "Single visits: only on this device's private link. " : "Totals only: no IP addresses, towns or single visits are shown here. "}
-        <button className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-fg" onClick={toggleCounted}>
-          {counted ? "Don't count my visits on this device" : "Count my visits on this device again"}
-        </button>
-      </p>
+      <p className="mt-9 text-fg-muted">{rows ? "Single visits show only on this device's private link." : "Totals only: no IP addresses, towns or single visits."}</p>
+      <button type="button" className="btn btn-ghost mt-4" onClick={toggleCounted}>{counted ? "Don't count this device" : "Count this device again"}</button>
     </div>
   );
 }
@@ -273,51 +262,30 @@ function place(v: Visit): string {
   return [v.city, v.region && v.region !== v.city ? v.region : null, v.country ? country(v.country) : null].filter(Boolean).join(", ") || "Unknown";
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-2">
-      <h2 className="text-base font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 /** A list of names and numbers. */
-function Rows({ items, unit }: { items: Item[]; unit?: [string, string] }) {
-  if (!items.length) return null;
+function Rows({ items }: { items: Item[] }) {
+  if (!items.length) return <p className="text-fg-muted">Nothing yet.</p>;
   return (
-    <ul className="divide-y divide-line border-y border-line text-sm">
+    <ul className="divide-y divide-line border-y border-line">
       {items.map((it) => (
-        <li key={it.k} className="flex items-baseline justify-between gap-3 py-1.5">
-          <span className="min-w-0 truncate">{it.k}</span>
-          <span className="shrink-0 tabular-nums text-fg-muted">
-            {it.n}
-            {unit ? ` ${it.n === 1 ? unit[0] : unit[1]}` : ""}
-          </span>
+        <li key={it.k} className="flex items-baseline justify-between gap-4 py-2.5">
+          <span className="min-w-0 break-words">{it.k}</span>
+          <span className="num shrink-0 text-fg-muted">{it.n}</span>
         </li>
       ))}
     </ul>
   );
 }
 
-/** A short list on one line: "Devices: Phone 5 · Computer 1". */
-function Inline({ label, items, unit }: { label: string; items: Item[]; unit?: [string, string] }) {
-  if (!items.length) return null;
-  return (
-    <p className="text-sm">
-      <span className="text-fg-muted">{label}: </span>
-      {items.map((it, i) => (
-        <span key={it.k}>
-          {i > 0 ? " · " : ""}
-          {it.k} <span className="tabular-nums">{it.n}</span>
-        </span>
-      ))}
-      {unit ? <span className="text-fg-muted"> {sum(items) === 1 ? unit[0] : unit[1]}</span> : null}
-    </p>
-  );
-}
+const Named = ({ title, items }: { title: string; items: Item[] }) =>
+  items.length ? (
+    <>
+      <h4 className="mb-2 mt-6 font-semibold">{title}</h4>
+      <Rows items={items} />
+    </>
+  ) : null;
 
-/** Results by shot: "Back-foot defence: scored 18 · couldn't tell the shot 6". */
+/** Results by shot: each defence, and how many got each answer. */
 function Results({ items }: { items: Item[] | undefined }) {
   const byShot = new Map<string, Item[]>();
   for (const it of items ?? []) {
@@ -328,25 +296,20 @@ function Results({ items }: { items: Item[] | undefined }) {
     else list.push({ k: outcome, n: it.n });
     byShot.set(shot, list);
   }
-  if (!byShot.size) return null;
+  if (!byShot.size) return <p className="text-fg-muted">No results yet.</p>;
   return (
-    <ul className="divide-y divide-line border-y border-line text-sm">
+    <div className="space-y-6">
       {[...byShot].map(([shot, list]) => (
-        <li key={shot} className="py-1.5">
-          <span className="font-medium">{shot}</span> <span className="tabular-nums text-fg-muted">({sum(list)})</span>
-          <span className="block text-fg-muted">
-            {list
-              .sort((a, b) => b.n - a.n)
-              .map((x) => `${x.k} ${x.n}`)
-              .join(" · ")}
-          </span>
-        </li>
+        <section key={shot}>
+          <h4 className="mb-2 font-semibold">{shot} <span className="num font-normal text-fg-muted">{sum(list)}</span></h4>
+          <Rows items={list.sort((a, b) => b.n - a.n).map((x) => ({ ...x, k: x.k[0]!.toUpperCase() + x.k.slice(1) }))} />
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
-/** Every visit, newest first, one card each; tap one for its steps. */
+/** Every visit, newest first, one row each; open one for its steps. Only behind the owner's private link. */
 function VisitList({ rows, open, setOpen }: { rows: Visit[]; open: string | null; setOpen: (id: string | null) => void }) {
   // A visit is "returning" when the same browser came before.
   const seen = new Set<string>();
@@ -355,46 +318,44 @@ function VisitList({ rows, open, setOpen }: { rows: Visit[]; open: string | null
     if (seen.has(rows[i]!.visitor)) returning.add(rows[i]!.id);
     seen.add(rows[i]!.visitor);
   }
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   return (
-    <section className="space-y-2">
-      <h2 className="text-base font-semibold">
-        Every visit <span className="font-normal text-fg-muted">({rows.length}{rows.length % PAGE === 0 ? "+" : ""}, newest first)</span>
-      </h2>
-      <ul className="divide-y divide-line border-y border-line">
+    <section className="mt-11">
+      <h2 className="display text-2xl sm:text-3xl">Every visit</h2>
+      <p className="mt-1 text-fg-muted">{rows.length}{rows.length % PAGE === 0 ? " or more" : ""}, newest first</p>
+      <ul className="mt-3 divide-y divide-line border-y border-line">
         {rows.map((r) => {
           const at = new Date(r.started_at);
           const isOpen = open === r.id;
           const actions = r.events.filter((e) => e.k !== "page").length;
-          const device = [r.device === "Desktop" ? "Computer" : r.device, r.os, r.browser].filter(Boolean).join(" · ");
+          const device = [r.device === "Desktop" ? "Computer" : r.device, r.os, r.browser].filter(Boolean).join(", ");
           return (
             <li key={r.id}>
-              <button type="button" className="w-full py-2.5 text-left text-sm hover:bg-tint" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)}>
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="font-medium tabular-nums">
-                    {at.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, {at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+              <button type="button" className="flex w-full items-center gap-4 py-3.5 text-left hover:bg-tint" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)}>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="num font-medium">{at.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, {at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+                    <span className="num shrink-0 text-fg-muted">{duration(r.active_ms)}</span>
                   </span>
-                  <span className="shrink-0 tabular-nums text-fg-muted">{duration(r.active_ms)}</span>
+                  <span className="block text-fg-muted">{place(r)}</span>
+                  <span className="block text-sm text-fg-muted">{device || "Unknown device"}</span>
+                  <span className="block text-sm text-fg-muted">{count(r.paths.length, "page")}, {count(actions, "action")}{returning.has(r.id) ? ", came before" : ""}</span>
                 </span>
-                <span className="block text-fg-muted">{place(r)}</span>
-                <span className="block text-fg-muted">{device || "Unknown device"}</span>
-                <span className="block text-fg-muted">
-                  {r.paths.length} page{r.paths.length === 1 ? "" : "s"} · {actions} action{actions === 1 ? "" : "s"}
-                  {returning.has(r.id) ? " · came before" : ""} {isOpen ? "▴" : "▾"}
-                </span>
+                <Chevron size={20} className={`shrink-0 text-fg-subtle transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
               </button>
               {isOpen && (
-                <div className="pb-3 text-xs">
-                  <ol className="space-y-0.5">
+                <div className="pb-5 text-sm">
+                  <ol className="space-y-1">
                     {r.events.map((e, i) => (
                       <li key={i} className="flex gap-3">
-                        <span className="w-10 shrink-0 tabular-nums text-fg-subtle">{clock(e.t)}</span>
-                        <span className="text-fg-muted">{describe(e)}</span>
+                        <span className="num w-11 shrink-0 text-fg-subtle">{clock(e.t)}</span>
+                        <span className="min-w-0 break-words text-fg-muted">{describe(e)}</span>
                       </li>
                     ))}
                   </ol>
-                  <p className="mt-2 text-fg-subtle">
-                    {[r.referrer ? `From ${r.referrer}` : "Typed the address or opened the app", r.screen && `Screen ${r.screen}`, r.lang && `Language ${r.lang}`, r.ip && `IP ${r.ip}`, `Visitor ${r.visitor}`].filter(Boolean).join(" · ")}
-                  </p>
+                  <ul className="mt-3 text-fg-subtle">
+                    {[r.referrer ? `From ${r.referrer}` : "Typed the address or opened the app", r.screen && `Screen ${r.screen}`, r.lang && `Language ${r.lang}`, r.ip && `IP ${r.ip}`, `Visitor ${r.visitor}`].filter(Boolean).map((t) => <li key={String(t)} className="break-words">{t}</li>)}
+                  </ul>
                 </div>
               )}
             </li>
