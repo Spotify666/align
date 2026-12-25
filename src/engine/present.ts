@@ -43,8 +43,8 @@ export interface ReportModel {
 /** The level a report reads at when none was chosen: from the reading level the batter's age gives. */
 export const levelFromReading = (r: ReadingLevel): AnalysisLevel => (r === "simple" ? "beginner" : r === "detailed" ? "professional" : "amateur");
 
-/** A photo's position check that was graded (not "not side-on" or "not enough"). */
-const positionGraded = (p: AnalysisPayload) => !!p.position_check && !["not_side_on", "not_enough", "not_on_front_foot"].includes(p.position_check.verdict);
+/** A photo's position check that was graded: enough of the batter was seen, from an angle that shows it, on the right foot. */
+export const positionGraded = (p: AnalysisPayload) => !!p.position_check && !["not_side_on", "not_enough", "not_on_front_foot", "not_on_back_foot"].includes(p.position_check.verdict);
 
 /** The checks an analysis can show: measured, and graded when the result is graded. */
 export function availableChecks(p: AnalysisPayload): { checks: Metric[]; graded: boolean } {

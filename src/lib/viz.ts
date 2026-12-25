@@ -124,18 +124,54 @@ export function worldFrames(obs: CaptureObservation): WorldFrames {
   };
 }
 
+/** The moments of a shot in everyday words. The engine's own short labels stay in its stored results. */
 export const EVENT_LABEL: Record<string, string> = {
-  setup: "Setup",
-  trigger: "Trigger",
+  setup: "Set up",
+  trigger: "First move",
   bounce: "Bounce",
-  front_foot_plant: "Plant",
+  front_foot_plant: "Foot down",
   back_foot_commit: "Back foot",
-  backswing_top: "Top",
-  downswing_onset: "Down",
+  backswing_top: "Backlift",
+  downswing_onset: "Downswing",
   contact: "Contact",
-  follow_through: "Follow",
-  recovery: "Recover",
+  follow_through: "Follow-through",
+  recovery: "Recovery",
 };
+
+/** The same names inside a sentence the engine wrote about its moments ("Contact and Follow fall on the same frame…"). */
+export const momentWords = (text: string): string =>
+  text
+    .replace(/\bTrigger\b/g, EVENT_LABEL.trigger!)
+    .replace(/\bPlant\b/g, EVENT_LABEL.front_foot_plant!)
+    .replace(/\bFollow\b(?!-)/g, EVENT_LABEL.follow_through!)
+    .replace(/\bTop\b(?= (and|was|fall|timing)|$)/g, EVENT_LABEL.backswing_top!)
+    .replace(/this marker/g, "this moment");
+
+/** What the engine looked for to place a moment, in everyday words. */
+const FOUND_BY: Record<string, string> = {
+  "first analysed frame": "the start of the clip",
+  "first foot speed above threshold": "the first move of a foot",
+  "first foot movement that keeps going": "the first move of a foot that keeps going",
+  "front ankle speed settles after forward stride": "the front foot stopping after its stride",
+  "front foot stops moving in the picture": "the front foot stopping in the picture",
+  "back ankle moves toward stumps": "the back foot moving toward the stumps",
+  "back foot starts toward the stumps and keeps going": "the back foot moving toward the stumps",
+  "ball vertical velocity reverses near ground": "the ball turning up off the ground",
+  "marked by user": "your mark",
+  "highest bat toe before contact": "the bat at its highest before contact",
+  "highest hands (bat not tracked)": "the hands at their highest; the bat wasn't followed",
+  "bat–ball proximity": "the bat and ball meeting",
+  "ball deflection": "the ball changing direction",
+  "estimated from the hands' downswing (bat and ball not seen)": "the hands coming down; the bat and ball weren't followed",
+  "estimated from the lowest head position (bat and ball not seen)": "the head at its lowest; the bat and ball weren't followed",
+  "set position: front foot, knee and shoulder all arrived (bat and ball not seen)": "the front foot, knee and shoulder all arriving; the bat and ball weren't followed",
+  "bat low-point proxy (no ball)": "the bat at its lowest; the ball wasn't followed",
+  "bat starts descending": "the bat starting down",
+  "peak bat/hand height after contact": "the bat at its highest after contact",
+  "bat speed settles": "the bat coming to rest",
+  "end of clip": "the end of the clip",
+};
+export const foundBy = (method: string): string => FOUND_BY[method] ?? method.replace("–", " and ");
 
 // ---------------------------------------------------------------------------
 // Display smoothing for the 3D replay. Measurements never use this: the engine

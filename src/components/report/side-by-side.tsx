@@ -6,6 +6,7 @@
 // and both at one scale, so a difference in shape is a difference in the movement.
 
 import { Hold } from "@/components/common/hold";
+import { Pills } from "@/components/common/pills";
 import { useMemo, useState } from "react";
 import { analyze } from "@/engine/analyze";
 import { generate } from "@/engine/fixtures/generate";
@@ -70,10 +71,10 @@ export function SideBySide({ you, previous }: { you: SideShot; previous: SideSho
   const generated = them !== previous;
 
   return (
-    <section aria-labelledby="sbs-h" className="panel space-y-4 p-5">
-      <header className="space-y-1">
-        <h3 id="sbs-h" className="text-lg font-semibold">Side by side</h3>
-        <p className="text-sm text-fg-muted">
+    <section aria-labelledby="sbs-h" className="space-y-5">
+      <header>
+        <h3 id="sbs-h" className="display text-2xl sm:text-3xl">Side by side</h3>
+        <p className="text-fg-muted">
           <Hold
             more={
               <p>
@@ -82,86 +83,61 @@ export function SideBySide({ you, previous }: { you: SideShot; previous: SideSho
               </p>
             }
           >
-            The same three moments
+            The same three moments of both
           </Hold>
         </p>
       </header>
       {previous && (
-        <div role="radiogroup" aria-label="Compare with" className="flex flex-wrap gap-1.5">
-          {(
-            [
-              ["previous", "Your last attempt"],
-              ["textbook", "Textbook defence"],
-            ] as const
-          ).map(([id, name]) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={with_ === id}
-              onClick={() => setWith(id)}
-              className={`min-h-11 rounded-full border px-4 text-sm font-medium ${with_ === id ? "border-fg bg-tint text-fg" : "border-line-strong text-fg-muted hover:text-fg"}`}
-            >
-              {name}
-            </button>
-          ))}
+        <div className="max-w-md">
+          <Pills
+            label="Compare with"
+            options={[
+              { id: "previous", label: "Your last attempt" },
+              { id: "textbook", label: "The textbook" },
+            ]}
+            value={with_}
+            onChange={setWith}
+            columns={2}
+          />
         </div>
       )}
-      <p className="text-xs text-fg-subtle">
-        {generated
-          ? `Illustration: the textbook defence as Aline's test generator plays it for a ${hand}-handed batter, filmed side-on. Not a real player.`
-          : `${previous!.label} · the same camera position and batting hand, both confirmed.`}
-      </p>
-      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <ol className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {pairs.map((p) => (
-          <li key={p.name} className="rounded-xl border border-line p-2">
-            <p className="px-1 text-sm font-medium">{p.name}</p>
+          <li key={p.name}>
+            <p className="mb-1.5 font-medium">{p.name}</p>
             <PairFigure pair={p} themLabel={generated ? "Textbook" : "Last attempt"} />
           </li>
         ))}
       </ol>
+      <p className="text-sm text-fg-muted">
+        {generated ? `Illustration: the textbook, drawn for a ${hand}-handed batter by Aline's test generator. Not a real player.` : `${previous!.label}. Both were confirmed, and filmed the same way.`}
+      </p>
     </section>
   );
 }
 
 function PairFigure({ pair, themLabel }: { pair: Pair; themLabel: string }) {
-  // One scale for both figures: the union of their points, each figure on its own half.
+  // One scale for both figures: the union of their points, each in its own half.
   const pts = [...(pair.you ? posePoints(pair.you) : []), ...(pair.them ? posePoints(pair.them) : [])];
-  if (!pts.length) return <p className="p-2 text-sm text-fg-subtle">Not found in either clip.</p>;
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const half = Math.max(30, ...xs.map((x) => Math.abs(x))) + 8;
-  const top = Math.min(...ys) - 10;
-  const bottom = Math.max(104, ...ys) + 4;
-  const w = half * 2;
-  const h = bottom - top;
-  // Labels the same size on screen whatever the figures' scale.
-  const fs = h * 0.055;
-  const panel = (p: FigurePose | null, label: string, dx: number) => (
-    <g transform={`translate(${dx} 0)`}>
-      <line x1={-half + 4} x2={half - 4} y1={100.5} y2={100.5} stroke={INK} strokeWidth={0.5} opacity={0.35} />
-      {p ? (
-        <LandmarkFigure p={p} />
-      ) : (
-        <text x={0} y={(top + bottom) / 2} textAnchor="middle" fontSize={fs} fill={INK} opacity={0.7}>
-          Not found
-        </text>
-      )}
-      <text x={0} y={bottom - 1} textAnchor="middle" fontSize={fs} fill={INK}>
-        {label}
-      </text>
-    </g>
-  );
+  if (!pts.length) return <p className="text-sm text-fg-muted">Not found in either clip.</p>;
+  const half = Math.max(30, ...pts.map((p) => Math.abs(p[0]))) + 6;
+  const top = Math.min(...pts.map((p) => p[1])) - 8;
+  const bottom = Math.max(104, ...pts.map((p) => p[1])) + 4;
   return (
-    <svg
-      viewBox={`${-half} ${top} ${w * 2} ${h + 6}`}
-      className="mt-1 block w-full rounded-lg"
-      style={{ background: PAPER }}
-      role="img"
-      aria-label={`${pair.name}: your shot on the left, ${themLabel.toLowerCase()} on the right`}
-    >
-      {panel(pair.you, "You", 0)}
-      {panel(pair.them, themLabel, w)}
-    </svg>
+    <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-line" style={{ background: PAPER }}>
+      {([["You", pair.you], [themLabel, pair.them]] as const).map(([who, pose]) => (
+        <figure key={who} className="flex flex-col">
+          {pose ? (
+            <svg viewBox={`${-half} ${top} ${half * 2} ${bottom - top}`} className="block w-full" role="img" aria-label={`${pair.name}, ${who.toLowerCase()}`}>
+              <line x1={-half + 4} x2={half - 4} y1={100.5} y2={100.5} stroke={INK} strokeWidth={0.5} opacity={0.35} />
+              <LandmarkFigure p={pose} />
+            </svg>
+          ) : (
+            <p className="grid flex-1 place-items-center px-3 py-10 text-center text-sm text-fg-muted">Not found in this clip</p>
+          )}
+          <figcaption className="pb-3 text-center text-sm">{who}</figcaption>
+        </figure>
+      ))}
+    </div>
   );
 }

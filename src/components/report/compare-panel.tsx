@@ -4,11 +4,13 @@
 // measures both shots have, each difference sized against its coaching range (see
 // src/engine/signature.ts); 100% = the same on every one of them.
 
+import { Fold } from "@/components/common/fold";
 import { Hold } from "@/components/common/hold";
+import { Chevron } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { AnalysisPayload, Metric } from "@/engine/types";
-import { signatureOf, type Match, type ShotSignature } from "@/engine/signature";
+import { signatureOf, type ShotSignature } from "@/engine/signature";
 import { similarity, usualSignature, SIMILARITY_DOMAINS, type Similarity } from "@/engine/similarity";
 import { friendlyValue } from "@/engine/summary";
 import { METRICS } from "@/engine/registry";
@@ -21,7 +23,12 @@ interface Row extends Reference {
   sim: Similarity;
 }
 
-const VIEW = (s: ShotSignature) => (s.axis === "sideways" ? "from either end" : s.axis === "forward" ? "side-on" : "");
+const VIEW = (s: ShotSignature) => (s.axis === "sideways" ? "filmed from either end" : s.axis === "forward" ? "filmed from the side" : null);
+/** A few facts as one plain sentence: "Club, left-handed, filmed from the side". */
+const facts = (...xs: Array<string | null | undefined | false>) => {
+  const s = xs.filter(Boolean).join(", ");
+  return s && s[0]!.toUpperCase() + s.slice(1);
+};
 
 export function ComparePanel({ payload, fps, analysisId, numbers = true }: { payload: AnalysisPayload; fps: number | null; analysisId?: string; numbers?: boolean }) {
   const mine = useMemo(() => signatureOf(payload, fps), [payload, fps]);
@@ -31,7 +38,6 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true }: { pay
   const [library, setLibrary] = useState<Reference[]>([]);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [sharedId, setSharedId] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     if (!mine) return;
@@ -49,7 +55,7 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true }: { pay
               .map((r) => ({
                 id: `library_${r.id}`,
                 name: r.reference_athletes?.display_name ?? "Library reference",
-                note: [r.reference_athletes?.kind === "coach_model" ? "A coach's model" : r.reference_athletes?.kind === "generated" ? "Generated" : "Licensed player", VIEW(r.signature)].filter(Boolean).join(" · "),
+                note: facts(r.reference_athletes?.kind === "coach_model" ? "a coach's model" : r.reference_athletes?.kind === "generated" ? "made by Aline" : "a player, with permission", VIEW(r.signature)),
                 kind: "library" as const,
                 signature: r.signature,
                 provenance: r.reference_athletes?.kind === "generated" ? PROVENANCE.generated : libraryProvenance(r.source, r.licence_ref, r.rights_expires_at),
@@ -80,7 +86,7 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true }: { pay
               .map((s) => ({
                 id: `player_${s.id}`,
                 name: s.display_name,
-                note: [s.skill_level, s.handedness === "left" ? "left-handed" : "right-handed", VIEW(s.signature)].filter(Boolean).join(" · "),
+                note: facts(s.skill_level, s.handedness === "left" ? "left-handed" : "right-handed", VIEW(s.signature)),
                 kind: "player" as const,
                 signature: s.signature,
                 provenance: PROVENANCE.shared,
@@ -94,15 +100,13 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true }: { pay
     };
   }, [mine, analysisId]);
 
-  if (!mine) {
-    if (payload.mode === "posture_screen" || payload.analysis_status === "valid") return null;
-    return null;
-  }
+  if (!mine) return null;
 
   const rows = (xs: Reference[]): Row[] => xs.map((r) => ({ ...r, sim: similarity(mine, r.signature) }));
-  const allBuiltIn = rows([...(refs ?? []), ...library]);
-  // Comparable references first; the others stay listed, with why and what would make them comparable.
-  const builtIn = [...allBuiltIn].sort((a, b) => Number(b.sim.comparable) - Number(a.sim.comparable));
+  const given = rows([...(refs ?? []), ...library]);
+  const comparable = given.filter((r) => r.sim.comparable);
+  // The others stay listed, with why and what would make them comparable.
+  const apart = given.filter((r) => !r.sim.comparable);
   const allYours = rows(own);
   const yours = allYours.filter((r) => r.sim.comparable);
   const yoursApart = allYours.length - yours.length;
@@ -118,161 +122,133 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true }: { pay
   const others = rows(players)
     .filter((r) => r.sim.comparable)
     .sort((a, b) => (b.sim.overall ?? 0) - (a.sim.overall ?? 0));
+  const match = (r: Row, hint?: string) => <MatchRow key={r.id} row={r} hint={hint} axis={mine.axis} numbers={numbers} />;
 
   return (
-    <section aria-labelledby="compare-h" className="card p-5 space-y-5">
+    <section aria-labelledby="compare-h" className="max-w-3xl space-y-8">
       <header>
-        <p className="eyebrow">Compare</p>
-        <h2 id="compare-h" className="display mt-1 text-[1.6rem] leading-tight sm:text-3xl">How close is this shot?</h2>
-        <p className="mt-1 max-w-3xl text-sm text-fg-muted">
+        <h3 id="compare-h" className="display text-2xl sm:text-3xl">How close is this shot?</h3>
+        <p className="text-fg-muted">
           <Hold
             more={
-              <p>
-                Movement similarity compares the measures both shots have (the line, its timing and the shape around it), each difference sized against its coaching
-                range. 100% means the same on all of them. Only shots filmed from the same kind of position are compared on the line.
-              </p>
+              <>
+                <p>Each check both shots have is compared, and each difference is sized against its coaching range. 100% means the same on all of them.</p>
+                <p>Only the same shot, filmed the same way, is compared.</p>
+              </>
             }
           >
-            100% means the same on every measure
+            100% is the same on every check
           </Hold>
         </p>
       </header>
 
-      <Group title="References">
-        {refs === null && <li className="text-sm text-fg-subtle">Building the textbook model…</li>}
-        {builtIn.map((r) => (
-          <MatchRow key={r.id} row={r} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} mine={mine} numbers={numbers} />
-        ))}
-      </Group>
+      <div>
+        {refs === null ? <p className="text-fg-muted" role="status">Getting the textbook ready…</p> : <div className="border-t border-line">{comparable.map((r) => match(r))}</div>}
+        {apart.length > 0 && (
+          <Fold title={`${apart.length} can't be compared with this one`} hint="Why, and what would change it">
+            <ul className="space-y-3">
+              {apart.map((r) => (
+                <li key={r.id}>
+                  <span className="font-medium">{r.name}.</span> <span className="text-fg-muted">{r.note}. {r.sim.reasons.join(" ")}</span>
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        )}
+      </div>
 
-      {(usual.length > 0 || bestYours.length > 0 || latestYours.length > 0) && (
+      {(usual.length > 0 || bestYours.length > 0) && (
         <Group title="Your other shots">
-          {[...usual, ...bestYours.map((r) => ({ ...r, note: `Closest of your shots · ${r.note}` })), ...latestYours].map((r) => (
-            <MatchRow key={r.id} row={r} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} mine={mine} numbers={numbers} />
-          ))}
+          {usual.map((r) => match(r))}
+          {bestYours.map((r) => match(r, `Your closest, ${r.note}`))}
+          {latestYours.map((r) => match(r, r.note))}
           {yoursApart > 0 && (
-            <li className="text-xs text-fg-subtle">
-              {yoursApart === 1 ? "One of your shots was" : `${yoursApart} of your shots were`} filmed another way or show too little, so {yoursApart === 1 ? "it isn't" : "they aren't"} compared.
-            </li>
+            <p className="pt-3 text-sm text-fg-subtle">
+              {yoursApart === 1 ? "One was" : `${yoursApart} were`} filmed another way or show too little to compare.
+            </p>
           )}
         </Group>
       )}
 
-      <Group title="Other players">
-        {signedIn === false && (
-          <li className="text-sm text-fg-muted">
-            <Link href={`/signin?next=${analysisId ? `/report/${analysisId}` : "/home"}`} className="font-medium text-brand hover:underline">
-              Sign in
-            </Link>{" "}
-            to compare with shots other players share, and to share yours.
-          </li>
-        )}
-        {signedIn && others.length === 0 && <li className="text-sm text-fg-subtle">No shared shots from the same camera position yet.</li>}
-        {others.slice(0, 8).map((r) => (
-          <MatchRow key={r.id} row={r} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} mine={mine} numbers={numbers} />
-        ))}
-        {signedIn && analysisId && (
-          <li>
-            <ShareShot analysisId={analysisId} signature={mine} payload={payload} sharedId={sharedId} onChange={setSharedId} />
-          </li>
-        )}
-      </Group>
+      {signedIn === false && (
+        <Link href={`/signin?next=${analysisId ? `/report/${analysisId}` : "/home"}`} className="inline-flex min-h-12 items-center font-medium underline underline-offset-4">
+          Sign in to compare with other players
+        </Link>
+      )}
+      {signedIn && (
+        <Group title="Other players">
+          {others.length === 0 && <p className="py-3 text-fg-muted">Nobody has shared one filmed the same way yet.</p>}
+          {others.slice(0, 8).map((r) => match(r, r.note))}
+          {analysisId && <ShareShot analysisId={analysisId} signature={mine} payload={payload} sharedId={sharedId} onChange={setSharedId} />}
+        </Group>
+      )}
     </section>
   );
 }
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div>
-      <h3 className="text-sm text-fg-subtle">{title}</h3>
-      <ul className="mt-2 space-y-2">{children}</ul>
-    </div>
+    <section>
+      <h4 className="mb-2 text-lg font-semibold">{title}</h4>
+      <div className="border-t border-line">{children}</div>
+    </section>
   );
 }
 
-function MatchRow({ row, open, onToggle, mine, numbers }: { row: Row; open: boolean; onToggle: () => void; mine: ShotSignature; numbers: boolean }) {
+function MatchRow({ row, hint, axis, numbers }: { row: Row; hint?: string; axis: ShotSignature["axis"]; numbers: boolean }) {
   const s = row.sim.overall;
-  const tone = s === null ? "bg-line" : s >= 85 ? "bg-ok" : s >= 65 ? "bg-brand" : "bg-bad";
-  const why = row.sim.reasons.join(" ") || null;
-  // The comparability check, in words: what the two have in common.
-  const basis = s === null ? null : `Same shot and camera position · ${row.sim.match.parts.length} measures in common`;
+  if (s === null) return null;
+  const { match } = row.sim;
+  const domains = SIMILARITY_DOMAINS.map((d) => ({ id: d.id, ...row.sim.domains[d.id] }));
+  const apart = match.parts[0] && match.parts[0].similarity < 0.6 ? match.parts[0].name : null;
   return (
-    <li className="rounded-xl border border-line">
-      <button className="flex min-h-11 w-full items-center gap-3 px-3.5 py-3 text-left" onClick={onToggle} aria-expanded={open} disabled={s === null}>
+    <details className="fold">
+      <summary className="flex min-h-[4.5rem] items-center gap-4 py-3">
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{row.name}</span>
-          <span className="block text-xs text-fg-subtle">{row.note}</span>
-          <span className="block text-xs text-fg-subtle">{row.provenance.label}.</span>
-          <span className={`block text-xs ${why ? "text-fg-muted" : "text-fg-subtle"}`}>{why ? `Not comparable. ${why}` : basis}</span>
-          {s !== null && (
-            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
-              <span className={`block h-full rounded-full ${tone}`} style={{ width: `${s}%` }} />
-            </span>
-          )}
+          <span className="block font-semibold">{row.name}</span>
+          <span className="mt-0.5 block text-sm text-fg-muted">{hint ?? row.provenance.brief}</span>
         </span>
-        <span className="num shrink-0 text-2xl font-semibold">{s === null ? "–" : `${s}%`}</span>
-      </button>
-      {open && s !== null && <MatchDetail sim={row.sim} name={row.name} numbers={numbers} axis={mine.axis} />}
-    </li>
+        <span className={`shrink-0 font-semibold ${numbers ? "num text-2xl" : ""}`}>{numbers ? `${s}%` : likeness(s)}</span>
+        <Chevron size={20} className="fold-mark" />
+      </summary>
+      <div className="space-y-5 pb-7 pt-1">
+        <p className="text-fg-muted">
+          {row.note}. {row.provenance.label}. {match.parts.length} checks in common{apart ? `; the biggest difference is ${apart.toLowerCase()}` : ""}.
+        </p>
+        <ul className="divide-y divide-line border-y border-line" aria-label={`Your shot against ${row.name}, by part of the body`}>
+          {domains.map((d) => (
+            <li key={d.id} className="flex items-baseline justify-between gap-4 py-2.5">
+              <span>{d.name}</span>
+              <span className={d.score === null ? "text-fg-subtle" : d.score < 65 ? "font-semibold" : "text-fg-muted"}>
+                {d.score === null ? "Not compared" : numbers ? <span className="num">{d.score}%</span> : likeness(d.score)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {numbers && (
+          <Fold title="Check by check" hint={`You, and ${row.name.toLowerCase() === "your usual" ? "your usual" : row.name}`}>
+            <ul className="divide-y divide-line border-y border-line">
+              {match.parts.map((p) => (
+                <li key={p.id} className="py-3">
+                  <span className={`block ${p.similarity < 0.6 ? "font-semibold" : ""}`}>{p.name}</span>
+                  <span className="block text-sm text-fg-muted">
+                    You {fmt(p.id, p.you, p.unit, p.decimals, axis)}, them {fmt(p.id, p.them, p.unit, p.decimals, axis)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {match.path !== null && <p className="mt-3 text-sm text-fg-muted">How the line formed just before contact: {Math.round(match.path * 100)}% alike.</p>}
+          </Fold>
+        )}
+      </div>
+    </details>
   );
 }
 
 // Everyday units, never a minus sign or milliseconds (the report's rule); "height" is each batter's own.
 const def = (id: string) => METRICS.find((d) => d.id === id) ?? FRONTAL_METRICS.find((d) => d.id === id);
 const fmt = (id: string, v: number, unit: string, decimals: number, axis: ShotSignature["axis"]) =>
-  friendlyValue({ id, unit, decimals, value: v, range: (def(id)?.range ?? null) as Metric["range"], inRange: null, ...(axis ? { axis } : {}) }).replace("of your height", "of height");
-
-function MatchDetail({ sim, name, numbers, axis }: { sim: Similarity; name: string; numbers: boolean; axis: ShotSignature["axis"] }) {
-  const match: Match = sim.match;
-  const domains = SIMILARITY_DOMAINS.map((d) => ({ id: d.id, ...sim.domains[d.id] }));
-  return (
-    <div className="border-t border-line px-3.5 py-3">
-      <h4 className="text-xs text-fg-subtle">By part of the body</h4>
-      <ul className="mt-1.5 divide-y divide-line" aria-label={`Your shot against ${name}, by part of the body`}>
-        {domains.map((d) => (
-          <li key={d.id} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-            <span>{d.name}</span>
-            <span className={d.score === null ? "text-fg-subtle" : d.score < 65 ? "font-medium text-bad" : ""}>
-              {d.score === null ? "Not compared" : numbers ? <span className="num">{d.score}%</span> : likeness(d.score)}
-              {d.score !== null && <span className="text-xs text-fg-subtle"> · {d.measures === 1 ? "1 measure" : `${d.measures} measures`}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {numbers && (
-      <table className="mt-3 w-full text-sm">
-        <caption className="sr-only">Your shot against {name}, measure by measure</caption>
-        <thead>
-          <tr className="text-left text-xs text-fg-subtle">
-            <th className="py-1 font-medium">Measure</th>
-            <th className="py-1 font-medium">You</th>
-            <th className="py-1 font-medium">{name.length > 14 ? "Them" : name}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {match.parts.map((p) => (
-            <tr key={p.id}>
-              <td className="py-1.5 pr-2">
-                <span className={p.similarity < 0.6 ? "font-medium text-bad" : ""}>{p.name}</span>
-              </td>
-              <td className="num py-1.5 pr-2">{fmt(p.id, p.you, p.unit, p.decimals, axis)}</td>
-              <td className="num py-1.5">{fmt(p.id, p.them, p.unit, p.decimals, axis)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      )}
-      {numbers && match.path !== null && (
-        <p className="mt-2 text-xs text-fg-muted">
-          How the line formed in the last third of a second before contact: <span className="num font-medium text-fg">{Math.round(match.path * 100)}%</span> alike.
-        </p>
-      )}
-      {match.parts[0] && match.parts[0].similarity < 0.6 && (
-        <p className="mt-1 text-xs text-fg-muted">Biggest difference: {match.parts[0].name.toLowerCase()}.</p>
-      )}
-    </div>
-  );
-}
+  friendlyValue({ id, unit, decimals, value: v, range: (def(id)?.range ?? null) as Metric["range"], inRange: null, ...(axis ? { axis } : {}) });
 
 function ShareShot({ analysisId, signature, payload, sharedId, onChange }: { analysisId: string; signature: ShotSignature; payload: AnalysisPayload; sharedId: string | null; onChange: (id: string | null) => void }) {
   const [name, setName] = useState(() => loadProfile().displayName || "");
@@ -280,10 +256,11 @@ function ShareShot({ analysisId, signature, payload, sharedId, onChange }: { ana
   const [err, setErr] = useState("");
   if (sharedId)
     return (
-      <li className="flex flex-wrap items-center gap-2 pt-1 text-sm">
-        <span className="chip border-ok/50 text-ok">This shot is shared</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+        <span>Your shot is shared.</span>
         <button
-          className="btn btn-ghost !min-h-11 !py-1.5 text-sm"
+          type="button"
+          className="btn btn-ghost"
           disabled={busy}
           onClick={async () => {
             setBusy(true);
@@ -291,8 +268,8 @@ function ShareShot({ analysisId, signature, payload, sharedId, onChange }: { ana
               await unshareShotProfile(sharedId);
               await updateAnalysis(analysisId, { sharedProfileId: null });
               onChange(null);
-            } catch (e) {
-              setErr(e instanceof Error ? e.message : "Couldn't stop sharing");
+            } catch {
+              setErr("It couldn't be taken back just now. Try again in a moment.");
             } finally {
               setBusy(false);
             }
@@ -300,18 +277,16 @@ function ShareShot({ analysisId, signature, payload, sharedId, onChange }: { ana
         >
           Stop sharing
         </button>
-        {err && <span className="text-xs text-bad" role="alert">{err}</span>}
-      </li>
+        {err && <p className="w-full text-sm text-bad" role="alert">{err}</p>}
+      </div>
     );
   return (
-    <li className="rounded-xl border border-dashed border-line-strong p-3.5">
-      <p className="text-sm font-medium">Share this shot so other players can compare with it</p>
-      <p className="mt-0.5 text-xs text-fg-subtle">Only its numbers (the line, timing and shape) and the name you choose. Never the video or photos. Stop any time.</p>
+    <Fold title="Share this shot" hint="Its numbers and a name you choose, never the video">
       <form
-        className="mt-2 flex flex-wrap gap-2"
+        className="flex max-w-md flex-col gap-3 sm:flex-row sm:items-end"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!name.trim()) return setErr("Choose a name to show");
+          if (!name.trim()) return setErr("Choose a name to show.");
           setBusy(true);
           setErr("");
           try {
@@ -320,22 +295,22 @@ function ShareShot({ analysisId, signature, payload, sharedId, onChange }: { ana
             const id = await shareShotProfile({ analysisId, displayName: name, handedness: payload.handedness ?? profile.handedness, skill: profile.skill, signature, engineVersion: payload.versions.engine });
             if (stored) await updateAnalysis(analysisId, { sharedProfileId: id });
             onChange(id);
-          } catch (e2) {
-            setErr(e2 instanceof Error ? e2.message : "Couldn't share");
+          } catch {
+            setErr("It couldn't be shared just now. Try again in a moment.");
           } finally {
             setBusy(false);
           }
         }}
       >
-        <label className="sr-only" htmlFor="share-name">
-          Name to show
+        <label className="min-w-0 flex-1">
+          <span className="font-medium">Name to show</span>
+          <input className="field mt-1.5" maxLength={40} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <input id="share-name" className="field min-w-0 flex-1" maxLength={40} placeholder="Name to show" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn btn-primary !min-h-11" disabled={busy}>
+        <button className="btn btn-primary" disabled={busy}>
           {busy ? "Sharing…" : "Share"}
         </button>
       </form>
-      {err && <p className="mt-1 text-xs text-bad" role="alert">{err}</p>}
-    </li>
+      {err && <p className="mt-2 text-sm text-bad" role="alert">{err}</p>}
+    </Fold>
   );
 }

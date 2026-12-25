@@ -1,6 +1,10 @@
 "use client";
+// The movement in 3D (three.js): the batter built round the tracked points, the bat, the ball and
+// its path, the line in orange, and straight up from the balance in dashes. An earlier shot goes
+// over it as a thin outline, both lined up at contact. Drawn only when something changes and only
+// on screen. Where a device can't draw 3D, it says so instead.
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { CaptureObservation } from "@/engine/types";
@@ -10,27 +14,23 @@ import { BONES, HAND_REACH, smoothWorld, worldFrames, type V3, type WorldFrames 
 import { J } from "@/engine/types";
 
 const COLORS = {
-  bg: 0x0a0d10,
-  pitch: 0x1c2229,
-  line: 0xd9d4c7,
-  body: 0x5ed6e6,
-  bat: 0xd7a62a,
-  grip: 0x7a828c,
-  ball: 0xc8372d,
-  trail: 0x5ed6e6,
-  ref: 0xd7a62a,
-  support: 0xb7f34a,
-  stumps: 0xe9e3d3,
+  bg: 0x0b0b0a,
+  pitch: 0x1c1b19,
+  grid: 0x2b2a27,
+  chalk: 0xf4f1e8,
+  line: 0xff6a00,
+  willow: 0xe7d1a2,
+  grip: 0x6b727b,
+  ball: 0xd8402c,
 };
 
-/** A batter in whites and a blue shirt, as in the illustrations: the near side lit, the far side a shade darker. */
+/** A batter in cream whites and a navy helmet, as on the home page: the near side lit, the far side a shade darker. */
 const KIT = {
-  shirt: [0x3a7cc2, 0x2a5f99],
-  whites: [0xf1ece1, 0xc9c1b1],
+  whites: [0xf1ece1, 0xbdb5a5],
   skin: [0xc98f63, 0x9c6a47],
-  glove: [0xffffff, 0xd5d9df],
-  helmet: 0x1f3a63,
-  shoe: [0xf6f6f6, 0xcfd2d6],
+  glove: [0xffffff, 0xcfd0d0],
+  helmet: 0x26344a,
+  shoe: [0xf6f6f6, 0xc4c5c5],
 } as const;
 
 interface Props {
@@ -38,19 +38,10 @@ interface Props {
   frame: number;
   /** An earlier shot to overlay, lined up at contact (frames in each clip's own numbering). */
   reference?: { obs: CaptureObservation; contactSelf: number; contactRef: number } | null;
-  /**
-   * Fractional frame to show, polled every screen refresh (smooth replay between tracked
-   * frames); when absent, `frame` is shown.
-   */
+  /** Fractional frame to show, polled every screen refresh (smooth replay between tracked frames); when absent, `frame` is shown. */
   frameAt?: () => number;
-  autoRotate?: boolean;
-  className?: string;
-  label?: string;
-  /** Loop these frames on the scene's own clock (slow motion), instead of following `frame`. */
-  play?: { from: number; to: number; speed?: number };
-  /** false: no drag or zoom, and touch scrolls the page (for a decorative hero). */
-  interactive?: boolean;
-  framing?: "wide" | "close";
+  /** A front-foot shot: draw the line through the front foot, front knee, front shoulder and head. */
+  line?: boolean;
   /** "side": square to the pitch from the off side, the view a side-on phone would have had. */
   angle?: "auto" | "side";
 }
@@ -81,14 +72,6 @@ function jointsAt(w: WorldFrames, f: number): (V3 | null)[] {
   const a = w.joints[i0] ?? [];
   const b = w.joints[i1] ?? [];
   return a.map((p, j) => lerp3(p, b[j], t));
-}
-
-function skeletonSegments(js: (V3 | null)[]) {
-  return BONES.map(([a, b]) => {
-    const pa = js[J[a]];
-    const pb = js[J[b]];
-    return pa && pb ? ([pa, pb] as [V3, V3]) : null;
-  });
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -131,16 +114,11 @@ function gripNear(w: P3, [h, t]: readonly [P3, P3]): P3 | null {
   return distance(w, grip) <= HAND_REACH * len ? grip : null;
 }
 
-const HOLD_S = 1.1; // pause on the finished shot before looping
-const FADE_S = 0.35;
-
-export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = false, className, label, play, interactive = true, framing = "wide", angle = "auto" }: Props) {
+export default function Scene3D({ obs, frame, reference, frameAt, line = false, angle = "auto" }: Props) {
   const mount = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
   const world = useMemo(() => smoothWorld(worldFrames(obs), obs.media.fps), [obs]);
   const refWorld = useMemo(() => (reference ? smoothWorld(worldFrames(reference.obs), reference.obs.media.fps) : null), [reference]);
-  const playFrom = play?.from;
-  const playTo = play?.to;
-  const playSpeed = play?.speed ?? 0.35;
   const api = useRef<{ update: (f: number) => void } | null>(null);
   const frameAtRef = useRef(frameAt);
   useLayoutEffect(() => {
@@ -150,8 +128,13 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
   useEffect(() => {
     const el = mount.current;
     if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
+    } catch {
+      const t = setTimeout(() => setFailed(true));
+      return () => clearTimeout(t);
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(COLORS.bg);
     el.appendChild(renderer.domElement);
@@ -165,20 +148,15 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     if (angle === "side") camera.position.set(0.9, 1.15, 5.6);
     else if (view === "front_on") camera.position.set(6.2, 1.7, 2.2);
     else if (view === "behind") camera.position.set(-4.4, 1.8, 2.2);
-    else if (framing === "close") camera.position.set(3.2, 1.5, 3.7);
-    else camera.position.set(3.9, 1.75, 4.5);
+    else camera.position.set(3.3, 1.5, 3.8);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(angle === "side" ? 0.9 : view === "front_on" || view === "behind" ? 0.5 : framing === "close" ? 0.9 : 1.1, 0.85, 0);
-    controls.enabled = interactive;
-    if (!interactive) renderer.domElement.style.touchAction = "pan-y";
+    controls.target.set(angle === "side" ? 0.9 : view === "front_on" || view === "behind" ? 0.5 : 1, 0.85, 0);
     controls.enableDamping = true;
     controls.minDistance = 2.5;
     controls.maxDistance = 14;
     controls.maxPolarAngle = Math.PI * 0.49;
-    controls.autoRotate = autoRotate && !reduce;
-    controls.autoRotateSpeed = 0.6;
 
-    scene.add(new THREE.HemisphereLight(0xf3f0e8, 0x0a0d10, 1.1));
+    scene.add(new THREE.HemisphereLight(0xf4f1e8, 0x1a1916, 1.15));
     const sun = new THREE.DirectionalLight(0xffffff, 1.2);
     sun.position.set(3, 6, 4);
     scene.add(sun);
@@ -188,10 +166,10 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     pitch.rotation.x = -Math.PI / 2;
     pitch.position.set(5, 0, 0);
     scene.add(pitch);
-    const grid = new THREE.GridHelper(14, 14, 0x2d3640, 0x222a32);
+    const grid = new THREE.GridHelper(14, 14, COLORS.grid, COLORS.grid);
     grid.position.set(5, 0.002, 0);
     scene.add(grid);
-    const lineMat = new THREE.LineBasicMaterial({ color: COLORS.line, transparent: true, opacity: 0.8 });
+    const lineMat = new THREE.LineBasicMaterial({ color: COLORS.chalk, transparent: true, opacity: 0.7 });
     const creases: Array<[V3, V3]> = [
       [[1.22, 0.004, -1.6], [1.22, 0.004, 1.6]],
       [[0, 0.004, -1.32], [0, 0.004, 1.32]],
@@ -202,7 +180,7 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
       const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]);
       scene.add(new THREE.Line(g, lineMat));
     }
-    const stumpMat = new THREE.MeshStandardMaterial({ color: COLORS.stumps, roughness: 0.6 });
+    const stumpMat = new THREE.MeshStandardMaterial({ color: COLORS.willow, roughness: 0.6 });
     for (const z of [-0.114, 0, 0.114]) {
       const s = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.711, 12), stumpMat);
       s.position.set(0, 0.3555, z);
@@ -214,12 +192,7 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     // legs read in depth.
     const front: "left" | "right" = obs.athlete.handedness === "left" ? "right" : "left";
     const back: "left" | "right" = front === "left" ? "right" : "left";
-    const mats: THREE.MeshStandardMaterial[] = [];
-    const mat = (color: number, rough = 0.7) => {
-      const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 });
-      mats.push(m);
-      return m;
-    };
+    const mat = (color: number, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 });
     const tone = (pair: readonly [number, number], side: "left" | "right") => (side === front ? pair[0] : pair[1]);
     const body = new THREE.Group();
     scene.add(body);
@@ -240,7 +213,7 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
       addLimb(j("hip"), j("knee"), 0.082, 0.062, tone(KIT.whites, side)); // thigh
       addLimb(j("knee"), j("ankle"), 0.066, 0.05, tone(KIT.whites, side)); // padded shin
       addLimb(j("heel"), j("foot"), 0.042, 0.036, tone(KIT.shoe, side)); // shoe
-      addLimb(j("shoulder"), j("elbow"), 0.05, 0.04, tone(KIT.shirt, side)); // upper arm, sleeve
+      addLimb(j("shoulder"), j("elbow"), 0.05, 0.04, tone(KIT.whites, side)); // upper arm, sleeve
       addLimb(j("elbow"), j("wrist"), 0.038, 0.031, tone(KIT.skin, side)); // forearm
     }
     // Gloves: rounded blocks at the hands, along the forearm.
@@ -256,7 +229,7 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
       [[0.78, 0], [0.8, 0.18], [0.9, 0.45], [0.99, 0.68], [1, 0.8], [0.92, 0.9], [0.7, 0.97], [0.36, 1]].map(([r, y]) => new THREE.Vector2(r, y)),
       28,
     ).translate(0, -0.5, 0);
-    const trunk = new THREE.Mesh(trunkGeom, mat(KIT.shirt[0]));
+    const trunk = new THREE.Mesh(trunkGeom, mat(KIT.whites[0]));
     const pelvis = new THREE.Mesh(ball3(1), mat(KIT.whites[0]));
     const neck = new THREE.Mesh(limbGeom(0.05, 0.046), mat(KIT.skin[0]));
     const head = new THREE.Mesh(ball3(0.11), mat(KIT.helmet, 0.35));
@@ -329,7 +302,7 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     // Bat.
     // Two tracked points give its line; which way the blade looks isn't seen, so it is drawn at rest
     // for that line (the rig's own, `batFrame`), its handle and blade in a bat's own proportions.
-    const willow = new THREE.MeshStandardMaterial({ color: COLORS.bat, roughness: 0.5 });
+    const willow = new THREE.MeshStandardMaterial({ color: COLORS.willow, roughness: 0.5 });
     const rubber = new THREE.MeshStandardMaterial({ color: COLORS.grip, roughness: 0.9 });
     const bat = new THREE.Group();
     const blade = new THREE.Mesh(bladeGeometry(), willow);
@@ -337,45 +310,36 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     bat.add(blade, handle);
     scene.add(bat);
 
-    // Ball and trajectory.
-    // While playing, the trail grows with the ball; otherwise the whole path is shown.
+    // Ball and its whole path.
     const ballIdx = world.ball.flatMap((b, i) => (b ? [i] : []));
     const trailGeom = new THREE.BufferGeometry();
-    trailGeom.setAttribute("position", new THREE.BufferAttribute(new Float32Array((ballIdx.length + 1) * 3), 3));
-    const trailMat = new THREE.LineBasicMaterial({ color: COLORS.trail, transparent: true, opacity: 0.55 });
-    const trail = new THREE.Line(trailGeom, trailMat);
-    trail.frustumCulled = false;
+    trailGeom.setFromPoints(ballIdx.map((i) => v3(world.ball[i]!)));
+    const trail = new THREE.Line(trailGeom, new THREE.LineBasicMaterial({ color: COLORS.chalk, transparent: true, opacity: 0.4 }));
     trail.visible = ballIdx.length > 1;
     scene.add(trail);
-    const setTrail = (f: number, current: V3 | null) => {
-      const pos = trailGeom.getAttribute("position") as THREE.BufferAttribute;
-      let k = 0;
-      for (const i of ballIdx) {
-        if (playing && i > f) break;
-        const p = world.ball[i]!;
-        pos.setXYZ(k++, p[0], p[1], p[2]);
-      }
-      if (playing && current && k > 0) pos.setXYZ(k++, current[0], current[1], current[2]);
-      trailGeom.setDrawRange(0, k);
-      pos.needsUpdate = true;
-    };
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), new THREE.MeshStandardMaterial({ color: COLORS.ball, roughness: 0.4 }));
     scene.add(ball);
 
     // Centre-of-mass estimate and support base.
     const comGeom = new THREE.BufferGeometry();
     comGeom.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3));
-    const com = new THREE.LineSegments(comGeom, new THREE.LineDashedMaterial({ color: COLORS.support, dashSize: 0.04, gapSize: 0.03 }));
+    const com = new THREE.LineSegments(comGeom, new THREE.LineDashedMaterial({ color: COLORS.chalk, dashSize: 0.04, gapSize: 0.035, transparent: true, opacity: 0.75 }));
     scene.add(com);
 
-    // Reference ghost.
-    let refBones: THREE.LineSegments | null = null;
-    if (refWorld) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(BONES.length * 6), 3));
-      refBones = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: COLORS.ref, transparent: true, opacity: 0.5 }));
-      scene.add(refBones);
-    }
+    // Rods drawn over everything: the line through the front foot, knee, shoulder and head; the earlier shot's outline.
+    const rods = (n: number, r: number, color: number, opacity: number, order: number) => {
+      const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+      return Array.from({ length: n }, () => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 10), m);
+        rod.renderOrder = order;
+        rod.visible = false;
+        scene.add(rod);
+        return rod;
+      });
+    };
+    const lineRods = line ? rods(3, 0.013, COLORS.line, 1, 20) : [];
+    const lineJoints = (["ankle", "knee", "shoulder"] as const).map((n) => J[`${front}_${n}`]);
+    const refRods = refWorld ? rods(BONES.length, 0.009, COLORS.chalk, 0.6, 10) : [];
 
     const selfFps = obs.media.fps && obs.media.fps > 0 ? obs.media.fps : 30;
     const refFps = reference?.obs.media.fps && reference.obs.media.fps > 0 ? reference.obs.media.fps : selfFps;
@@ -391,12 +355,13 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
       const r = midAnkle(refWorld, reference.contactRef);
       return m && r ? [m[0] - r[0], m[1] - r[1]] : [0, 0];
     })();
-    const playing = playFrom !== undefined && playTo !== undefined && playTo > playFrom && !reduce;
     const at = <T,>(xs: T[], f: number, pick: (a: T, b: T, t: number) => T) => {
       const i0 = Math.max(0, Math.min(xs.length - 1, Math.floor(f)));
       const i1 = Math.min(xs.length - 1, i0 + 1);
       return pick(xs[i0]!, xs[i1]!, Math.max(0, Math.min(1, f - i0)));
     };
+    // The picture is drawn again only when the shot, the camera or the size has changed.
+    let dirty = true;
     const update = (f: number) => {
       const fr = Math.max(0, Math.min(world.joints.length - 1, f));
       const js = jointsAt(world, fr);
@@ -419,7 +384,6 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
       const bp = world.ball[Math.floor(fr)] && world.ball[Math.ceil(fr)] ? at(world.ball, fr, lerp3) : (world.ball[Math.round(fr)] ?? null);
       ball.visible = !!bp;
       if (bp) ball.position.set(...bp);
-      setTrail(fr, bp);
 
       const c = at(world.centre, fr, lerp3);
       const fa = js[J.left_ankle];
@@ -431,27 +395,21 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
       setSegments(comGeom, segs);
       com.computeLineDistances();
 
-      if (refWorld && refBones && reference) {
+      if (line) {
+        const on: Array<V3 | null> = [...lineJoints.map((j) => js[j] ?? null), head.visible ? [head.position.x, head.position.y, head.position.z] : null];
+        lineRods.forEach((rod, k) => placeLimb(rod, on[k], on[k + 1]));
+      }
+
+      if (refWorld && reference) {
         // Same moment (seconds from contact), same place (feet over feet at contact).
         const rf = Math.max(0, Math.min(refWorld.joints.length - 1, reference.contactRef + (fr - reference.contactSelf) * (refFps / selfFps)));
-        setSegments(
-          refBones.geometry,
-          skeletonSegments(jointsAt(refWorld, rf).map((p) => (p ? ([p[0] + shift[0], p[1], p[2] + shift[1]] as V3) : null))),
-        );
+        const there = jointsAt(refWorld, rf).map((p) => (p ? ([p[0] + shift[0], p[1], p[2] + shift[1]] as V3) : null));
+        BONES.forEach(([a, b2], k) => placeLimb(refRods[k]!, there[J[a]], there[J[b2]]));
       }
+      dirty = true;
     };
     api.current = { update };
-    update(playing ? playFrom! : frame);
-
-    // Fade the figure out and back in around the loop point, so the replay never snaps.
-    const fading = [...mats, willow, rubber, ball.material, trailMat, com.material] as THREE.Material[];
-    const baseOpacity = fading.map((m) => m.opacity);
-    fading.forEach((m) => (m.transparent = true));
-    const setAlpha = (a: number) => fading.forEach((m, i) => (m.opacity = baseOpacity[i]! * a));
-    const fps = obs.media.fps && obs.media.fps > 0 ? obs.media.fps : 30;
-    const runS = playing ? (playTo! - playFrom!) / fps / playSpeed : 0;
-    let clock = 0;
-    let last = performance.now();
+    update(frame);
 
     const resize = () => {
       const w = el.clientWidth;
@@ -461,6 +419,7 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
       renderer.domElement.style.height = "100%";
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
+      dirty = true;
     };
     const ro = new ResizeObserver(resize);
     ro.observe(el);
@@ -469,28 +428,19 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     let raf = 0;
     let shown = NaN;
     let visible = true;
-    const io = new IntersectionObserver(([e]) => (visible = !!e?.isIntersecting));
+    const io = new IntersectionObserver((es) => (visible = !!es[es.length - 1]?.isIntersecting));
     io.observe(el);
     const loop = () => {
       raf = requestAnimationFrame(loop);
-      const now = performance.now();
-      const dt = Math.min(0.1, (now - last) / 1000); // a hidden tab never jumps the clock
-      last = now;
       if (!visible) return;
-      if (playing) {
-        clock = (clock + dt) % (runS + HOLD_S);
-        const p = Math.min(1, clock / runS);
-        update(playFrom! + p * (playTo! - playFrom!));
-        const tail = runS + HOLD_S - clock;
-        setAlpha(Math.min(1, clock / FADE_S, tail / FADE_S));
-      } else if (frameAtRef.current) {
-        const f = frameAtRef.current();
-        if (f !== shown) {
-          shown = f;
-          update(f);
-        }
+      const f = frameAtRef.current?.();
+      if (f !== undefined && f !== shown) {
+        shown = f;
+        update(f);
       }
-      controls.update(dt);
+      if (controls.update()) dirty = true;
+      if (!dirty) return;
+      dirty = false;
       renderer.render(scene, camera);
     };
     loop();
@@ -513,27 +463,12 @@ export default function Scene3D({ obs, frame, reference, frameAt, autoRotate = f
     };
     // Rebuild only when the data changes; frame updates go through api.current.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [world, refWorld, autoRotate, playFrom, playTo, playSpeed, interactive, framing, obs.camera.view, angle]);
+  }, [world, refWorld, line, obs.camera.view, angle]);
 
   useEffect(() => {
-    if (playFrom === undefined && !frameAtRef.current) api.current?.update(frame);
-  }, [frame, playFrom]);
+    if (!frameAtRef.current) api.current?.update(frame);
+  }, [frame]);
 
-  return (
-    <div className={className ?? "relative h-full w-full"}>
-      <div ref={mount} className="absolute inset-0" role="img" aria-label={label ?? "3D reconstruction of body, bat and ball. Drag to rotate."} />
-      <div className="pointer-events-none absolute left-3 bottom-3 right-3 flex flex-wrap gap-x-3 gap-y-1 text-[0.68rem] text-white/70 num">
-        <span><span className="inline-block h-2 w-2 rounded-full bg-[#3a7cc2] align-middle mr-1" />{world.depth === "measured" ? "body (triangulated)" : "body (depth estimated)"}</span>
-        <span><span className="inline-block w-3 border-t-2 border-[#d7a62a] align-middle mr-1" />bat</span>
-        <span><span className="inline-block h-2 w-2 rounded-full bg-[#c8372d] align-middle mr-1" />ball</span>
-        <span><span className="inline-block w-3 border-t-2 border-dashed border-[#b7f34a] align-middle mr-1" />centre line / base</span>
-        {reference && <span><span className="inline-block w-3 border-t-2 border-[#d7a62a]/60 align-middle mr-1" />earlier shot</span>}
-      </div>
-      {world.depth !== "measured" && (
-        <p className="pointer-events-none absolute right-3 top-3 max-w-[11rem] text-right text-[0.66rem] leading-snug text-[#f0b54a]">
-          Single camera: depth is an estimate.
-        </p>
-      )}
-    </div>
-  );
+  if (failed) return <p className="absolute inset-0 grid place-items-center p-6 text-center text-white/80">This device can&apos;t draw 3D. The words below say the same.</p>;
+  return <div ref={mount} className="absolute inset-0" role="img" aria-label="The shot in 3D: body, bat and ball. Drag to turn it." />;
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { currentUser, latestConsent, saveToCloud, setConsent } from "@/lib/cloud";
 import { getAnalysis } from "@/lib/store";
-import { Upload } from "../icons";
+import { Check, Upload } from "../icons";
 
 type S = "checking" | "signed_out" | "ready" | "confirm" | "saving" | "saved" | "error";
 
@@ -37,25 +37,30 @@ export function CloudSave({ id }: { id: string }) {
   if (s === "checking") return null;
   if (s === "signed_out")
     return (
-      <Link href={`/signin?next=/report/${id}`} className="btn btn-ghost !min-h-9 !py-1.5 text-sm">
+      <Link href={`/signin?next=/report/${id}`} className="btn btn-ghost">
         <Upload size={16} /> Save to account
       </Link>
     );
-  if (s === "saved") return <span className="chip border-ok/50 text-ok">Saved to account</span>;
+  if (s === "saved")
+    return (
+      <span className="inline-flex min-h-12 items-center gap-2 pr-2 text-fg-muted">
+        <Check size={18} className="text-ok" /> Saved to your account
+      </span>
+    );
   if (s === "confirm")
     return (
-      <span className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-fg-muted">Store tracks, stills and report in your account (no video)?</span>
-        <button className="btn btn-primary !min-h-9 !py-1.5" onClick={async () => { await setConsent("cloud_storage", true); await go(); }}>Agree and save</button>
-        <button className="btn btn-ghost !min-h-9 !py-1.5" onClick={() => setS("ready")}>Cancel</button>
+      <span className="flex w-full flex-wrap items-center gap-3">
+        <span className="w-full">Keep the report, its still pictures and the tracked points in your account? Never the video.</span>
+        <button className="btn btn-primary" onClick={async () => { await setConsent("cloud_storage", true); await go(); }}>Agree and save</button>
+        <button className="btn btn-ghost" onClick={() => setS("ready")}>Cancel</button>
       </span>
     );
   return (
     <span className="flex items-center gap-2">
-      <button className="btn btn-ghost !min-h-9 !py-1.5 text-sm" onClick={go} disabled={s === "saving"}>
+      <button className="btn btn-ghost" onClick={go} disabled={s === "saving"}>
         <Upload size={16} /> {s === "saving" ? "Saving…" : "Save to account"}
       </button>
-      {s === "error" && <span className="text-xs text-bad" role="alert">{msg}</span>}
+      {s === "error" && <span className="text-sm text-bad" role="alert">{msg}</span>}
     </span>
   );
 }

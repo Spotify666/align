@@ -5,7 +5,8 @@
 
 import { z } from "zod";
 import { SHOT_DISPLAY } from "./classify";
-import { plainRange, plainReading, plainValue } from "./plain";
+import { plainReading } from "./plain";
+import { friendlyRange, friendlyValue } from "./summary";
 import { DRILL_LIBRARY_VERSION } from "./coaching";
 import type { AnalysisPayload } from "./types";
 
@@ -30,6 +31,15 @@ export interface Report extends ReportBody {
 }
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
+/** The stored headline's first word is the engine's ("Valid front-foot defence."); a reader is told it is confirmed. */
+const headline = (h: string) => h.replace(/^Valid (front|back)-foot defence/, (_, foot: string) => `This is a ${foot}-foot defence`);
+/** What a finding says, without the engine's own reading after it: the number is said in the reader's units instead. */
+const finding = (text: string) => text.replace(/\s*Measured .*$/, "");
+/** A strength: what it means and the number, in the reader's units. */
+const strength = (p: AnalysisPayload, s: AnalysisPayload["strengths"][number]) => {
+  const m = p.metrics.find((x) => x.id === s.metricId);
+  return m ? `${plainReading(m)} (${friendlyValue(m)}).` : finding(s.observation);
+};
 
 const READER_LIMITS = ["lim_demo", "lim_photo", "lim_photo_set", "lim_no_bat", "lim_no_ball", "lim_body_led", "lim_bfd_ranges"];
 
@@ -42,12 +52,12 @@ export function templateReport(p: AnalysisPayload, audience: ReportBody["audienc
     return p.limitations.slice(0, 2).map((l) => l.id);
   })();
 
-  sections.push({ heading: "Result", sentences: [{ text: p.headline, cites: statusCites }] });
+  sections.push({ heading: "Result", sentences: [{ text: headline(p.headline), cites: statusCites }] });
 
   if (p.analysis_status === "invalid_for_requested_analysis" && p.observed_shot) {
     const shot = p.observed_shot;
     sections[0]!.sentences.push({
-      text: `Most likely: ${shot.label === "unknown" ? shot.display : SHOT_DISPLAY[shot.label]} — ${pct(shot.probability)} prototype confidence (not yet calibrated). Technique score withheld.`,
+      text: `Most likely: ${(shot.label === "unknown" ? shot.display : SHOT_DISPLAY[shot.label]).toLowerCase()} (${pct(shot.probability)}, an early figure). Technique measures are withheld.`,
       cites: shot.evidence_ids.slice(0, 4),
     });
     const decisive = p.features.filter((f) => shot.evidence_ids.includes(f.id));
@@ -81,10 +91,10 @@ export function templateReport(p: AnalysisPayload, audience: ReportBody["audienc
     if (p.mode === "posture_screen") {
       const obs = p.metrics.filter((m) => m.value !== null);
       if (obs.length) {
-        const grade = (m: (typeof obs)[number]) => (m.inRange === null || !m.range ? "not graded" : m.inRange ? `in range: ${plainRange(m)}` : `aim for ${plainRange(m)}`);
+        const grade = (m: (typeof obs)[number]) => (m.inRange === null || !m.range ? "not graded" : m.inRange ? "in range" : `aim for ${friendlyRange(m)}`);
         sections.push({
           heading: p.position_check && p.position_check.verdict !== "not_side_on" ? "Your position (photo)" : "Your posture (photo)",
-          sentences: obs.map((m) => ({ text: `${m.inRange === null ? m.name : plainReading(m)}: ${plainValue(m)} (${grade(m)}).`, cites: [`metric_${m.id}`] })),
+          sentences: obs.map((m) => ({ text: `${m.inRange === null ? m.name : plainReading(m)}: ${friendlyValue(m)} (${grade(m)}).`, cites: [`metric_${m.id}`] })),
         });
       }
     }
@@ -108,7 +118,7 @@ export function templateReport(p: AnalysisPayload, audience: ReportBody["audienc
   if (p.analysis_status === "valid") {
     const shot = p.observed_shot!;
     sections[0]!.sentences.push({
-      text: `Shot confirmed as a ${p.requested_shot === "back_foot_defence" ? "back-foot" : "front-foot"} defence (${pct(shot.probability)} prototype confidence, not yet calibrated); capture confidence ${pct(p.capture_confidence)}.`,
+      text: `How sure: ${pct(shot.probability)} about the shot, ${pct(p.capture_confidence)} about the recording (early figures).`,
       cites: shot.evidence_ids.slice(0, 4),
     });
     if (p.delivery.available && p.delivery.lengthLabel && p.delivery.lengthLabel !== "uncertain") {
@@ -132,10 +142,10 @@ export function templateReport(p: AnalysisPayload, audience: ReportBody["audienc
         heading: "The line",
         sentences: [
           out.length
-            ? { text: `Out of line ${when}: ${out.map((m) => `${plainReading(m).toLowerCase()} (${plainValue(m)}; aim for ${plainRange(m)})`).join("; ")}.`, cites: out.map((m) => `metric_${m.id}`) }
+            ? { text: `Out of line ${when}: ${out.map((m) => `${plainReading(m).toLowerCase()} (${friendlyValue(m)}; aim for ${friendlyRange(m)})`).join("; ")}.`, cites: out.map((m) => `metric_${m.id}`) }
             : { text: `In line ${when}: ${lineMs.map((m) => plainReading(m).toLowerCase()).join(", ")}.`, cites: lineMs.map((m) => `metric_${m.id}`) },
           ...(held ? [{ text: `Held in line for ${Math.round(held.value! * 100)}% of the time from the front foot's landing to contact.`, cites: [`metric_${held.id}`] }] : []),
-          ...(sync ? [{ text: `Front foot, knee and shoulder arrived within ${Math.round(sync.value!)} ms of each other${sync.inRange === false ? ", out of sync" : ", together"}.`, cites: [`metric_${sync.id}`] }] : []),
+          ...(sync ? [{ text: `Front foot, knee and shoulder arrived within ${friendlyValue(sync)} of each other${sync.inRange === false ? ", out of sync" : ", together"}.`, cites: [`metric_${sync.id}`] }] : []),
         ],
       });
     }
@@ -149,7 +159,7 @@ export function templateReport(p: AnalysisPayload, audience: ReportBody["audienc
           heading: "The back-foot position",
           sentences: [
             out.length
-              ? { text: `To fix ${when}: ${out.map((m) => `${plainReading(m).toLowerCase()} (${plainValue(m)}; aim for ${plainRange(m)})`).join("; ")}.`, cites: out.map((m) => `metric_${m.id}`) }
+              ? { text: `To fix ${when}: ${out.map((m) => `${plainReading(m).toLowerCase()} (${friendlyValue(m)}; aim for ${friendlyRange(m)})`).join("; ")}.`, cites: out.map((m) => `metric_${m.id}`) }
               : { text: `In position ${when}: ${ms.map((m) => plainReading(m).toLowerCase()).join(", ")}.`, cites: ms.map((m) => `metric_${m.id}`) },
           ],
         });
@@ -157,13 +167,13 @@ export function templateReport(p: AnalysisPayload, audience: ReportBody["audienc
     if (p.strengths.length) {
       sections.push({
         heading: "Strengths",
-        sentences: p.strengths.map((s) => ({ text: s.observation, cites: s.evidenceIds.slice(0, 3) })),
+        sentences: p.strengths.map((s) => ({ text: strength(p, s), cites: [`metric_${s.metricId}`, ...s.evidenceIds.slice(0, 2)] })),
       });
     }
     if (p.priorities.length) {
       sections.push({
         heading: "Priority",
-        sentences: p.priorities.slice(0, 1).map((s) => ({ text: s.observation, cites: s.evidenceIds.slice(0, 3) })),
+        sentences: p.priorities.slice(0, 1).map((s) => ({ text: finding(s.observation), cites: s.evidenceIds.slice(0, 3) })),
       });
     }
     if (p.plan) {
@@ -207,6 +217,8 @@ function citationUniverse(p: AnalysisPayload): Map<string, number[]> {
     u.set(id, [...(u.get(id) ?? []), ...nums.filter((x): x is number => typeof x === "number" && Number.isFinite(x))]);
   for (const m of p.metrics) {
     put(`metric_${m.id}`, [m.value, m.uncertainty, m.range?.lo, m.range?.hi, m.confidence * 100]);
+    // Times are written in seconds.
+    if (m.unit === "ms") put(`metric_${m.id}`, [m.value, m.uncertainty, m.range?.lo, m.range?.hi].map((x) => (x == null ? null : x / 1000)));
     // Shares of height and of the stride are written as percentages.
     if (m.unit === "× stature" || m.unit === "0–1" || m.unit === "share of frames") put(`metric_${m.id}`, [m.value, m.range?.lo, m.range?.hi].map((x) => (x == null ? null : Math.round(x * 100))));
   }

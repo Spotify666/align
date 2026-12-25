@@ -69,7 +69,7 @@ export function sampleWithBaseline(key: string) {
   // Only a comparable shot: same camera position and handedness, both with a contact.
   const comparable = c1 !== undefined && c2 !== undefined && s.payload.camera_view === refPayload.camera_view && s.payload.handedness === refPayload.handedness;
   const reference: CompareReference | null = comparable
-    ? { obs: refObs, payload: refPayload, label: "Demo: an earlier delivery", recordedAt: "2026-09-10T18:00:00.000Z", contactSelf: c1, contactRef: c2 }
+    ? { obs: refObs, payload: refPayload, label: "An earlier example", recordedAt: "2026-09-10T18:00:00.000Z", contactSelf: c1, contactRef: c2 }
     : null;
   return { ...s, comparisons, reference };
 }

@@ -17,5 +17,5 @@ export default async function SamplePrintPage({ params }: { params: Promise<{ ke
   const { key } = await params;
   const s = sampleWithBaseline(key);
   if (!s) notFound();
-  return <PrintReport payload={s.payload} obs={s.obs} keyframes={{}} title={`Sample · ${s.spec.title}`} backHref={`/sample/${key}`} />;
+  return <PrintReport payload={s.payload} obs={s.obs} keyframes={{}} backHref={`/sample/${key}`} />;
 }

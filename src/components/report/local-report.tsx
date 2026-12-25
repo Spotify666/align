@@ -20,7 +20,7 @@ import { ModelCheckPanel } from "./model-check-panel";
 import { ReportView } from "./report-view";
 import type { CompareReference } from "./evidence-viewer";
 import { CloudSave } from "../cloud/cloud-save";
-import { Trash } from "../icons";
+import { DeleteReport } from "./delete-report";
 import { holdUpdates } from "@/lib/fresh";
 
 type State =
@@ -87,7 +87,7 @@ export function LocalReport({ id }: { id: string }) {
         otherId ? getAnalysis(otherId).then((o) => (o ? { id: otherId, payload: o.payload } : null)) : null,
       ]);
       if (!alive) return;
-      // The report shows now; the comparisons with earlier analyses (only under Details) follow.
+      // The report shows now; the comparisons with earlier analyses (inside its sections) follow.
       setState({ kind: "ready", stored, obs, keyframes, baseline: [], reference: null, other });
       // Personal baseline from earlier valid analyses of the same shot on this device.
       const all = await listAnalyses();
@@ -117,21 +117,24 @@ export function LocalReport({ id }: { id: string }) {
   if (state.kind === "loading") return <ReportSkeleton />;
   if (state.kind === "unreachable")
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 space-y-4">
-        <h1 className="display text-4xl">Couldn&apos;t reach your account</h1>
-        <p className="text-fg-muted">This report isn&apos;t on this device. Check your connection and try again.</p>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" className="btn btn-primary" onClick={() => location.reload()}>Try again</button>
-          <Link href="/sessions" className="btn btn-ghost">Open sessions</Link>
+      <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
+        <h1 className="display text-[2.2rem] sm:text-5xl">Couldn&apos;t reach your account</h1>
+        <p className="mt-4 text-lg text-fg-muted">This report isn&apos;t on this device. Check your connection and try again.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <button type="button" className="btn btn-primary btn-lg" onClick={() => location.reload()}>Try again</button>
+          <Link href="/sessions" className="btn btn-ghost btn-lg">Your shots</Link>
         </div>
       </div>
     );
   if (state.kind === "missing")
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16 space-y-4">
-        <h1 className="display text-4xl">Report not on this device</h1>
-        <p className="text-fg-muted">Reports live on the device that made them unless you saved them to your account. Sign in on that device, or open it from Sessions.</p>
-        <Link href="/sessions" className="btn btn-primary">Open sessions</Link>
+      <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
+        <h1 className="display text-[2.2rem] sm:text-5xl">This report isn&apos;t here</h1>
+        <p className="mt-4 text-lg text-fg-muted">A report stays on the device that made it, unless it was saved to an account.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/sessions" className="btn btn-primary btn-lg">Your shots</Link>
+          <Link href={`/signin?next=/report/${id}`} className="btn btn-ghost btn-lg">Sign in</Link>
+        </div>
       </div>
     );
 
@@ -170,107 +173,108 @@ export function LocalReport({ id }: { id: string }) {
         : media
           ? { href: `/check?angle=${id}${p.requested_shot === "back_foot_defence" ? "&shot=back" : ""}`, label: family === "side" ? "Add the front angle of this ball" : "Add the side angle of this ball" }
           : null;
+  const { ball, bat } = state.obs;
+  const unseen = ball.source === "none" && bat.source === "none" ? "ball and bat" : ball.source === "none" ? "ball" : "bat";
+  const day = new Date(state.stored.recordedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const named = !["Front-foot defence", "Back-foot defence"].includes(state.stored.title);
   return (
     <>
-    <ReportView
-      angleLink={angleLink}
-      otherAngle={state.other ?? null}
-      session={state.stored.session}
-      payload={p}
-      obs={state.obs}
-      videoUrl={media?.url ?? null}
-      mediaTimes={media?.mediaTimes ?? null}
-      keyframes={media ? undefined : state.keyframes}
-      baseline={state.baseline}
-      reference={state.reference}
-      title={state.stored.title}
-      analysisId={state.remote ? undefined : id}
-      onAnalyseAs={state.remote ? undefined : analyseAs}
-      unchosen={state.stored.session?.intended === null}
-      printHref={`/report/${id}/print`}
-      modelCheck={check && model ? { name: model.name, applied: check.applied, lines: modelLines(check, model, numbers) } : null}
-      modelPanel={
-        <ModelCheckPanel
-          models={models}
-          modelId={model?.id ?? null}
-          check={check}
-          model={model}
-          numbers={numbers}
-          onChoose={(next) => {
-            setModelId(next);
-            if (!state.remote) void updateAnalysis(id, { session: { level: null, focusAreas: [], ...state.stored.session, modelId: next } });
-          }}
-        />
-      }
-      markHref={canMark ? `/check?mark=${id}` : null}
-      notice={
-        canMark ? (
-          <p className="mt-3 text-sm text-fg-muted">
-            {p.analysis_status === "valid"
-              ? `Confirmed from your body and hands. Tap the ${state.obs.ball.source === "none" && state.obs.bat.source === "none" ? "ball and bat" : state.obs.ball.source === "none" ? "ball" : "bat"} on a few frames (about 30 seconds) to add the bat and contact measures.`
-              : `Aline couldn't see the ${state.obs.ball.source === "none" && state.obs.bat.source === "none" ? "ball and bat" : state.obs.ball.source === "none" ? "ball" : "bat"} clearly enough on its own. Tap them on a few frames (about 30 seconds) to confirm the shot.`}
-          </p>
-        ) : null
-      }
-      actions={
-        state.remote ? null : <>
-          <CloudSave id={id} />
-          <button
-            className="btn btn-ghost !min-h-11 !py-1.5 text-sm"
-            onClick={async () => {
-              const inCloud = !!state.stored.cloud;
-              if (!confirm(inCloud ? "Delete this analysis from this device and from your account? This cannot be undone." : "Delete this analysis from this device? This cannot be undone.")) return;
-              if (inCloud) {
-                try {
-                  await deleteFromCloud(id);
-                } catch (e) {
-                  alert(`Couldn't delete the saved copy: ${e instanceof Error ? e.message : "unknown error"}. Nothing was deleted.`);
-                  return;
-                }
+      <ReportView
+        back={{ href: "/sessions", label: "Your shots" }}
+        angleLink={angleLink}
+        otherAngle={state.other ?? null}
+        session={state.stored.session}
+        payload={p}
+        obs={state.obs}
+        videoUrl={media?.url ?? null}
+        mediaTimes={media?.mediaTimes ?? null}
+        keyframes={media ? undefined : state.keyframes}
+        baseline={state.baseline}
+        reference={state.reference}
+        title={named ? `${state.stored.title}, ${day}` : day}
+        analysisId={state.remote ? undefined : id}
+        onAnalyseAs={state.remote ? undefined : analyseAs}
+        unchosen={state.stored.session?.intended === null}
+        printHref={`/report/${id}/print`}
+        modelCheck={check && model ? { name: model.name, applied: check.applied, lines: modelLines(check, model, numbers) } : null}
+        modelRow={
+          models.length
+            ? {
+                hint: model ? model.name : "Set this shot against it",
+                body: (
+                  <ModelCheckPanel
+                    models={models}
+                    modelId={model?.id ?? null}
+                    check={check}
+                    model={model}
+                    numbers={numbers}
+                    onChoose={(next) => {
+                      setModelId(next);
+                      if (!state.remote) void updateAnalysis(id, { session: { level: null, focusAreas: [], ...state.stored.session, modelId: next } });
+                    }}
+                  />
+                ),
               }
-              await deleteAnalysis(id);
-              router.push("/sessions");
-            }}
-          >
-            <Trash size={16} /> Delete
-          </button>
-        </>
-      }
-    />
-    {state.stored.cloud && (
-      <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 pb-10">
-        <CoachFeedback analysisId={id} />
-        <Annotations analysisId={id} payload={p} />
-      </div>
-    )}
+            : null
+        }
+        markHref={canMark ? `/check?mark=${id}` : null}
+        notice={
+          canMark
+            ? p.analysis_status === "valid"
+              ? `Tap the ${unseen} in a few pictures, about 30 seconds, for the checks that need ${unseen === "ball and bat" ? "them" : "it"}.`
+              : `Aline couldn't follow the ${unseen}. Tapping ${unseen === "ball and bat" ? "them" : "it"} in a few pictures, about 30 seconds, can confirm the shot.`
+            : null
+        }
+        actions={
+          state.remote ? null : (
+            <>
+              <CloudSave id={id} />
+              <DeleteReport
+                inAccount={!!state.stored.cloud}
+                onDelete={async () => {
+                  if (state.stored.cloud) await deleteFromCloud(id);
+                  await deleteAnalysis(id);
+                  router.push("/sessions");
+                }}
+              />
+            </>
+          )
+        }
+      />
+      {state.stored.cloud && (
+        <div className="mx-auto max-w-5xl space-y-10 px-4 pb-12 sm:px-6">
+          <CoachFeedback analysisId={id} />
+          <Annotations analysisId={id} payload={p} />
+        </div>
+      )}
     </>
   );
 }
 
-/** The report's first card in outline while it is read from this device (a moment), so the page doesn't jump. */
+/** The report's first screen in outline while it is read from this device (a moment), so the page doesn't jump. */
 function ReportSkeleton() {
-  const bar = "rounded bg-line";
+  const bar = "rounded-full bg-line";
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-10 space-y-8" aria-busy="true">
-      <span className="sr-only">Loading report…</span>
-      <div aria-hidden className="flex items-center gap-3">
-        <span className={`${bar} h-4 w-16`} />
-        <span className={`${bar} ml-auto h-9 w-28`} />
-      </div>
-      <div aria-hidden className="card animate-pulse space-y-5 px-5 py-5 sm:px-7 sm:py-7">
-        <div className="flex items-center justify-between gap-3">
-          <span className={`${bar} h-6 w-24`} />
-          <span className={`${bar} h-6 w-28`} />
+    <div className="mx-auto max-w-5xl px-4 pb-12 pt-2 sm:px-6 sm:pt-6" aria-busy="true">
+      <span className="sr-only">Opening your report…</span>
+      <div aria-hidden className="animate-pulse">
+        <div className="flex min-h-12 items-center justify-between">
+          <span className={`${bar} h-4 w-24`} />
+          <span className={`${bar} h-4 w-12`} />
         </div>
-        <span className={`${bar} block h-9 w-4/5`} />
-        <div className="space-y-3">
-          <span className={`${bar} block h-4 w-full`} />
-          <span className={`${bar} block h-4 w-11/12`} />
-          <span className={`${bar} block h-4 w-3/4`} />
-        </div>
-        <div className="flex gap-3">
-          <span className={`${bar} h-11 w-36`} />
-          <span className={`${bar} h-11 w-28`} />
+        <div className="max-w-3xl pt-4 sm:pt-8">
+          <div className="flex justify-between">
+            <span className={`${bar} h-4 w-24`} />
+            <span className={`${bar} h-4 w-24`} />
+          </div>
+          <span className={`${bar} mt-5 block h-8 w-11/12 sm:h-12`} />
+          <span className={`${bar} mt-3 block h-8 w-3/5 sm:h-12`} />
+          <div className="mt-8 max-w-2xl space-y-5">
+            <span className={`${bar} block h-4 w-4/5`} />
+            <span className={`${bar} block h-4 w-3/4`} />
+            <span className={`${bar} block h-4 w-11/12`} />
+          </div>
+          <span className={`${bar} mt-10 block h-14 w-full sm:w-52`} />
         </div>
       </div>
     </div>

@@ -131,28 +131,45 @@ const signedTime = (m: Valued) => isTime(m) && !!m.range && m.range.lo < 0;
 const when = (ms: number) => (Math.round(ms / 10) === 0 ? "on time" : `${seconds(ms)} ${ms < 0 ? "early" : "late"}`);
 
 /** Signed distances (× height) in words: which way, not a minus sign. */
-const DIRECTION: Record<string, [string, string]> = { bfd_elbow: ["below the shoulder", "above the shoulder"], hands_ahead_of_knee: ["behind", "ahead"], contact_ahead_of_knee: ["behind", "ahead"] };
+const DIRECTION: Record<string, [string, string]> = {
+  hands_ahead_of_knee: ["behind", "ahead"],
+  contact_ahead_of_knee: ["behind", "ahead"],
+  bfd_elbow: ["below the shoulder", "above the shoulder"],
+  bfd_back_step: ["forward", "back"],
+  bfd_feet_gap: ["behind", "in front"],
+  bfd_tall: ["higher", "lower"],
+};
 function direction(m: Valued): [string, string] | null {
   if (m.unit !== "× stature") return null;
   if (DIRECTION[m.id]) return DIRECTION[m.id]!;
   if (m.axis === "forward") return ["behind", "ahead"];
   if (m.axis === "sideways") return ["to the leg side", "to the off side"];
+  // Stored before the axis was: along the pitch, the only way it was read then.
+  if (m.range && m.range.lo < 0) return ["behind", "ahead"];
   return null;
 }
 const pct = (v: number) => `${Math.round(Math.abs(v) * 100)}%`;
 const side = (m: Valued, v: number) => (v < 0 ? direction(m)![0] : direction(m)![1]);
+const yours = (s: string) => s.replace(/of height$/, "of your height");
 
-/** A value in everyday units: seconds, not milliseconds; distances with their direction. */
+/** A value in everyday units: seconds, not milliseconds; which way in words, never a minus sign. */
 export function friendlyValue(m: Valued): string {
   if (m.value === null) return "–";
-  if (signedTime(m) || (isTime(m) && m.value < 0)) return when(m.value);
-  if (isTime(m)) return seconds(m.value);
-  if (direction(m)) return Math.round(m.value * 100) === 0 ? "level" : `${pct(m.value)} of your height ${side(m, m.value)}`;
-  if (m.unit === "× stature/s") return `${Math.round(m.value * 100)}% of your height a second`;
-  return plainValue(m);
+  const v = m.value;
+  if (m.id === "bfd_back_first" && Math.round(v / 10) < 0) return `front foot first, by ${seconds(v)}`;
+  if (signedTime(m) || (isTime(m) && v < 0)) return when(v);
+  if (isTime(m)) return seconds(v);
+  if (direction(m)) return Math.round(v * 100) === 0 ? "level" : `${pct(v)} of your height ${side(m, v)}`;
+  if (m.unit === "× stature/s") return `${pct(v)} of your height a second`;
+  if (m.unit === "0–1") return v < 0 ? "behind the back foot" : v > 1 ? "past the front foot" : `${pct(v)} forward`;
+  if (m.unit.startsWith("°") && Math.round(v) < 0) return `${Math.round(Math.abs(v))}° ${m.id === "trunk_inclination" ? "backward" : "the other way"}`;
+  return yours(plainValue({ ...m, value: Math.abs(v) }));
 }
 
-/** The target in everyday units ("under 0.15 s"; "3% behind to 16% ahead"). */
+/** Measures whose range only has one end that matters: the most a full value could be. */
+const FULL: Record<string, number> = { line_held: 1, back_knee_extension: 180, foot_spread: 1, bfd_head_height: 1 };
+
+/** The target in everyday units ("under 0.15 s"; "3% behind to 16% ahead"; "at least 70% of the time"). */
 export function friendlyRange(m: Valued): string {
   if (!m.range) return "";
   const { lo, hi } = m.range;
@@ -164,7 +181,9 @@ export function friendlyRange(m: Valued): string {
     return `${one(lo)} to ${one(hi)}`;
   }
   if (m.unit === "× stature/s") return `under ${Math.round(hi * 100)}% of your height a second`;
-  return plainRange(m);
+  if (lo === 0) return `under ${yours(plainValue({ ...m, value: hi }))}`;
+  if (FULL[m.id] === hi) return `at least ${yours(plainValue({ ...m, value: lo }))}`;
+  return yours(plainRange(m));
 }
 
 /**

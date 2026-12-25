@@ -12,10 +12,6 @@ export { alignAt, figurePose, mid, posePoints, type FigurePose, type Pt } from "
 /** Ink on paper, the same in both themes. */
 export const INK = "var(--ill-ink)";
 export const PAPER = "var(--ill-paper)";
-/** Annotations are ink too, set off the figure by a thin paper halo: no third colour. */
-export const GOOD = INK;
-export const OFF = INK;
-export const ZONE = INK;
 
 /** The bat, from the hands: the tracked bat's direction, else held down beside the front pad. */
 export function batLine(p: FigurePose): [Pt, Pt] {

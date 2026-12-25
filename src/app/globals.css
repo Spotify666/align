@@ -309,6 +309,57 @@
     background: var(--stage);
     color: #f3f2ee;
   }
+  /* A picture that keeps its own shape (--ar) and still leaves its controls on the screen, on a
+     phone held either way. */
+  .stage-fit {
+    position: relative;
+    margin-inline: auto;
+    width: min(100%, calc(62vh * var(--ar)));
+    width: min(100%, calc(62svh * var(--ar)));
+    aspect-ratio: var(--ar);
+    overflow: hidden;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+  }
+  /* The bar under a picture: the same on every browser, 48 px to a finger, one orange point. */
+  .scrub {
+    display: block;
+    width: 100%;
+    height: 48px;
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .scrub::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--line-strong);
+  }
+  .scrub::-moz-range-track {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--line-strong);
+  }
+  .scrub::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -9.5px;
+    border-radius: 50%;
+    border: 4px solid var(--bg);
+    background: var(--brand);
+  }
+  .scrub::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 4px solid var(--bg);
+    background: var(--brand);
+  }
   .btn {
     display: inline-flex;
     align-items: center;
@@ -683,6 +734,10 @@
   body {
     background: #fff !important;
   }
+  html {
+    /* Paper is read closer than a phone: a size down, so a report fits two sheets. */
+    font-size: 13px;
+  }
   .print-report {
     max-width: none;
     padding: 0;
@@ -690,6 +745,10 @@
   }
   .print-keep {
     break-inside: avoid;
+  }
+  .print-report h2,
+  .print-report thead {
+    break-after: avoid;
   }
   .page-in {
     animation: none !important;
