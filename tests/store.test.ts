@@ -42,6 +42,14 @@ describe("a report on this device", () => {
     expect(idb.left()).toBe(0);
   });
 
+  it("keeps both of two changes made at the same moment", async () => {
+    const { store } = await browser();
+    await store.saveAnalysis(shot("a"), tracks, {});
+    await Promise.all([store.updateAnalysis("a", { notes: "Felt late" }), store.updateAnalysis("a", { representative: true }), store.updateAnalysis("gone", { notes: "x" })]);
+    expect(await store.getAnalysis("a")).toMatchObject({ notes: "Felt late", representative: true });
+    expect(await store.getAnalysis("gone")).toBeUndefined();
+  });
+
   it.each([["and cancels", false], ["and hangs, as Safari does", true]])("is kept with its pictures where a browser won't store a Blob %s", async (_, hangs) => {
     const { idb, store } = await browser((v) => (v instanceof Blob ? "Error preparing Blob/File data" : null), hangs);
     await store.saveAnalysis(shot("a"), tracks, { 3: picture() });

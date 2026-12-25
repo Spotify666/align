@@ -421,7 +421,7 @@ async function check(engine) {
     await tap("Name and notes", "summary");
     await b.type(await b.find("input.field"), "Nets");
     await b.type(await b.find("textarea.field"), "Felt late");
-    await b.run(() => (document.activeElement.blur(), true));
+    await tap("Tags", "label");
     await until(() => [...document.querySelectorAll("[role=status]")].some((e) => e.innerText === "Saved."), "a shot's notes aren't kept");
     await tap("Add ball and bat", "a");
     for (const skip of ["the stumps", "the bounce", "them meet", "the ball", "the bat"]) await tap(`I can't see ${skip}`, "button");

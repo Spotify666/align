@@ -24,7 +24,8 @@ export function PairSession() {
       </Link>
       <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">Two phones, one ball</h1>
       {session === undefined ? null : session ? <Paired s={session} /> : <Choose />}
-      <p className="mt-10 text-sm text-fg-muted">Only the result passes between the phones. Never video, and nothing is stored on the way.</p>
+      {/* Comes with the step above it, so nothing on the page moves when that is read. */}
+      <p className={`mt-10 text-sm text-fg-muted ${session === undefined ? "invisible" : ""}`}>Only the result passes between the phones. Never video, and nothing is stored on the way.</p>
     </div>
   );
 }

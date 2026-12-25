@@ -253,8 +253,11 @@ export function Visitors() {
           </div>
         </>
       )}
-      <p className="mt-9 text-fg-muted">{rows ? "Single visits show only on this device's private link." : "Totals only: no IP addresses, towns or single visits."}</p>
-      <button type="button" className="btn btn-ghost mt-4" onClick={toggleCounted}>{counted ? "Don't count this device" : "Count this device again"}</button>
+      {/* What sits under the numbers comes with them, so nothing on the page moves when they arrive. */}
+      <div className={data || failed ? undefined : "invisible"}>
+        <p className="mt-9 text-fg-muted">{rows ? "Single visits show only on this device's private link." : "Totals only: no IP addresses, towns or single visits."}</p>
+        <button type="button" className="btn btn-ghost mt-4" onClick={toggleCounted}>{counted ? "Don't count this device" : "Count this device again"}</button>
+      </div>
     </div>
   );
 }

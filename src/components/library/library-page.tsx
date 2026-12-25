@@ -72,8 +72,11 @@ export function LibraryPage() {
       <p className="mt-3 text-lg text-fg-muted">What your shot can be set beside. Open a report&apos;s Comparison to do it.</p>
 
       <Group title="Yours" entries={yours} waiting="Reading your shots…" none="Check three front-foot defences filmed the same way, and your usual appears here." />
-      <Group title="Built in" entries={builtIn} />
-      <Group title="Players" entries={signed} waiting="Opening the library…" none={unreached ? "The library couldn't be reached. The others still work." : "None yet. A player appears here only with their signed permission."} />
+      {/* What sits under the batter's own comes with it, so nothing on the page moves when it arrives. */}
+      <div className={yours ? undefined : "invisible"}>
+        <Group title="Built in" entries={builtIn} />
+        <Group title="Players" entries={signed} waiting="Opening the library…" none={unreached ? "The library couldn't be reached. The others still work." : "None yet. A player appears here only with their signed permission."} />
+      </div>
 
       {admin && <Link href="/library/manage" className="btn btn-ghost mt-8">Record a permission</Link>}
     </div>

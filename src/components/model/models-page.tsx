@@ -141,7 +141,8 @@ export function ModelsPage() {
         </section>
       )}
 
-      <div className="mt-11 border-t border-line">
+      {/* Comes with the models above it, so nothing on the page moves when they are read. */}
+      <div className={`mt-11 border-t border-line ${models ? "" : "invisible"}`}>
         <Fold as="h2" title="How a model is used" hint="What it checks, and what it never decides">
           <ul className="space-y-3 text-fg-muted">
             <li>Aline still decides which shot was played. Your model is set against it only once the shot is confirmed.</li>

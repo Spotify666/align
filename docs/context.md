@@ -39,7 +39,9 @@ Done (docs/13, "Every age, and less of everything"):
   fixed (docs/13).
 - **Found and fixed on the way**: a stray touch on "Check your shot" downloaded 20 MB; filmed from the
   bowler's end with the bat marked, a straight bat was told to lean more, which can't be seen from
-  there (engine 0.9.1, docs/12; no verdict changes); a back-foot defence had no "your usual"; the
+  there (engine 0.9.1, docs/12; no verdict changes); adding the ball and bat to a report wiped its
+  name and notes; every first page was held back half a second by a fade; a back-foot defence had no
+  "your usual"; the
   second phone showed the check number too late to help; visits were said to be kept 180 days and
   nothing removed them (now a daily job).
 - The screen map and its PDF show today's app: 11 flows, 53 screens.

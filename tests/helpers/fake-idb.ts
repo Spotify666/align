@@ -1,7 +1,8 @@
 // As much of IndexedDB as the app's store uses, in memory, able to refuse what real browsers
 // refuse: a picture (Safari's private windows), everything (storage full), or to exist at all.
 // `hangs`: after a refusal it does what Safari does (WebKitGTK 2.52, seen 2026-12-25): it says so
-// once, then neither completes nor aborts by itself.
+// once, then neither completes nor aborts by itself. One transaction at a time, in the order they
+// were asked for, as browsers run those that write to the same store.
 
 type Rows = Map<string, unknown>;
 type Handler = ((e?: unknown) => void) | null;
@@ -23,8 +24,13 @@ export function fakeIndexedDB(refuses: (value: unknown) => string | null = () =>
   const stores = new Map<string, { keyPath: string | null; rows: Rows }>();
   let open = 0;
   const later = (f: () => void) => setTimeout(f, 0);
+  let queue: Promise<void> = Promise.resolve();
 
   const transaction = () => {
+    const before = queue;
+    let release = () => {};
+    queue = new Promise((r) => (release = r));
+    const inTurn = (f: () => void) => void before.then(() => later(f));
     const t = { oncomplete: null as Handler, onabort: null as Handler, onerror: null as Handler, error: null as unknown, abort: () => finish(new Error("aborted")), objectStore: (name: string) => storeOf(name) };
     const undo: Array<() => void> = [];
     let waiting = 0;
@@ -34,12 +40,13 @@ export function fakeIndexedDB(refuses: (value: unknown) => string | null = () =>
       over = true;
       if (error) undo.reverse().forEach((u) => u());
       t.error = error;
+      release();
       later(() => (error ? t.onabort?.() : t.oncomplete?.()));
     };
     const ask = <T>(act: () => T, fails: string | null = null) => {
       const req = new Request<T>();
       waiting++;
-      later(() => {
+      inTurn(() => {
         if (over) return;
         if (fails) {
           req.error = new Error(fails);
@@ -71,7 +78,7 @@ export function fakeIndexedDB(refuses: (value: unknown) => string | null = () =>
         delete: (key: string | Range) => ask(() => [...rows.keys()].filter((k) => (key instanceof Range ? key.has(k) : k === key)).forEach((k) => change(k, () => rows.delete(k)))),
       };
     };
-    later(() => waiting || finish(null));
+    inTurn(() => waiting || finish(null));
     return t;
   };
 

@@ -177,13 +177,16 @@ function askToKeep() {
   if (!/Firefox/.test(navigator.userAgent)) void navigator.storage?.persist?.().catch(() => undefined);
 }
 
+/** Read and written in one go: two changes a moment apart (a note left by tapping the tick under it) both stay. */
 export async function updateAnalysis(id: string, patch: Partial<Pick<StoredAnalysis, "title" | "notes" | "tags" | "representative" | "cloud" | "sharedProfileId" | "otherAngle" | "session">>) {
-  const cur = await getAnalysis(id);
-  if (!cur) return;
   const here = unkept.get(id);
-  if (here) return void (here.stored = { ...cur, ...patch });
+  if (here) return void (here.stored = { ...here.stored, ...patch });
   await tx(["analyses"], "readwrite", (t) => {
-    t.objectStore("analyses").put({ ...cur, ...patch });
+    const all = t.objectStore("analyses");
+    const found = all.get(id) as IDBRequest<StoredAnalysis | undefined>;
+    found.onsuccess = () => {
+      if (found.result) all.put({ ...found.result, ...patch });
+    };
   });
 }
 

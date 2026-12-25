@@ -15,6 +15,8 @@ const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo", displa
 const ABOUT = "AI-assisted cricket analysis. Film one defence on your phone. See what was good and the one thing to fix. Your video stays on your phone.";
 
 export const metadata: Metadata = {
+  // Where a link's picture is fetched from; the same build answers at both of the site's addresses.
+  metadataBase: new URL("https://alynn.vercel.app"),
   title: { default: "Aline · Cricket shot analysis", template: "%s · Aline" },
   description: ABOUT,
   applicationName: "Aline",

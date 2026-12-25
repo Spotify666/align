@@ -1006,6 +1006,26 @@ view, the row opened): Evidence 655 → 330 words, Training 972 → 132, Compari
 became two (`Fold`, `Pills`), and "hold to read more" also opens on a tap: nothing needed is behind a
 hidden gesture.
 
+### The first words at once
+
+The fade meant for moving between pages also held back the first page someone opened, on every page.
+It no longer does (`src/app/template.tsx`). The build that was live and this one, measured one after the
+other, twice (`TIMING=1 npm run check:pages`: phone width, processor slowed four times):
+
+| Page | Largest words shown, before | Now | Blocking now | Downloaded, before → now |
+|---|---|---|---|---|
+| Landing | 0.50–0.56 s (first words) | 0.15–0.19 s | 40–110 ms | 487 → 432 KB |
+| Home | 0.89–1.29 s | 0.17–0.19 s | 400–470 ms | 778 → 631 KB |
+| Check your shot | 0.48–0.59 s | 0.14–0.15 s | about 105 ms | 812 → 673 KB |
+| A sample report | 0.26–0.54 s | 0.22–0.27 s | 315–390 ms | 1,064 → 1,019 KB |
+| Guide | 1.02–1.10 s | 0.14–0.20 s | 80–120 ms | 1,073 → 533 KB |
+| Science | 0.62–0.74 s | 0.16–0.18 s | 65–110 ms | 597 → 565 KB |
+
+Nothing moves while a page loads, now also measured with ten shots and a model on the device: the
+library (0.075), the models (0.058) and the pairing page (0.061) had their lower half pushed down as
+the device was read; it now comes with what is above it. The one left is a sample report for an adult
+who has set their age (0.025: their sentence with the number in it is a line longer).
+
 ### Learned from products of this kind elsewhere
 
 Read about, not copied: Mustard (baseball, US: [Baseball America](https://baseballamerica.com/?p=43342),
@@ -1057,7 +1077,8 @@ laptop) and walks nine flows, a clip from upload to its answer among them, in Ch
 (they now run on it); a Safari private window refuses pictures (reports are kept without them); a
 browser that keeps nothing says so on the report; grey system dropdowns, focus and edges in Safari
 and in Windows' contrast themes; words cut or colliding when letters are set twice as large. A
-browser too old for the app says so in plain words instead of breaking.
+browser too old for the app says so in plain words instead of breaking. CI runs it on every push, one
+job for each engine.
 
 **Not verified**: real devices. Engines are not iPhones: an iPhone's camera, share sheet, status bar
 and memory, and a screen reader's speech, were not tried. The load was tried on copies, not on the
