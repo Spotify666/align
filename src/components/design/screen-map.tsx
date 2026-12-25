@@ -1,11 +1,12 @@
 "use client";
-// The screen map: each flow is a lane of phone screens strung on one orange line, in the order a
-// person meets them. A lane scrolls sideways inside itself (the page never does). Tapping a
-// screen opens it larger with what each thing on it does. The pictures load as they come near.
+// The screen map: each flow is a row that opens on a lane of phone screens strung on one orange
+// line, in the order a person meets them. A lane scrolls sideways inside itself (the page never
+// does). Tapping a screen opens it larger with what each thing on it does. The pictures load as
+// they come near.
 
-import { Hold } from "@/components/common/hold";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Fold } from "@/components/common/fold";
 import { FLOWS, SCREEN_SIZE, screenById, screenImage, type Flow, type Screen } from "@/lib/screen-map";
 
 type Open = { flow: Flow; index: number };
@@ -25,61 +26,42 @@ export function ScreenMap() {
 
   return (
     <>
-      {FLOWS.map((flow, f) => (
-        <section key={flow.id} id={flow.id} aria-labelledby={`${flow.id}-h`} className="scroll-mt-20 border-t border-line py-10">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 id={`${flow.id}-h`} className="display text-2xl sm:text-3xl">{flow.name}</h2>
-            <p className="mt-1 text-sm text-fg-subtle">
-              <Hold more={<p>{flow.goal}</p>}>{flow.who}</Hold>
-            </p>
-          </div>
-          <div
-            role="region"
-            aria-label={`${flow.name}: ${flow.steps.length} screens in order`}
-            tabIndex={0}
-            className="mx-auto mt-6 max-w-6xl snap-x overflow-x-auto scroll-px-4 px-4 pb-3 sm:scroll-px-6 sm:px-6"
-          >
-            <ol className="flex w-max">
-              {flow.steps.map((id, i) => {
-                const s = screenById(id)!;
-                const last = i === flow.steps.length - 1;
-                return (
-                  <li key={id} className={`w-[13rem] shrink-0 snap-start ${last ? "" : "mr-5"}`}>
-                    {/* The line: a numbered joint for this screen, running on to the next. */}
-                    <div className="flex items-center" aria-hidden>
-                      <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-brand text-xs font-semibold">{i + 1}</span>
-                      {!last && <span className="-mr-5 h-0.5 flex-1 bg-brand" />}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setOpen({ flow, index: i })}
-                      className="mt-3 block w-full overflow-hidden rounded-[1.4rem] border border-line-strong bg-stage"
-                      aria-label={`${s.name}: open with what each thing does`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={screenImage(id)}
-                        alt=""
-                        width={SCREEN_SIZE.width}
-                        height={SCREEN_SIZE.height}
-                        loading={f === 0 && i < 2 ? "eager" : "lazy"}
-                        decoding="async"
-                        className="block h-auto w-full"
-                      />
-                    </button>
-                    <h3 className="mt-3 font-semibold">{s.name}</h3>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-          {flow.note && (
-            <p className="mx-auto mt-2 max-w-6xl px-4 text-sm text-fg-subtle sm:px-6">
-              <Hold more={<p>{flow.note}</p>}>A note on this flow</Hold>
-            </p>
-          )}
-        </section>
-      ))}
+      <div className="mx-auto max-w-6xl border-t border-line">
+        {FLOWS.map((flow, f) => (
+          <Fold key={flow.id} id={flow.id} as="h2" title={<span className="display text-xl sm:text-2xl">{flow.name}</span>} hint={`${flow.who}. ${flow.steps.length} screens.`} open={f === 0}>
+            <p className="max-w-xl text-fg-muted">{flow.goal}</p>
+            {/* The lane reaches the edges of a phone, so it is plain there is more to the side. */}
+            <div role="region" aria-label={`${flow.name}: ${flow.steps.length} screens in order`} tabIndex={0} className="-mx-4 mt-5 snap-x overflow-x-auto scroll-px-4 px-4 pb-3 sm:-mx-6 sm:scroll-px-6 sm:px-6">
+              <ol className="flex w-max">
+                {flow.steps.map((id, i) => {
+                  const s = screenById(id)!;
+                  const last = i === flow.steps.length - 1;
+                  return (
+                    <li key={id} className={`w-[13rem] shrink-0 snap-start ${last ? "" : "mr-5"}`}>
+                      {/* The line: a numbered joint for this screen, running on to the next. */}
+                      <div className="flex items-center" aria-hidden>
+                        <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-brand text-xs font-semibold">{i + 1}</span>
+                        {!last && <span className="-mr-5 h-0.5 flex-1 bg-brand" />}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setOpen({ flow, index: i })}
+                        className="mt-3 block w-full overflow-hidden rounded-[1.4rem] border border-line-strong bg-stage"
+                        aria-label={`${s.name}: open with what each thing does`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={screenImage(id)} alt="" width={SCREEN_SIZE.width} height={SCREEN_SIZE.height} loading={f === 0 && i < 2 ? "eager" : "lazy"} decoding="async" className="block h-auto w-full" />
+                      </button>
+                      <h3 className="mt-3 font-semibold">{s.name}</h3>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+            {flow.note && <p className="mt-3 max-w-xl text-sm text-fg-muted">{flow.note}</p>}
+          </Fold>
+        ))}
+      </div>
 
       <dialog
         ref={dialog}

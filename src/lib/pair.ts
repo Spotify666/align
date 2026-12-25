@@ -17,7 +17,7 @@ export const SESSION_MINUTES = 30;
 export const COUNTDOWN_S = 5;
 
 export type Role = "side" | "front";
-export const ROLE_NAME: Record<Role, string> = { side: "Side-on", front: "From the bowler's end" };
+export const ROLE_NAME: Record<Role, string> = { side: "From the side", front: "From the bowler's end" };
 export const otherRole = (r: Role): Role => (r === "side" ? "front" : "side");
 
 export function newCode(random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {

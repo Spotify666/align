@@ -1,7 +1,7 @@
 "use client";
 // Progress: the batter's confirmed shots, measure by measure. What to work on comes first, what is
 // going well is one tap away, and how many shots until their own usual is set. One defence at a
-// time: the two are measured differently and never share a chart.
+// time: the two are measured differently and never share a chart. Under 13: ticks, not charts.
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -9,6 +9,7 @@ import { PageLoading } from "@/components/common/page-loading";
 import type { Baseline } from "@/engine/baseline";
 import { friendlyValue, readingLevel } from "@/engine/summary";
 import type { TargetShot } from "@/engine/types";
+import { ageView } from "@/lib/age-view";
 import { SHOT_NAME, shotOf } from "@/lib/shot-words";
 import { listAnalyses, loadProfile, type StoredAnalysis } from "@/lib/store";
 import { trends, trendShot, type Trend } from "@/lib/trends";
@@ -16,6 +17,7 @@ import { confirmed, usualFrom, USUAL_NEEDS } from "@/lib/usual";
 import { Fold } from "../common/fold";
 import { Pills } from "../common/pills";
 import { TrackKey } from "../report/track";
+import { Ticks } from "./ticks";
 import { TrendChart } from "./trend-chart";
 
 const SHOTS: ReadonlyArray<{ id: TargetShot; label: string }> = [
@@ -24,6 +26,8 @@ const SHOTS: ReadonlyArray<{ id: TargetShot; label: string }> = [
 ];
 const report = (id: string) => `/report/${id}`;
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+/** Charts open at once when nothing needs work; the rest are a tap away. */
+const FIRST = 3;
 
 export function ProgressPage({ example }: { example: { count: number; trends: Trend[] } }) {
   const [all, setAll] = useState<StoredAnalysis[] | null>(null);
@@ -31,6 +35,7 @@ export function ProgressPage({ example }: { example: { count: number; trends: Tr
   const [picked, setPicked] = useState<TargetShot | null>(null);
   const profile = useMemo(() => loadProfile(), []);
   const numbers = readingLevel(profile.ageBand, profile.level) !== "simple";
+  const child = ageView(profile.ageBand) === "child";
 
   useEffect(() => {
     listAnalyses().then(setAll).catch(() => setAll([]));
@@ -56,7 +61,7 @@ export function ProgressPage({ example }: { example: { count: number; trends: Tr
             <p className="text-lg text-fg-muted">An example: {example.count} front-foot defences made by Aline, not yours.</p>
             <button type="button" className="btn btn-ghost" onClick={() => setDemo(false)}>Back to yours</button>
           </div>
-          <Trends lines={example.trends} numbers={numbers} open={null} />
+          {child ? <ChildTrends lines={example.trends} open={null} /> : <Trends lines={example.trends} numbers={numbers} open={null} />}
         </>
       ) : (
         <>
@@ -81,8 +86,8 @@ export function ProgressPage({ example }: { example: { count: number; trends: Tr
             </div>
           ) : (
             <>
-              <Usual n={mine.length} usual={usual} shot={shot} />
-              <Trends key={shot} lines={lines} numbers={numbers} open={report} />
+              {child ? <p className="mt-6 text-lg">{count(mine.length, SHOT_NAME[shot].toLowerCase())} so far.</p> : <Usual n={mine.length} usual={usual} shot={shot} />}
+              {child ? <ChildTrends lines={lines} open={report} /> : <Trends key={shot} lines={lines} numbers={numbers} open={report} />}
             </>
           )}
         </>
@@ -115,9 +120,29 @@ function Usual({ n, usual, shot }: { n: number; usual: Baseline; shot: TargetSho
   );
 }
 
+function ChildTrends({ lines, open }: { lines: Trend[]; open: ((id: string) => string) | null }) {
+  const lists = [
+    ["To work on", lines.filter((t) => t.inRange === false)],
+    ["Going well", lines.filter((t) => t.inRange !== false)],
+  ] as const;
+  return lists.map(([title, ts]) =>
+    ts.length ? (
+      <section key={title} className="mt-10 max-w-xl">
+        <h2 className="display text-2xl sm:text-3xl">{title}</h2>
+        <ul className="mt-2 divide-y divide-line border-y border-line">
+          {ts.map((t) => (
+            <Ticks key={t.id} t={t} open={open} />
+          ))}
+        </ul>
+      </section>
+    ) : null,
+  );
+}
+
 function Trends({ lines, numbers, open }: { lines: Trend[]; numbers: boolean; open: ((id: string) => string) | null }) {
   const work = lines.filter((t) => t.inRange === false);
   const well = lines.filter((t) => t.inRange !== false);
+  const [first, rest] = work.length ? [work, well] : [well.slice(0, FIRST), well.slice(FIRST)];
   const grid = (ts: Trend[]) => (
     <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
       {ts.map((t) => (
@@ -132,12 +157,12 @@ function Trends({ lines, numbers, open }: { lines: Trend[]; numbers: boolean; op
         <div className="mb-6 mt-3">
           <TrackKey usual={lines.some((t) => t.usual)} />
         </div>
-        {grid(work.length ? work : well)}
+        {grid(first)}
       </section>
       <div className="mt-8 border-t border-line">
-        {work.length > 0 && well.length > 0 && (
-          <Fold as="h2" title="Going well" hint={`${count(well.length, "check")} where ${well.length === 1 ? "it" : "they"} should be`}>
-            {grid(well)}
+        {rest.length > 0 && (
+          <Fold as="h2" title={work.length ? "Going well" : "More checks"} hint={`${count(rest.length, "check")} where ${rest.length === 1 ? "it" : "they"} should be`}>
+            {grid(rest)}
           </Fold>
         )}
         {numbers && (
