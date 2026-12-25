@@ -7,6 +7,7 @@
 //   - sideways page scroll
 //   - a control under 44 px (links inside running text are exempt, as WCAG 2.5.8 allows)
 //   - a box to type in or choose from with letters under 16 px (an iPhone zooms the page for one)
+//   - a word drawn in a picture that runs off its left or right edge
 //   - a page error or console error
 //   - more or fewer than one h1
 //   - an internal link that doesn't answer
@@ -111,10 +112,15 @@ const read = () => {
     return e.getBoundingClientRect().height < 44;
   });
   const zooms = [...document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea")].filter((e) => showing(e) && parseFloat(getComputedStyle(e).fontSize) < 16);
+  const cut = [...document.querySelectorAll("svg text")].filter((t) => {
+    const r = t.getBoundingClientRect(), box = t.ownerSVGElement.getBoundingClientRect();
+    return showing(t) && getComputedStyle(t.ownerSVGElement).overflow !== "visible" && (r.left < box.left - 1 || r.right > box.right + 1);
+  });
   return {
     wide: document.documentElement.scrollWidth > innerWidth + 1,
     h1: document.querySelectorAll("h1").length,
     small: small.map((e) => `control under 44 px: ${said(e)} (${Math.round(e.getBoundingClientRect().height)} px)`),
+    cut: cut.map((e) => `a drawn word runs off its picture: ${said(e)}`),
     zooms: zooms.map((e) => `letters under 16 px in a box: ${e.getAttribute("aria-label") || e.name || said(e)}`),
     links: [...document.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute("href").split("#")[0].split("?")[0]),
   };
@@ -179,7 +185,7 @@ try {
       m.links.forEach((l) => links.add(l));
       if (m.wide) say("the page scrolls sideways");
       if (m.h1 !== 1) say(`${m.h1} h1 headings (one expected)`);
-      for (const s of new Set([...m.small, ...m.zooms])) say(s);
+      for (const s of new Set([...m.small, ...m.zooms, ...m.cut])) say(s);
       if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ content: axe });
       const found = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((v) => `${v.id} (${v.impact}, ${v.nodes.length}): ${v.nodes[0].target.join(" ")}`));
       found.forEach(say);

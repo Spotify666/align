@@ -209,6 +209,7 @@ export function LocalReport({ id }: { id: string }) {
       onAnalyseAs={state.remote ? undefined : analyseAs}
       unchosen={state.stored.session?.intended === null}
       printHref={`/report/${id}/print`}
+      canShare={!state.shared}
       modelCheck={check && model ? { name: model.name, applied: check.applied, lines: modelLines(check, model, numbers) } : null}
       modelRow={
         models.length

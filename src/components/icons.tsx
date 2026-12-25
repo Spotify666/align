@@ -26,6 +26,7 @@ export const Pause = (p: P) => (<svg {...base(p)}><path d="M8 5v14M16 5v14" stro
 export const Upload = (p: P) => (<svg {...base(p)}><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></svg>);
 export const Record = (p: P) => (<svg {...base(p)}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" /></svg>);
 export const Lock = (p: P) => (<svg {...base(p)}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>);
+export const Share = (p: P) => (<svg {...base(p)}><circle cx="6" cy="12" r="2.6" /><circle cx="17.5" cy="5.5" r="2.6" /><circle cx="17.5" cy="18.5" r="2.6" /><path d="M8.3 10.7l6.9-3.9M8.3 13.3l6.9 3.9" /></svg>);
 export const Download = (p: P) => (<svg {...base(p)}><path d="M12 4v12M7 11l5 5 5-5" /><path d="M4 20h16" /></svg>);
 export const Trash = (p: P) => (<svg {...base(p)}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>);
 export const Home = (p: P) => (<svg {...base(p)}><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z" /></svg>);

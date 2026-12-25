@@ -30,6 +30,7 @@ import { ComparePanel } from "./compare-panel";
 import { canWatch, EvidenceSection } from "./evidence-section";
 import type { CompareReference, EvidenceViewerHandle } from "./evidence-viewer";
 import { ProgressSection } from "./progress-section";
+import { ShareResult } from "./share-result";
 import { SideBySide } from "./side-by-side";
 import { TechnicalSection, type TechnicalPart } from "./technical-section";
 import { TrainingSection } from "./training-section";
@@ -79,6 +80,8 @@ interface Props {
   unchosen?: boolean;
   /** The printed layout of this report (Save as PDF). */
   printHref: string;
+  /** The batter's own result, to show to someone as a picture. */
+  canShare?: boolean;
 }
 
 const noSubscribe = () => () => {};
@@ -86,7 +89,7 @@ const noSubscribe = () => () => {};
 type SectionId = "model" | "evidence" | "training" | "comparison" | "progress" | "technical";
 
 export function ReportView({
-  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, analysisId, onAnalyseAs, unchosen, printHref, modelCheck, modelRow,
+  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, analysisId, onAnalyseAs, unchosen, printHref, canShare, modelCheck, modelRow,
 }: Props) {
   // The stored result's own sentences, in a reader's words (lib/display-text.ts).
   const p = useMemo(() => forDisplay(stored), [stored]);
@@ -227,13 +230,16 @@ export function ReportView({
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-12 pt-2 sm:px-6 sm:pt-6">
-      <div className="flex min-h-12 items-center justify-between gap-3">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3">
         <Link href={back.href} className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
           <Chevron size={18} className="rotate-180" /> {back.label}
         </Link>
-        <Link href={printHref} prefetch={false} className="inline-flex min-h-12 items-center gap-2 pl-3 text-fg-muted hover:text-fg">
-          <Download size={18} /> PDF
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-2">
+          {canShare && (confirmed || positionGraded(p)) && <ShareResult p={p} obs={obs} age={age} verdict={sum.verdict} lines={lines} />}
+          <Link href={printHref} prefetch={false} className="inline-flex min-h-12 items-center gap-2 pl-2 text-fg-muted hover:text-fg">
+            <Download size={18} /> PDF
+          </Link>
+        </div>
       </div>
 
       {/* The answer, in at most five plain sentences. */}

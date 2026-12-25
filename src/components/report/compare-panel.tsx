@@ -281,7 +281,7 @@ function ShareShot({ analysisId, signature, payload, sharedId, onChange }: { ana
       </div>
     );
   return (
-    <Fold title="Share this shot" hint="Its numbers and a name you choose, never the video">
+    <Fold title="Let other batters compare" hint="Its numbers and a name you choose, never the video">
       <form
         className="flex max-w-md flex-col gap-3 sm:flex-row sm:items-end"
         onSubmit={async (e) => {
@@ -306,7 +306,7 @@ function ShareShot({ analysisId, signature, payload, sharedId, onChange }: { ana
           <span className="font-medium">Name to show</span>
           <input className="field mt-1.5" maxLength={40} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <button className="btn btn-primary" disabled={busy}>
+        <button className="btn btn-ghost" disabled={busy}>
           {busy ? "Sharing…" : "Share"}
         </button>
       </form>

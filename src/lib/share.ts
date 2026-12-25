@@ -27,6 +27,16 @@ export async function shareOrCopy(data: { title?: string; text: string; url?: st
   return copyText([data.text, data.url].filter(Boolean).join("\n"));
 }
 
+/** Hands a file made on this device to the device's own share sheet. Ask `navigator.canShare({ files })` first. */
+export async function shareFile(file: File): Promise<Shared> {
+  try {
+    await navigator.share({ files: [file] });
+    return "shared";
+  } catch (e) {
+    return (e as DOMException)?.name === "AbortError" ? "closed" : "failed";
+  }
+}
+
 /** Hands a file made on this device to the browser to keep. */
 export function saveFile({ name, blob }: { name: string; blob: Blob }) {
   const url = URL.createObjectURL(blob);

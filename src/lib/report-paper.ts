@@ -4,9 +4,10 @@
 // answer and one drill, from 13 the checks in words, an adult every number.
 
 import { plainReading } from "@/engine/plain";
-import { fixSentence, friendlyRange, friendlyValue, plainSummary, type ReadingLevel, type SummaryKind } from "@/engine/summary";
+import { fixSentence, friendlyRange, friendlyValue, plainSummary, type ReadingLevel } from "@/engine/summary";
 import type { AnalysisPayload, Drill, Metric } from "@/engine/types";
 import type { AgeView } from "./age-view";
+import { named } from "./answer-words";
 
 /** The four steps of a drill ladder, easiest first (engine/coaching.ts). */
 export const DRILL_STEP: Record<NonNullable<Drill["level"]>, string> = {
@@ -15,10 +16,6 @@ export const DRILL_STEP: Record<NonNullable<Drill["level"]>, string> = {
   3: "With a partner",
   4: "At speed",
 };
-
-/** The word in front of a summary line, as on the screen. */
-export const LINE_WORD: Record<SummaryKind, string> = { good: "Good", fix: "Fix", tip: "Next", info: "" };
-const REMEMBER = /^Remember:\s*/;
 
 export interface PaperLine {
   word: string;
@@ -82,7 +79,7 @@ export function reportOnPaper(p: AnalysisPayload, opts: { age: AgeView; level: R
     day: new Date(p.created_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }),
     angle: sum.angle.short,
     verdict: sum.verdict,
-    lines: sum.lines.map((l) => (REMEMBER.test(l.text) ? { word: "Remember", text: l.text.replace(REMEMBER, "") } : { word: LINE_WORD[l.kind], text: l.text })),
+    lines: sum.lines.map((l) => ({ word: named(l).word ?? "", text: named(l).text })),
     plan:
       plan && first
         ? {

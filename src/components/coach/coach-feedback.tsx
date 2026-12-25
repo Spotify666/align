@@ -65,7 +65,7 @@ export function CoachFeedback({ analysisId }: { analysisId: string }) {
                 </span>
                 <button
                   type="button"
-                  className={`btn ${t.status === "done" ? "btn-ghost" : "btn-primary"}`}
+                  className="btn btn-ghost"
                   aria-pressed={t.status === "done"}
                   onClick={async () => {
                     setFailed(false);

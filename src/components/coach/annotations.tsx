@@ -113,7 +113,7 @@ export function Annotations({ analysisId, payload, ownerId }: { analysisId: stri
             <span className="text-sm font-semibold">Your note</span>
             <textarea className="field mt-1.5 min-h-24" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} required={kind === "note"} />
           </label>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Sending…" : "Send"}</button>
+          <button className="btn btn-ghost" disabled={busy}>{busy ? "Sending…" : "Send"}</button>
           {failed && <p role="alert" className="text-bad">That wasn&apos;t sent. Check your connection and try again.</p>}
         </form>
       </div>

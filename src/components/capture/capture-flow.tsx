@@ -238,21 +238,19 @@ export function CaptureFlow() {
     abort.current?.abort();
     run.current++;
   }, []);
-  // Fetch the on-device models while the athlete is still choosing a clip: from their first tap
-  // or key on this page (the file picker takes seconds to choose in), not on arrival, so a slow
-  // phone isn't busy compiling models before anything can be pressed (docs/13, Batch 8).
+  // Fetch the on-device models while the athlete is choosing a clip: from the moment a picker or
+  // the phone's camera opens (choosing or filming takes longer than the download). Not on arrival,
+  // so a slow phone isn't busy before anything can be pressed (docs/13, Batch 8), and not on any
+  // other touch: it is 20 MB, which someone only reading or scrolling here shouldn't pay for.
   useEffect(() => {
-    let done = false;
-    const start = () => {
-      if (done) return;
-      done = true;
+    const start = (e: Event) => {
+      if (e.type === "click" && !(e.target instanceof HTMLInputElement && e.target.type === "file")) return;
+      off();
       warmUp();
       visionPool()?.warm();
-      off();
     };
-    const events = ["pointerdown", "keydown", "touchstart"] as const;
-    const off = () => events.forEach((e) => window.removeEventListener(e, start, true));
-    events.forEach((e) => window.addEventListener(e, start, { capture: true, passive: true }));
+    const off = () => (["click", "drop"] as const).forEach((e) => window.removeEventListener(e, start, true));
+    (["click", "drop"] as const).forEach((e) => window.addEventListener(e, start, true));
     return off;
   }, []);
 
