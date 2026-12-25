@@ -29,3 +29,40 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Every page, both themes (accessibility, controls, scroll, errors, links)
         run: npm run check:pages
+
+  # The same pages and flows in the engines people's browsers are made of (iPhones and iPads are all WebKit).
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chrome, webkit, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Chrome's engine
+        if: matrix.engine == 'chrome'
+        run: npx playwright install --with-deps chromium
+      - name: Safari's engine
+        if: matrix.engine == 'webkit'
+        run: sudo apt-get update && sudo apt-get install -y webkit2gtk-driver xvfb gstreamer1.0-libav gstreamer1.0-plugins-good
+      - name: Graphics worked out by the processor
+        if: matrix.engine == 'firefox'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri
+      - name: Every page at five sizes, and every flow
+        run: npm run check:browsers
+        env:
+          ENGINES: ${{ matrix.engine }}
+          SHOTS: shots
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: shots-${{ matrix.engine }}
+          path: shots
+          retention-days: 5

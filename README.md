@@ -1,41 +1,42 @@
-# Align
+# Aline
 
-Cricket shot analysis that confirms the shot before it grades it. Starting with the **front-foot defence**.
+Cricket shot analysis that says which shot was played before it grades it. Today it grades the
+front-foot defence and the back-foot defence, from a phone video or photos, on the device. (The
+repository and its storage keys keep the first name, "align".)
 
-Live: https://align-lab.vercel.app
+Live: https://alynn.vercel.app and https://align-lab.vercel.app
 
 ## How it works
 
-1. Record a front-foot defence side-on, in slow motion.
-2. Align checks the recording, tracks the body on your phone, and asks you to tap the ball and bat on a few frames.
-3. It decides whether it was a defence, a different shot, or not clear enough to say. Only a confirmed defence is measured and scored.
-4. You get one priority, up to two drills, and a PDF.
+1. Film one shot, from the side or from the bowler's end, or upload a clip.
+2. Aline finds the shot, the batter and the camera's position by itself; any of them can be corrected.
+3. It says which shot it was, or that it can't tell. Only a confirmed defence is measured.
+4. The answer: what was good, the one thing to fix, a phrase to remember and a drill, drawn and
+   worded for the batter's age. Everything behind it is there to open.
 
-Video stays on the device unless you choose to save it.
+The video is read in the browser and never uploaded.
 
 ## Develop
 
 ```bash
 npm ci
-npm run dev        # http://localhost:3000
-npm run check      # lint, typecheck, unit tests
-npm run build      # fetches MediaPipe assets, then builds
+npm run dev             # http://localhost:3000
+npm run check           # lint, types, unit tests
+npm run build           # fetches the MediaPipe files, then builds
+npm run check:pages     # every page, both themes, every section, each age (after a build)
+npm run check:browsers  # pages and flows in Chrome's, Safari's and Firefox's engines
+npm run check:load      # 1,000 people arriving at once
 ```
 
-Optional env: `ANTHROPIC_API_KEY` enables the AI rewrite of reports. Supabase URL and publishable key have public defaults in `src/lib/supabase/config.ts`.
+One clip end to end: `node tests/e2e/capture-flow.mjs http://localhost:3000 clip.mp4 out/e2e`
 
-Visual QA: `CHROMIUM_PATH=… node scripts/qa-screens.mjs http://localhost:3000 out/`
-End-to-end: `CHROMIUM_PATH=… node tests/e2e/capture-flow.mjs http://localhost:3000 clip.webm out/e2e`
+Optional env: `ANTHROPIC_API_KEY` lets a report be rewritten in other words. The Supabase address and
+publishable key have public defaults in `src/lib/supabase/config.ts`.
 
-If you change thresholds or metrics in `src/engine/registry.ts`, publish the new registry with a migration: `node scripts/registry-sql.mjs`. A test enforces this.
+A change to a threshold or a measure (`src/engine/registry.ts`) needs its registry published with a
+migration: `node scripts/registry-sql.mjs`. A test enforces this.
 
-## Docs
+## Where to read
 
-| | |
-|---|---|
-| [00 Current-state audit](docs/00-current-state-audit.md) | [06 Content and voice](docs/06-content-voice.md) |
-| [01 PRD](docs/01-prd.md) | [07 Design system](docs/07-design-system.md) |
-| [02 Shot ontology and FFD policy](docs/02-shot-ontology-and-ffd-policy.md) | [08 LLM eval and routing](docs/08-llm-eval-and-routing.md) |
-| [03 Architecture and schema](docs/03-architecture-and-schema.md) | [09 Privacy, retention, consent](docs/09-privacy-retention-consent.md) |
-| [04 Data, annotation, validation](docs/04-data-annotation-validation.md) | [10 Phased plan](docs/10-phased-plan.md) |
-| [05 Sitemap and flows](docs/05-sitemap-and-flows.md) | |
+Start with `CLAUDE.md` (what the owner expects, and a map of the code), then `docs/context.md` (what
+was asked, in the owner's words, and what was done). Each part has its own page in `docs/`.

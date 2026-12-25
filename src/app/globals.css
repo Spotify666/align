@@ -38,9 +38,6 @@
   --warn: #855000;
   --neutral: #4f524e;
   --data: #1d4fc4;
-  --band: var(--ink);
-  --band-fg: var(--paper);
-  --band-muted: rgb(227 234 223 / 0.72);
   --stage: #000000;
   /* Illustrations: the silhouette and its paper (also the accent for tiny highlights). */
   --ill-paper: #e3eadf;
@@ -72,9 +69,6 @@
     --warn: #f0b54a;
     --neutral: #a6ada3;
     --data: #74aaff;
-    --band: var(--ink);
-    --band-fg: var(--paper);
-    --band-muted: rgb(0 0 0 / 0.68);
     --stage: #000000;
     --shadow-card: none;
     --shadow-pop: 0 0 0 1px rgb(227 234 223 / 0.34);
@@ -102,9 +96,6 @@
   --warn: #f0b54a;
   --neutral: #a6ada3;
   --data: #74aaff;
-  --band: var(--ink);
-  --band-fg: var(--paper);
-  --band-muted: rgb(0 0 0 / 0.68);
   --stage: #000000;
   --shadow-card: none;
   --shadow-pop: 0 0 0 1px rgb(227 234 223 / 0.34);
@@ -138,9 +129,6 @@
   --warn: #e0b354;
   --neutral: #a9a59d;
   --data: #b9c6d6;
-  --band: #1a1a1a;
-  --band-fg: #f4f1e8;
-  --band-muted: #a9a59d;
   --stage: #000000;
   --ill-paper: #121212;
   --ill-ink: #f4f1e8;
@@ -169,9 +157,6 @@
   --warn: #855000;
   --neutral: #4f524e;
   --data: #3a5a80;
-  --band: #050505;
-  --band-fg: #f4f1e8;
-  --band-muted: #c9c5bb;
   --ill-paper: #f4f1e8;
   --ill-ink: #050505;
   --shadow-pop: 0 0 0 1px #8a8983;
@@ -205,9 +190,6 @@
   --color-warn: var(--warn);
   --color-neutral: var(--neutral);
   --color-data: var(--data);
-  --color-band: var(--band);
-  --color-band-fg: var(--band-fg);
-  --color-band-muted: var(--band-muted);
   --color-stage: var(--stage);
 
   --font-display: var(--font-archivo), var(--font-geist), system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -443,10 +425,6 @@
     outline: none;
     border-color: var(--brand);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent);
-  }
-  .band {
-    background: var(--band);
-    color: var(--band-fg);
   }
 }
 

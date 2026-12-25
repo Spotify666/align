@@ -27,7 +27,7 @@ shot (aline.motion-shot/1) ─┘   (src/lib/motion)   └─► quality measure
 | Views | `src/lib/motion/view.ts` | Filmed camera, side-on, bowler's end, turned round. Turning round only when the take saw depth (`canOrbit`). |
 | Takes | `public/motion/takes/*.json`, made by `node scripts/motion/takes.mjs` (`scripts/motion/takes.ts`) | The owner's traced side-on front-foot defence; generated balls seen by the generator's two calibrated cameras (`FIXTURE_CAMERAS`), with truth. |
 | Shots | `public/motion/shots/*.json` | Front- and back-foot defence, drive, cut, pull. |
-| Inspector | `/models/motion`, `components/model/motion-inspector.tsx` | Any take, played or stepped at full, half or quarter speed, from any view it supports, close-ups of hands and feet, overlays (elbow bend planes, forearm axes and palms, grip anchors, foot states), before and after, and the measures of both. |
+| Inspector ("Shots in motion" in the app) | `/models/motion`, `components/model/motion-inspector.tsx` | Any take, played or stepped at full, half or quarter speed, from any view it supports, close-ups of hands and feet, overlays (elbow bend planes, forearm axes and palms, grip anchors, foot states; all off until switched on), before and after, and the measures of both. |
 | Report and sheets | `node scripts/motion/report.mjs`, `node scripts/motion/sheets.mjs` | The table below; the contact sheets in `docs/motion/`. |
 
 ## Coordinate systems

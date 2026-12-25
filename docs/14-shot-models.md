@@ -90,6 +90,16 @@ report.
   defence (7 of 12), back-foot defence from the bowler's end (5 of 7).
 - No file of the analysis reads the model; the 156 golden results are unchanged.
 
+## Calmer, and in kit throughout (2026-12-25)
+
+- The page and the editor follow the rest of the app: a model is one row; the editor shows the figure,
+  the moment and the view first, and the rest in closed rows ("Figure and bat", "Type a joint's
+  place", "What this pose measures", "How close a clip must be", "As text"). Side, Front and 3D sit
+  in one row on a phone.
+- The same batter in kit is drawn in reports (docs/13, "Every age"): one cloth, one set of proportions
+  (`src/lib/mannequin.ts`), posed there from the batter's own tracked joints, never from a model.
+- Whole shots in motion have their own page, "Shots in motion" (`/models/motion`).
+
 ## Limits, said plainly
 
 - The start is one real batter (the owner, right-handed) at one ball: a starting point, not a

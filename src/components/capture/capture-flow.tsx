@@ -925,7 +925,7 @@ export function CaptureFlow() {
         times.splice(s1);
         times.splice(0, s0);
         seen = out.body.filter((b) => bodyBox(b)).length;
-        note = " · camera cut skipped";
+        note = ". A camera cut was skipped";
         out.trimmed = true;
       }
       // Camera position and batting hand from every tracked frame of the batter, not the two
@@ -1261,7 +1261,7 @@ export function CaptureFlow() {
       {/* Rendered but invisible: browsers only report displayed frames for a video that is laid out. */}
       <video ref={bindVideo} muted playsInline preload="auto" aria-hidden className="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0" />
       <div className={`mx-auto px-4 py-6 sm:px-6 sm:py-10 ${phase === "add" || phase === "working" ? "max-w-xl" : "max-w-3xl"}`}>
-        <div key={phase} ref={stepBox} tabIndex={-1} className="page-in space-y-6 outline-none">
+        <div key={phase} data-step={phase} ref={stepBox} tabIndex={-1} className="page-in space-y-6 outline-none">
             {phase === "add" && (
               <AddScreen
                 profile={profile}

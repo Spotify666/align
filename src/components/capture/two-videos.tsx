@@ -139,8 +139,8 @@ function SlotCard({ slot, file, onPick }: { slot: Slot; file: File | null; onPic
       {file ? (
         <span className="min-w-0 px-0.5 text-xs">
           <span className="block truncate font-medium">{file.name}</span>
-          <span className="text-fg-muted">
-            {length ? `${length} · ` : ""}
+          <span className="flex justify-between gap-2 text-fg-muted">
+            {length && <span>{length}</span>}
             <span className="underline underline-offset-2">Change</span>
           </span>
         </span>
@@ -338,7 +338,7 @@ export function TwoVideoStrip({ run }: { run: TwoRun }) {
             <span className="min-w-0 text-xs">
               <span className="block font-semibold">Video {n}</span>
               <span className="block truncate text-fg-muted">{f.name}</span>
-              <span className={`block ${state === "now" ? "font-medium" : "text-fg-subtle"}`}>{state === "now" ? "Checking now" : state === "done" ? `Done${angle ? ` · ${angle}` : ""}` : "Next"}</span>
+              <span className={`block ${state === "now" ? "font-medium" : "text-fg-subtle"}`}>{state === "now" ? "Checking now" : state === "done" ? `Done${angle ? `, ${angle}` : ""}` : "Next"}</span>
             </span>
           </li>
         );

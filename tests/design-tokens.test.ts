@@ -37,7 +37,6 @@ const PAIRS: Array<[string, string]> = [
   ["fg-subtle", "bg"], ["fg-subtle", "surface"], ["fg-subtle", "raised"],
   ["brand", "bg"], ["brand", "surface"], ["brand-fg", "brand"], ["brand-fg", "brand-hover"],
   ["ok", "bg"], ["bad", "bg"], ["warn", "bg"], ["ok", "surface"], ["bad", "surface"], ["warn", "surface"],
-  ["band-fg", "band"], ["band-muted", "band"],
 ];
 
 describe.each([["dark", dark], ["daylight", light]] as const)("design tokens, %s", (_name, tokens) => {

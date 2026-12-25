@@ -1,38 +1,50 @@
 # 07 · Design system
 
-Live reference: `/design-system`. Source: `src/app/globals.css`.
+Rewritten 2026-12-25. Live, with every piece to try: `/design-system`. Source: `src/app/globals.css`
+under `:root[data-ui="2"]`. Why it looks like this: docs/13, sections 4 and 16.
 
 ## Themes
 
-Light is the default. Dark follows the OS, or the user's choice (stored in `localStorage["align.theme"]`, applied before paint). The media **stage** (video, overlays, 3D) is always dark so tracked colours read the same in both themes.
+Dark by default; daylight for outdoors and paper, chosen in the menu and remembered
+(`src/lib/theme.ts`, applied before the first paint). The picture stage stays dark in both.
 
-## Colour tokens
+## Colour
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `bg` | #f7f7f5 | #0b0d0f | page |
-| `surface` | #ffffff | #121518 | cards |
-| `sunken` | #efeeea | #0e1113 | tracks, segmented controls |
-| `line` / `line-strong` | #e4e2dc / #cfccc4 | #23282d / #353c43 | borders |
-| `fg` / `fg-muted` / `fg-subtle` | #121417 / #4a5058 / #676d75 | #f2f2ef / #b4bac1 / #8d949c | text |
-| `brand` | #0f6e4f | #3dbd8a | primary action, contact |
-| `ok` / `bad` / `warn` / `neutral` | #11795a / #c1342a / #9a5b00 / #5b6470 | #47c38f / #f2675c / #f0b54a / #9ba5b0 | status only |
-| `data` | #2563eb | #74aaff | measurements, baseline |
+| Token | Dark | Use |
+|---|---|---|
+| `bg` | #050505 | The page |
+| `surface`, `raised` | #121212, #1a1a1a | Sheets; controls |
+| `fg` | #f4f1e8 | Text |
+| `fg-muted`, `fg-subtle` | #c9c5bb, #a9a59d | Second and third text |
+| `brand` | #ff6a00 | The line, the moment looked at, the one main button; never a surface |
+| `ok`, `bad`, `warn` | | State, always with a word or a mark |
 
-All text tokens meet WCAG AA (≥ 4.5:1) on `bg` and `surface` in both themes. Status colours always come with an icon and a word.
+Every text pair is at least 4.5:1 and every control's edge at least 3:1, in both themes
+(`tests/design-tokens.test.ts`). Windows' contrast themes keep what is chosen and what is focused.
 
 ## Type
 
-Geist for text and display (tabular numerals for values); Geist Mono for hashes only. Display headings use −0.035em tracking.
+Archivo for headlines, Geist for text, its own even figures for numbers. Sentence case.
 
-## Components
+## Pieces (`components/common`)
 
-`.card`, `.btn` (`-primary`, `-ghost`, `-quiet`), `.chip`, `.field`, `.eyebrow`, `.demo-badge`, `.stage`, `.band`. Touch targets ≥ 36 px (44 px for primary actions).
+| Piece | For |
+|---|---|
+| `Fold` | One closed row: a name, a few words on what is inside, the rest when asked |
+| `Pills` | One choice out of a few |
+| `Hold` | A short line whose full text opens in the sheet, on a tap or a long press |
+| `MomentLine` | The shot's moments on one line; `Scrub` for any frame |
+| `AskFirst` | A second question before something can't be undone |
+| `.btn` (`-primary`, `-ghost`, `-quiet`, `-lg`), `.field`, `.panel`, `.stage`, `.hold-sheet` | Buttons, boxes to fill, the frame round a picture, the sheet |
 
-## Motion
+A new pattern for a job one of these does is a defect. Rows between thin rules, not boxes in boxes.
 
-`motion/react` with `MotionConfig reducedMotion="user"`. Page fade, reveal on scroll, shared-layout nav pill and tab dot, step transitions in capture. Durations 150–300 ms, ease `[0.2, 0.8, 0.2, 1]`.
+## Sizes
 
-## Layout
+Phone first, from 320 px; `wide:` from a laptop or a phone on its side; `low:` for a short screen.
+Every control is at least 44 px. Text at twice its size wraps and is never cut (`check:pages`).
 
-Safe-area insets on all edges, bottom tab bar on phones, no horizontal scroll at 320 px. `scripts/qa-screens.mjs` checks overlap and overflow on phone, landscape, tablet and desktop in both themes.
+## Movement
+
+Only what a person moves, plus one still-first figure on the landing and one on Home. Nothing draws
+off-screen, in a hidden tab, once left alone, or when less movement is asked for.

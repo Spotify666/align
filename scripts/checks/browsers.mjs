@@ -2,10 +2,11 @@
 // engines people's browsers are made of: Chrome's (Android, Windows, Mac), Safari's (WebKit: every
 // iPhone and iPad, and Macs) and Firefox's (Gecko).
 //   npm run build && npm run check:browsers     ENGINES=chrome,webkit,firefox  FLOWS="report|clip"  PAGES=/a,/b  BASE=http://…
-// Fails (exit 1) on a page error, sideways page scroll, a control off the side of the screen, not
-// exactly one h1, or a flow that doesn't end where it should. An engine that isn't installed is
-// said, not passed: see webdriver.mjs for what each needs. These are the engines, not the devices:
-// a real iPhone's camera, share sheet and memory are not in this check.
+// Fails (exit 1) on a page error, sideways page scroll, a control off the side of the screen, words
+// lying over other words, not exactly one h1, or a flow that doesn't end where it should. An engine
+// that isn't installed is said, not passed (and fails when ENGINES asked for it by name): see
+// webdriver.mjs for what each needs. These are the engines, not the devices: a real iPhone's camera,
+// share sheet and memory are not in this check.
 //
 // The app is opened through a small server of this script's own, in a frame of each size (a desktop
 // browser's window won't go as narrow as a phone). It adds two things to every page: a note of
@@ -71,7 +72,12 @@ const problems = [];
 
 async function check(engine) {
   const b = await launch(engine).catch((e) => ({ failed: e.message }));
-  if (!b || b.failed) return console.log(`${engine}: not run (${b?.failed ?? "not installed on this machine"})`);
+  if (!b || b.failed) {
+    const why = `${engine}: not run (${b?.failed ?? "not installed on this machine"})`;
+    // Asked for by name, not being there is a problem; otherwise it is only said.
+    if (process.env.ENGINES) problems.push(why);
+    return console.log(why);
+  }
   const say = (what) => problems.push(`${b.name}: ${what}`);
   const ok = (yes, what) => {
     if (!yes) say(what);
@@ -178,10 +184,32 @@ async function check(engine) {
               return r.right > innerWidth + 1 || r.left < -1;
             })
             .map((e) => (e.innerText || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 30));
-          return { wide, off, h1: document.querySelectorAll("h1").length };
+          // Words lying over other words: each run of text by its own lines, not by its box.
+          const lines = [];
+          const walk = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
+          for (let t; (t = walk.nextNode()); ) {
+            const e = t.parentElement;
+            if (t.data.trim().length < 2 || e.closest(".sr-only, svg, canvas, [aria-hidden=true]")) continue;
+            const s = getComputedStyle(e);
+            if (s.visibility === "hidden" || s.opacity === "0") continue;
+            const range = document.createRange();
+            range.selectNodeContents(t);
+            for (const r of range.getClientRects()) if (r.width > 6 && r.height > 6) lines.push({ t, r });
+          }
+          lines.sort((a, b) => a.r.top - b.r.top);
+          const over = [];
+          for (let i = 0; i < lines.length && over.length < 3; i++)
+            for (let j = i + 1; j < lines.length && lines[j].r.top < lines[i].r.bottom; j++) {
+              const a = lines[i], c = lines[j];
+              if (a.t === c.t) continue;
+              const x = Math.min(a.r.right, c.r.right) - Math.max(a.r.left, c.r.left), y = Math.min(a.r.bottom, c.r.bottom) - Math.max(a.r.top, c.r.top);
+              if (x > 6 && y > Math.min(a.r.height, c.r.height) * 0.45) over.push(`"${a.t.data.trim().slice(0, 24)}" and "${c.t.data.trim().slice(0, 24)}"`);
+            }
+          return { wide, off, over, h1: document.querySelectorAll("h1").length };
         });
         if (m.wide > 1) say(`${path} at ${w}×${h}: scrolls sideways by ${m.wide} px`);
         if (m.off.length) say(`${path} at ${w}×${h}: off the side: ${m.off.slice(0, 3).join(", ")}`);
+        if (m.over.length) say(`${path} at ${w}×${h}: words over words: ${m.over.join("; ")}`);
         if (m.h1 !== 1) say(`${path} at ${w}×${h}: ${m.h1} h1 headings`);
       }
       await errors(path);

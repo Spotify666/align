@@ -3,6 +3,57 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"
+
+> the site feels info heavy. try to remove the noise and test all flows where 1000 users at once
+> come and try. same app should feel applicable for all age groups. do not wait for permissions, go
+> ahead, fix and deploy on production. make sure the app performs alike a real world example already
+> out there in other countries. the premiumness, the elegance of app should feel like a great product
+> experience for the user
+
+> check all flows and fix if you find any gaps, work on fixes. if you feel any enhancements can be
+> made go with it
+
+> functioning should be smooth for any device, it should work for ios, android, mac, windows, etc.
+
+> Still in your preview I see too much dissection. It should be based on w.r.t age group so visual
+> feed is appropriate
+
+Done (docs/13, "Every age, and less of everything"):
+- **Less**: words on arrival, all pages together, 5,978 → 3,238; the controls 440 → 252; the height
+  77 → 48 phone screens. One orange button a screen; the rest in closed rows; a tap opens what used
+  to need a long press.
+- **By age**: what a report draws and lists follows the age group. Under 13: the batter, one ring, an
+  arrow, one drill, no numbers. 13 to 18: the line too. Adults: numbers, and the points, balance and
+  path to switch on. The result never changes. The lines, points and angles that used to lie over
+  every picture are gone unless an adult asks for them.
+- **A batter, not a skeleton**: without the clip open, a report shows the batter in kit, posed from
+  their own tracked joints (never a mirrored one), moving as they did.
+- **New**: "Share" (a picture of the result, made on the device, no photo or name in it); a one-page
+  report for a child; ticks instead of charts on a child's Progress; a coach's "Answer this shot";
+  "Download my data"; the picture a link to the site shows.
+- **1,000 at once**, on local copies: 31,100 requests, none refused; the database's last person waits
+  2.5 s at most. A coach's workspace would have kept the last one waiting 10 s: fixed.
+- **Every device**: every page and flow in Chrome's, Safari's and Firefox's engines at five sizes,
+  letters at twice their size, Windows' contrast themes, private windows. What each broke on is
+  fixed (docs/13).
+- **Found and fixed on the way**: a stray touch on "Check your shot" downloaded 20 MB; filmed from the
+  bowler's end with the bat marked, a straight bat was told to lean more, which can't be seen from
+  there (engine 0.9.1, docs/12; no verdict changes); a back-foot defence had no "your usual"; the
+  second phone showed the check number too late to help; visits were said to be kept 180 days and
+  nothing removed them (now a daily job).
+- The screen map and its PDF show today's app: 11 flows, 53 screens.
+
+What the code can't change, for the owner to decide:
+- **Hosting is on free plans.** Vercel pauses the site for the month after 100 GB or a million
+  requests: about 5,000 new people a month, since each first check downloads about 20 MB. A paid plan
+  before a big launch.
+- Sign-in emails: two an hour for everyone together until a mail sender (SMTP) is set up in Supabase.
+
+Not verified: real iPhones, Android phones, Macs or PCs (their engines were used, not the devices); a
+screen reader's speech; the live site under load; a real clip (none in the session; the engine's only
+change is above).
+
 ## 2026-11-17 · "the site is text heavy… long press… on a shorter version… keep it simple"
 
 - Every page now shows a short version; the full text opens on a long press (a mouse click or
@@ -78,7 +129,7 @@ defence." With a picture of joints drawn over a sprinter, with a 3D switch and a
 ## 2026-11-14 · "Start and finish": Batch 8, hardening
 
 - Asked "What's hardening?", then "Start and finish". Done: the check screen no longer
-  downloads the pose models on arrival (0.6 MB instead of 10 MB; they load on the first tap);
+  downloads the pose models on arrival (0.6 MB instead of 10 MB; they load when a video or photo is being chosen);
   nothing moves while a page loads; every button and link is big enough for a thumb; the
   Science and Guide pages are short, with the long parts behind "+"; two fonts and the old
   /home intro removed; no accessibility faults found on 15 pages in either theme; the
