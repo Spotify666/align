@@ -33,8 +33,8 @@ export function ShotScores({ probs }: { probs: Record<ShotClass, number> }) {
 // What a screen reader hears for each check (the stored status is an internal word).
 const CHECK_SPOKEN: Record<QualityCheck["status"], string> = { pass: "passed", warn: "a note", fail: "failed", not_applicable: "not checked" };
 
-/** The checks made on a recording: what was looked at, what was found, and what would fix it. */
-export function CaptureChecklist({ checks, compact = false }: { checks: QualityCheck[]; compact?: boolean }) {
+/** The checks made on a recording: what was looked at, what was found (`values`: the reading itself), and what would fix it. */
+export function CaptureChecklist({ checks, values = true }: { checks: QualityCheck[]; values?: boolean }) {
   return (
     <ul className="divide-y divide-line" aria-label="Checks on the recording">
       {checks.map((c) => {
@@ -50,9 +50,9 @@ export function CaptureChecklist({ checks, compact = false }: { checks: QualityC
                 <span className="font-medium">
                   {c.label} <span className="sr-only">: {CHECK_SPOKEN[c.status]}</span>
                 </span>
-                <span className="num text-sm text-fg-muted">{c.value}</span>
+                {values && <span className="num text-sm text-fg-muted">{c.value}</span>}
               </div>
-              {!compact && c.correction && <p className="mt-0.5 text-sm text-fg-muted">{c.correction}</p>}
+              {c.correction && <p className="mt-0.5 text-sm text-fg-muted">{c.correction}</p>}
             </div>
           </li>
         );

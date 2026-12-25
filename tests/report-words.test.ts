@@ -14,6 +14,7 @@ import { levelFromReading, present } from "@/engine/present";
 import { METRICS } from "@/engine/registry";
 import { buildResult } from "@/engine/result";
 import { friendlyRange, friendlyValue, type ReadingLevel } from "@/engine/summary";
+import type { AgeView } from "@/lib/age-view";
 import { SAMPLE_ORDER, sampleWithBaseline } from "@/lib/demo";
 import { forDisplay, PLAIN } from "@/lib/display-text";
 import { MEANS } from "@/lib/measure-words";
@@ -26,6 +27,9 @@ import { EVENT_LABEL, foundBy } from "@/lib/viz";
 // A closed part draws nothing until it is opened: here every one is open.
 vi.mock("@/components/report/part", () => ({ Part: ({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) => h("section", null, title, " ", hint, " ", children) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+
+/** Everyone a report is written for: an age group, and how plainly they read. */
+const READERS: ReadonlyArray<readonly [AgeView, ReadingLevel]> = [["child", "simple"], ["teen", "simple"], ["teen", "plain"], ["teen", "detailed"], ["adult", "simple"], ["adult", "plain"], ["adult", "detailed"]];
 
 const ALL = [...METRICS, ...FRONTAL_METRICS, ...BFD_METRICS];
 const MINUS = /(^|[\s(>])[-−]\d/;
@@ -56,16 +60,16 @@ describe("every word of a sample report", () => {
       const nothing = () => {};
       const found = new Set<string>();
       const around = (words: string, i: number) => `…${words.slice(Math.max(0, i - 50), i + 60)}…`;
-      for (const level of ["simple", "plain", "detailed"] as ReadingLevel[]) {
+      for (const [age, level] of READERS) {
         const model = present(p, levelFromReading(level), []);
         const shown: Record<string, string> = {
           answer: text(h(ReportView, { payload: s.payload, obs: s.obs, back: { href: "/sample", label: "Sample reports" }, printHref: "/" })),
-          evidence: text(h(EvidenceSection, { p, obs: s.obs, result, model, level, viewer: { current: null }, reference: s.reference, onSeek: nothing, onMore: nothing })),
-          training: text(h(TrainingSection, { p, obs: s.obs, level, recordHref: "/check" })),
+          evidence: text(h(EvidenceSection, { p, obs: s.obs, result, model, level, age, viewer: { current: null }, reference: s.reference, onSeek: nothing, onMore: nothing })),
+          training: text(h(TrainingSection, { p, obs: s.obs, level, age, recordHref: "/check" })),
           comparison: text(h(ComparePanel, { payload: p, fps: s.obs.media.fps, numbers: level !== "simple" })),
           progress: text(h(ProgressSection, { baseline: s.comparisons, metrics: p.metrics, numbers: level !== "simple" })),
           technical: text(h(TechnicalSection, { p, stored: s.payload, obs: s.obs, result, baseline: s.comparisons, onSeek: nothing })),
-          paper: text(JSON.stringify(reportOnPaper(p, { level, mediaKind: s.obs.media.kind }), (_, v) => (v === null || typeof v === "boolean" ? undefined : v)).replaceAll('"', " ")),
+          paper: text(JSON.stringify(reportOnPaper(p, { age, level, mediaKind: s.obs.media.kind }), (_, v) => (v === null || typeof v === "boolean" ? undefined : v)).replaceAll('"', " ")),
         };
         for (const [part, words] of Object.entries(shown)) {
           for (const re of [MINUS, MS]) if (re.test(words)) found.add(`${part}: ${around(words, words.search(re))}`);
@@ -73,6 +77,11 @@ describe("every word of a sample report", () => {
         }
         // The simplest level has no numbers in its checks.
         if (level === "simple") expect(shown.progress).not.toMatch(/\d%/);
+        // Under 13: a picture and a drill, never a list of checks to read.
+        if (age === "child") {
+          for (const part of ["evidence", "training", "paper"]) expect(shown[part], part).not.toMatch(/Your checks|% of your height|\d°/);
+          expect(reportOnPaper(p, { age, level, mediaKind: s.obs.media.kind }).checks).toEqual([]);
+        }
       }
       expect([...found]).toEqual([]);
     });

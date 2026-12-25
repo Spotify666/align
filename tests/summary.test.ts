@@ -104,15 +104,19 @@ describe("the plain summary", () => {
   });
 });
 
-// The analysis level the batter chooses decides the wording; age only stands in when none is chosen.
+// The analysis level the batter chooses decides the wording; age stands in when none is chosen, and under 13 always decides.
 import { readingLevel as wordingFor } from "@/engine/summary";
 import { ANALYSIS_LEVELS, BODY_MEASUREMENTS, DEFAULT_PROFILE, FOCUS_AREAS } from "@/lib/store";
 
 describe("analysis level", () => {
-  it("decides the wording when chosen, whatever the age", () => {
+  it("decides the wording when chosen, for everyone but the under 13s", () => {
     expect(wordingFor("adult", "beginner")).toBe("simple");
-    expect(wordingFor("u13", "professional")).toBe("detailed");
+    expect(wordingFor("13_15", "professional")).toBe("detailed");
     expect(wordingFor(null, "amateur")).toBe("plain");
+  });
+
+  it("is always the plainest under 13, whatever level is chosen", () => {
+    for (const { id } of ANALYSIS_LEVELS) expect(wordingFor("u13", id)).toBe("simple");
   });
 
   it("falls back to the age band when no level is chosen, exactly as before", () => {

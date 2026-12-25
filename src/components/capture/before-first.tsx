@@ -15,7 +15,7 @@ export function AgeChoice({ value, onChange, mine }: { value: LocalProfile["ageB
   return (
     <Pills
       label={mine ? "Your age" : "Age"}
-      hint={mine ? "(so the words suit you)" : "(so the words suit them)"}
+      hint={mine ? "(so the pictures and words suit you)" : "(so the pictures and words suit them)"}
       options={[...AGE_BANDS, { id: "none", label: "Rather not say" } as const]}
       value={value ?? "none"}
       onChange={(id) => onChange(id === "none" ? null : id)}

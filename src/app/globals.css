@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Side by side: a laptop, or a phone held sideways (too low for one thing under another). */
+@custom-variant wide {
+  @media (min-width: 64rem), (min-width: 40rem) and (max-height: 32rem) {
+    @slot;
+  }
+}
+@custom-variant low (@media (max-height: 32rem));
+
 /*
   Aline design tokens: two tones, flat. Black ink on sage-cream paper (#000 on #E3EADF) in
   the light theme; the same pair inverted in the dark theme. No gradients, no shadows, no
@@ -37,8 +45,6 @@
   /* Illustrations: the silhouette and its paper (also the accent for tiny highlights). */
   --ill-paper: #e3eadf;
   --ill-ink: #000000;
-  --ill-chalk: #000000;
-  --ill-accent: #ededed;
   --shadow-card: none;
   --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.3);
   color-scheme: light;
@@ -137,8 +143,6 @@
   --stage: #000000;
   --ill-paper: #121212;
   --ill-ink: #f4f1e8;
-  --ill-chalk: #f4f1e8;
-  --ill-accent: #2a2a28;
   --shadow-card: none;
   --shadow-pop: 0 0 0 1px #4a4944;
   color-scheme: dark;
@@ -168,8 +172,6 @@
   --band-muted: #c9c5bb;
   --ill-paper: #f4f1e8;
   --ill-ink: #050505;
-  --ill-chalk: #050505;
-  --ill-accent: #dedacd;
   --shadow-pop: 0 0 0 1px rgb(5 5 5 / 0.36);
   color-scheme: light;
 }
@@ -214,7 +216,6 @@
   html {
     background: var(--bg);
     -webkit-text-size-adjust: 100%;
-    scroll-behavior: smooth;
   }
   body {
     /* Notches and rounded corners in landscape and installed (standalone) mode. */
@@ -268,16 +269,6 @@
 }
 
 @layer components {
-  /* An illustrated lesson chapter: paper illustration framed in a card. */
-  .lesson-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: 20px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-  }
   .display {
     font-family: var(--font-display);
     font-weight: 600;
@@ -287,23 +278,6 @@
   .num {
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.01em;
-  }
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: var(--shadow-card);
-  }
-  .card-hover {
-    transition:
-      transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
-      box-shadow 0.18s ease,
-      border-color 0.18s ease;
-  }
-  @media (hover: hover) {
-    .card-hover:hover {
-      border-color: var(--fg);
-    }
   }
   .stage {
     background: var(--stage);
@@ -449,17 +423,9 @@
     background: var(--band);
     color: var(--band-fg);
   }
-  .band .card {
-    background: color-mix(in srgb, var(--band-fg) 4%, var(--band));
-    border-color: color-mix(in srgb, var(--band-fg) 12%, transparent);
-    box-shadow: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {
@@ -650,20 +616,13 @@
   }
 }
 
-/* Evidence timeline: motion only to show what changed (the picked marker, its explanation). */
-@keyframes tl-pulse {
-  0% { transform: translate(-50%, -50%) scaleY(1); }
-  45% { transform: translate(-50%, -50%) scaleY(1.7); }
-  100% { transform: translate(-50%, -50%) scaleY(1); }
-}
+/* The words under a picked moment change with a short fade; still under reduced motion. */
 @keyframes tl-in {
   from { opacity: 0; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
 }
-.tl-pulse { animation: tl-pulse 220ms ease-out; }
 .tl-in { animation: tl-in 140ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .tl-pulse,
   .tl-in {
     animation: none !important;
   }
@@ -691,9 +650,6 @@
   letter-spacing: -0.03em;
   line-height: 1.06;
 }
-:root[data-ui="2"] .card {
-  border-radius: 16px;
-}
 /* Controls are pills; things that hold content are rounded panels. */
 :root[data-ui="2"] .btn {
   border-radius: 999px;
@@ -718,6 +674,18 @@
 .batter-figure canvas,
 .batter-figure svg {
   pointer-events: none;
+}
+/* The landing's batter takes the height that is left, so the button stays on the first screen of any
+   phone, held either way. */
+@media (max-width: 63.99rem) {
+  .batter-figure > div {
+    max-width: calc(max(100svh - 24.25rem, 8rem) * var(--ar));
+  }
+}
+@media (min-width: 40rem) and (max-height: 32rem) {
+  .batter-figure > div {
+    max-width: calc(max(100svh - 11.5rem, 9rem) * var(--ar));
+  }
 }
 /* The printed report (Save as PDF): A4, nothing but the report, sections kept whole. */
 @media print {

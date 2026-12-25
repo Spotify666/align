@@ -1,189 +1,48 @@
 "use client";
-// The report on paper: the answer, three moments of the clip with the line and what to fix drawn
-// on them, the drills, every check and what it can't say. "Download PDF" makes a file on the
-// device, the same on any phone or computer; "Print" uses the browser's own print screen.
+// The report on paper: the answer, the one thing to fix in two pictures (you, and the same moment
+// played right) with its drill, the shot at its three moments, and the checks. As on the screen, the
+// reader's age group decides how much of it there is (lib/age-view.ts). "Download PDF" makes a file
+// on the device, the same on any phone or computer; "Print" uses the browser's own print screen.
 
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { buildScene, semanticToJoint } from "@/engine/scene";
-import { readingLevel, type ReadingLevel } from "@/engine/summary";
-import { J, type AnalysisPayload, type CaptureObservation, type LinePartId } from "@/engine/types";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { plainReading } from "@/engine/plain";
+import type { AnalysisPayload, CaptureObservation } from "@/engine/types";
+import { SHOWN } from "@/lib/age-view";
+import { asFilmed, batterTrack } from "@/lib/batter-track";
 import { forDisplay } from "@/lib/display-text";
-import { reportPdf } from "@/lib/pdf";
-import { saveFile } from "@/lib/share";
+import { reportPdf, type PaperPicture } from "@/lib/pdf";
 import { DRILL_STEP, reportOnPaper } from "@/lib/report-paper";
-import { loadProfile } from "@/lib/store";
-import { batterCrop, BONES, SEEN_MIN, SURE_MIN } from "@/lib/viz";
-import { Chevron, Download } from "../icons";
-import { momentsOf } from "./moments";
+import { saveFile } from "@/lib/share";
+import { fixMark } from "@/lib/shot-mark";
+import type { StoredAnalysis } from "@/lib/store";
+import { batterCrop } from "@/lib/viz";
 import { WholeWords } from "../common/whole-words";
-
-const noSubscribe = () => () => {};
-const PART_NAME: Record<LinePartId, string> = { head: "Head", shoulder: "Front shoulder", knee: "Front knee" };
-const PART_JOINT: Record<LinePartId, "head" | "front_shoulder" | "front_knee"> = { head: "head", shoulder: "front_shoulder", knee: "front_knee" };
-
-const PRIORITY_PART: Record<string, LinePartId> = { line_head: "head", line_shoulder: "shoulder", line_knee: "knee" };
-
-/**
- * The part of the line to mark on the contact frame: only the one the plan asks to fix (so the
- * page and the summary say the same thing), and only while it is out of its range there.
- */
-function toFix(p: AnalysisPayload): { part: LinePartId; words: string } | null {
-  const l = p.line;
-  const part = p.plan ? PRIORITY_PART[p.plan.priority.metricId] : undefined;
-  if (!l || !part || p.analysis_status !== "valid") return null;
-  const v = l.atReference[part];
-  const [lo, hi] = l.bands[part];
-  if (v === null || (v >= lo && v <= hi)) return null;
-  const words = l.axis === "forward" ? (v < lo ? "behind the front foot" : "too far ahead of the front foot") : "out of line";
-  return { part, words };
-}
-
-/**
- * One frame of the clip, printed: the picture kept from the recording (when there is one), the
- * tracked body in thin ink, the line (front foot, front knee, front shoulder, head) in the
- * accent, and on the contact frame a ring and a label on each part of the line out of its range.
- * Drawn once into a canvas; nothing moves.
- */
-function PrintFrame({ obs, frame, image, mark, front, line: withLine, onPicture }: { obs: CaptureObservation; frame: number; image: string | null; mark: { part: LinePartId; words: string } | null; front: "left" | "right"; line: boolean; onPicture: (frame: number, src: string) => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [state, setState] = useState<"drawing" | "photo" | "body">("drawing");
-  // The drawing, kept as a compressed picture: what the page and the PDF show.
-  const [picture, setPicture] = useState<string | null>(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const fr = obs.body[frame] ?? [];
-    const view = batterCrop(fr, obs.media, 4 / 5);
-    if (!view) return;
-    const W = 480;
-    const H = 600;
-    c.width = Math.round(W * 1.5);
-    c.height = Math.round(H * 1.5);
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    ctx.scale(1.5, 1.5);
-    const X = (x: number) => ((x - view.x) / view.w) * W;
-    const Y = (y: number) => ((y - view.y) / view.h) * H;
-    const css = getComputedStyle(c);
-    const ink = css.getPropertyValue("--fg").trim() || "#111";
-    const accent = css.getPropertyValue("--brand").trim() || "#B54700";
-    const paper = css.getPropertyValue("--paper").trim() || "#fff";
-
-    const finish = (photo: boolean) => {
-      // Body: thin ink, dotted where the tracker was unsure.
-      ctx.lineCap = "round";
-      for (const [a, b] of BONES) {
-        const pa = fr[J[a]];
-        const pb = fr[J[b]];
-        if (!pa || !pb) continue;
-        if (Math.min(pa[2], pb[2]) < SEEN_MIN) continue;
-        const low = Math.min(pa[2], pb[2]) < SURE_MIN;
-        ctx.setLineDash(low ? [2, 4] : []);
-        ctx.beginPath();
-        ctx.moveTo(X(pa[0]), Y(pa[1]));
-        ctx.lineTo(X(pb[0]), Y(pb[1]));
-        // Over a picture, white on a thin dark edge: it reads on white pads and on grass.
-        if (photo && !low) {
-          ctx.strokeStyle = "rgba(5,5,5,0.55)";
-          ctx.lineWidth = 4.5;
-          ctx.stroke();
-        }
-        ctx.strokeStyle = photo ? "rgba(255,255,255,0.95)" : ink;
-        ctx.lineWidth = low ? 1.2 : 2;
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      // Without a picture behind it, the head: a body with no head reads as a drawing gone wrong.
-      const head = fr[J.nose];
-      if (!photo && head && head[2] >= SEEN_MIN) {
-        ctx.strokeStyle = ink;
-        ctx.fillStyle = paper;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(X(head[0]), Y(head[1]), 22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      // The line: front foot, front knee, front shoulder, head.
-      const at = (s: "front_ankle" | "front_knee" | "front_shoulder" | "head") => fr[J[semanticToJoint(s, front)]];
-      const line = (["front_ankle", "front_knee", "front_shoulder", "head"] as const).map(at);
-      if (withLine && line.every(Boolean)) {
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        line.forEach((q, i) => (i ? ctx.lineTo(X(q![0]), Y(q![1])) : ctx.moveTo(X(q![0]), Y(q![1]))));
-        ctx.stroke();
-        ctx.fillStyle = accent;
-        for (const q of line) {
-          ctx.beginPath();
-          ctx.arc(X(q![0]), Y(q![1]), 4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      // What to fix, on the part itself: a ring (the words are under the picture, where they can be read).
-      const q = mark ? at(PART_JOINT[mark.part]) : null;
-      if (q) {
-        ctx.strokeStyle = photo ? "#fff" : paper;
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.arc(X(q[0]), Y(q[1]), 32, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 4;
-        ctx.setLineDash([7, 4]);
-        ctx.beginPath();
-        ctx.arc(X(q[0]), Y(q[1]), 32, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      const src = c.toDataURL("image/jpeg", 0.82);
-      setPicture(src);
-      onPicture(frame, src);
-      setState(photo ? "photo" : "body");
-    };
-
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, W, H);
-    if (!image) return finish(false);
-    const img = new Image();
-    img.onload = () => {
-      ctx.drawImage(img, view.x * img.naturalWidth, view.y * img.naturalHeight, view.w * img.naturalWidth, view.h * img.naturalHeight, 0, 0, W, H);
-      finish(true);
-    };
-    img.onerror = () => finish(false);
-    img.src = image;
-  }, [obs, frame, image, mark, front, withLine, onPicture]);
-  return (
-    <>
-      <canvas ref={ref} className="hidden" aria-hidden />
-      {picture ? (
-        // A picture made on this device from the report's own data.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={picture} alt="" className="block aspect-[4/5] w-full rounded-xl border border-line" />
-      ) : (
-        <span className="block aspect-[4/5] w-full rounded-xl border border-line" aria-hidden />
-      )}
-      {state === "drawing" && <span className="sr-only">Drawing…</span>}
-    </>
-  );
-}
+import { Chevron, Download } from "../icons";
+import { momentsOf, type Moment } from "./moments";
+import { ShotStill, TRY_THIS, YouAndRight } from "./shot-picture";
+import { useAgeView } from "./use-age-view";
 
 /** Made from the same stored result as the screen, in the daylight theme, readable in black and white. */
-export function PrintReport({ payload: stored, obs, keyframes, title, backHref, unchosen }: { payload: AnalysisPayload; obs: CaptureObservation; keyframes: Record<number, string>; title?: string; backHref: string; unchosen?: boolean }) {
+export function PrintReport({ payload: stored, obs, keyframes, title, backHref, unchosen, session }: { payload: AnalysisPayload; obs: CaptureObservation; keyframes: Record<number, string>; title?: string; backHref: string; unchosen?: boolean; session?: StoredAnalysis["session"] }) {
   const p = useMemo(() => forDisplay(stored), [stored]);
-  const level = useSyncExternalStore(noSubscribe, () => readingLevel(loadProfile().ageBand, loadProfile().level), () => "plain" as ReadingLevel);
-  const paper = useMemo(() => reportOnPaper(p, { level, mediaKind: obs.media.kind, unchosen }), [p, level, obs.media.kind, unchosen]);
-  const moments = useMemo(() => momentsOf(p, obs), [p, obs]);
-  const mark = useMemo(() => toFix(p), [p]);
-  const front = useMemo(() => buildScene(obs).front, [obs]);
+  const { age, level } = useAgeView({ session, sample: !!stored.demo });
+  const paper = useMemo(() => reportOnPaper(p, { age, level, mediaKind: obs.media.kind, unchosen }), [p, age, level, obs.media.kind, unchosen]);
+  const track = useMemo(() => batterTrack(obs), [obs]);
+  const mark = useMemo(() => fixMark(p, obs), [p, obs]);
+  const fix = p.plan && p.metrics.find((m) => m.id === p.plan!.priority.metricId);
   const photo = p.mode === "posture_screen";
-  const pictures = useRef(new Map<number, string>());
-  const keep = useCallback((frame: number, src: string) => void pictures.current.set(frame, src), []);
-  const [state, setState] = useState<"idle" | "making" | "failed">("idle");
-  const ring = mark ? `The ring: ${PART_NAME[mark.part].toLowerCase()} ${mark.words}` : null;
+  /** The pair says it all to a child; from 13 the shot's moments are there too. */
+  const paired = !!paper.plan && !!mark;
+  const moments = useMemo(() => (p.analysis_status === "capture_failed" || (age === "child" && paired) ? [] : momentsOf(p, obs)), [p, obs, age, paired]);
+  const shown = useMemo(() => ({ ...SHOWN[age], line: SHOWN[age].line && !!p.line }), [age, p.line]);
 
-  // Paper is light: the daylight theme while this page is open (set before the frames draw).
+  // Each picture as it was drawn, for the PDF.
+  const drawn = useRef(new Map<string, string>());
+  const keep = useCallback((name: string, jpeg: string) => void drawn.current.set(name, jpeg), []);
+  const [state, setState] = useState<"idle" | "making" | "failed">("idle");
+
+  // Paper is light: the daylight theme while this page is open (set before the pictures draw).
   useLayoutEffect(() => {
     const root = document.documentElement;
     const was = root.getAttribute("data-theme");
@@ -196,12 +55,9 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
 
   const download = async () => {
     setState("making");
+    const pictures = (names: string[], note?: string): PaperPicture[] => names.flatMap((name, i) => (drawn.current.has(name) ? [{ src: drawn.current.get(name)!, name, note: i === names.length - 1 ? note : undefined }] : []));
     try {
-      const drawn = moments.flatMap((m) => {
-        const src = pictures.current.get(m.frame);
-        return src ? [{ src, name: m.name, note: m.contact && ring ? `${ring}.` : undefined }] : [];
-      });
-      saveFile(await reportPdf(paper, { title, pictures: drawn, sample: p.demo }));
+      saveFile(await reportPdf(paper, { title, moments: pictures(moments.map((m) => m.name)), pair: paired ? pictures(["You", "Try this"], TRY_THIS) : [], sample: p.demo }));
       setState("idle");
     } catch {
       setState("failed");
@@ -248,16 +104,12 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
 
       {moments.length > 0 && (
         <section aria-labelledby="p-moments" className="mt-8">
-          <h2 id="p-moments" className="text-lg font-semibold">{photo ? "Your position" : "Three moments of the shot"}</h2>
+          <h2 id="p-moments" className="text-lg font-semibold">{photo ? "Your position" : "The shot"}</h2>
           <div className={`mt-3 grid gap-3 ${moments.length === 1 ? "max-w-xs" : "grid-cols-3"}`}>
             {moments.map((m) => (
-              <figure key={m.frame} className="print-keep">
-                <PrintFrame obs={obs} frame={m.frame} image={keyframes[m.frame] ?? null} mark={m.contact ? mark : null} front={front} line={!!p.line} onPicture={keep} />
-                <figcaption className="mt-1.5 text-sm">
-                  {!photo && <span className="block font-semibold">{m.name}</span>}
-                  {m.contact && ring && <span className="block text-fg-muted">{ring}.</span>}
-                </figcaption>
-              </figure>
+              <PaperMoment key={m.name} moment={m} obs={obs} track={track} src={keyframes[m.frame]} shown={shown} keep={keep}>
+                {!photo && <span className="font-semibold">{m.name}</span>}
+              </PaperMoment>
             ))}
           </div>
         </section>
@@ -265,13 +117,19 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
 
       {paper.plan && (
         <section aria-labelledby="p-plan" className="mt-8">
-          <h2 id="p-plan" className="text-lg font-semibold">What to work on</h2>
+          <h2 id="p-plan" className="text-lg font-semibold">{paper.plan.heading}</h2>
           <p className="mt-2 font-semibold">{paper.plan.fix}</p>
-          <p className="text-fg-muted">{paper.plan.why}</p>
+          {paper.plan.why && <p className="text-fg-muted">{paper.plan.why}</p>}
+          {paired && (
+            <div className="print-keep mt-3 max-w-md">
+              <YouAndRight p={p} obs={obs} track={track} keyframes={keyframes} mark={mark!} age={age} what={fix ? plainReading(fix) : ""} paper={keep} />
+              <p className="mt-2 text-sm text-fg-muted">{TRY_THIS}</p>
+            </div>
+          )}
           <ol className="mt-4 space-y-4">
-            {[paper.plan.first, ...paper.plan.rest].map((d, i) => (
+            {[paper.plan.first, ...paper.plan.rest].map((d, i, all) => (
               <li key={d.id} className="print-keep">
-                <p className="font-semibold">{i === 0 ? "Start here" : "Then"}: {d.name}</p>
+                <p className="font-semibold">{all.length > 1 && (i === 0 ? "Start here: " : "Then: ")}{d.name}</p>
                 <p className="text-sm">{DRILL_STEP[d.level ?? 3]}. {d.constraint}</p>
                 <p className="text-sm text-fg-muted">
                   {d.dosage}. Done when: {d.passCondition}
@@ -279,31 +137,39 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-sm text-fg-muted">{paper.plan.retest}</p>
+          {paper.plan.retest && <p className="mt-4 text-sm text-fg-muted">{paper.plan.retest}</p>}
         </section>
       )}
 
       {paper.checks.length > 0 && (
         <section aria-labelledby="p-measures" className="mt-8">
           <h2 id="p-measures" className="text-lg font-semibold">{paper.graded ? "Every check" : "What was still seen"}</h2>
-          <table className="mt-2 w-full border-collapse text-sm">
-            <thead>
-              <tr className="text-left text-fg-muted">
-                <th scope="col" className="py-1.5 pr-3 font-normal">Check</th>
-                <th scope="col" className="py-1.5 pr-3 font-normal">You</th>
-                {paper.graded && <th scope="col" className="py-1.5 font-normal">Aim for</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {paper.checks.map((c) => (
-                <tr key={c.id} className="print-keep border-t border-line align-top">
-                  <th scope="row" className={`py-2 pr-3 text-left ${c.off ? "font-semibold" : "font-normal"}`}>{c.off && "Fix: "}{c.reading === "Not marked" ? c.name : c.reading}</th>
-                  <td className="py-2 pr-3">{c.you}</td>
-                  {paper.graded && <td className="py-2 text-fg-muted">{c.aim}</td>}
+          {paper.numbers ? (
+            <table className="mt-2 w-full border-collapse text-sm">
+              <thead>
+                <tr className="text-left text-fg-muted">
+                  <th scope="col" className="py-1.5 pr-3 font-normal">Check</th>
+                  <th scope="col" className="py-1.5 pr-3 font-normal">You</th>
+                  {paper.graded && <th scope="col" className="py-1.5 font-normal">Aim for</th>}
                 </tr>
+              </thead>
+              <tbody>
+                {paper.checks.map((c) => (
+                  <tr key={c.id} className="print-keep border-t border-line align-top">
+                    <th scope="row" className={`py-2 pr-3 text-left ${c.off ? "font-semibold" : "font-normal"}`}>{c.off && "Fix: "}{c.reading === "Not marked" ? c.name : c.reading}</th>
+                    <td className="py-2 pr-3">{c.you}</td>
+                    {paper.graded && <td className="py-2 text-fg-muted">{c.aim}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <ul className="mt-2 columns-2 gap-8 text-sm">
+              {paper.checks.map((c) => (
+                <li key={c.id} className={`break-inside-avoid py-1 ${c.off ? "font-semibold" : ""}`}>{c.off && "Fix: "}{c.reading === "Not marked" ? c.name : c.reading}</li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          )}
         </section>
       )}
 
@@ -314,5 +180,22 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
         <p className="pt-2 text-xs">{paper.version}</p>
       </footer>
     </main>
+  );
+}
+
+/** The batter, large, at one moment of the shot. */
+function PaperMoment({ moment: m, obs, track, src, shown, keep, children }: { moment: Moment; obs: CaptureObservation; track: ReturnType<typeof batterTrack>; src?: string; shown: (typeof SHOWN)["teen"]; keep: (name: string, jpeg: string) => void; children: React.ReactNode }) {
+  const seen = useCallback(
+    (size: { w: number; h: number }) => {
+      const view = batterCrop(obs.body[m.frame], obs.media, size.w / size.h);
+      return view && { view, camera: asFilmed(track, view, size) };
+    },
+    [obs, track, m.frame],
+  );
+  const paper = useCallback((jpeg: string) => keep(m.name, jpeg), [keep, m.name]);
+  return (
+    <ShotStill obs={obs} track={track} frame={m.frame} src={src} seen={seen} shown={shown} label={m.name} paper={paper}>
+      {children}
+    </ShotStill>
   );
 }

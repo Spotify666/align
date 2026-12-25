@@ -101,7 +101,7 @@ export function ProfilePage() {
       <div className="mt-6 space-y-7">
         <HandChoice mine value={p.handedness} onChange={(handedness) => update({ handedness })} />
         <AgeChoice mine value={p.ageBand} onChange={(ageBand) => update({ ageBand })} />
-        <LevelChoice value={p.level} onChange={(level) => update({ level })} />
+        {p.ageBand !== "u13" && <LevelChoice value={p.level} onChange={(level) => update({ level })} />}
         {minor && <p className="border-l-2 border-warn pl-4">Under 18, a parent or guardian agrees before each check, and before a coach is linked.</p>}
       </div>
 

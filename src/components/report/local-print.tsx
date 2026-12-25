@@ -41,5 +41,5 @@ export function LocalPrint({ id }: { id: string }) {
         <Link href="/sessions" className="btn btn-primary btn-lg mt-8">Your shots</Link>
       </main>
     );
-  return <PrintReport payload={state.stored.payload} obs={state.obs} keyframes={state.keyframes} title={["Front-foot defence", "Back-foot defence"].includes(state.stored.title) ? undefined : state.stored.title} backHref={`/report/${id}`} unchosen={state.stored.session?.intended === null} />;
+  return <PrintReport payload={state.stored.payload} obs={state.obs} keyframes={state.keyframes} title={["Front-foot defence", "Back-foot defence"].includes(state.stored.title) ? undefined : state.stored.title} backHref={`/report/${id}`} unchosen={state.stored.session?.intended === null} session={state.stored.session} />;
 }

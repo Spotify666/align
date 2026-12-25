@@ -6,7 +6,7 @@ import { ModelChoice } from "../model/model-choice";
 import { AgeChoice, HandChoice } from "./before-first";
 import { ANALYSIS_LEVELS, FOCUS_AREAS, type FocusAreaId, type LocalProfile } from "@/lib/store";
 
-/** The level a report is written at: the words and how many checks it lists first, never the measurement. */
+/** The level a report is written at: the words and how many checks it lists first, never the measurement. Not asked under 13, whose report is always the plainest. */
 export function LevelChoice({ value, onChange }: { value: LocalProfile["level"]; onChange: (level: NonNullable<LocalProfile["level"]>) => void }) {
   return (
     <div>
@@ -34,7 +34,7 @@ export function AnalysisOptions({ profile, onChange }: { profile: LocalProfile; 
     <>
       <HandChoice value={profile.handedness} onChange={(handedness) => onChange({ ...profile, handedness })} />
       <AgeChoice value={profile.ageBand} onChange={(ageBand) => onChange({ ...profile, ageBand })} />
-      <LevelChoice value={profile.level} onChange={(level) => onChange({ ...profile, level })} />
+      {profile.ageBand !== "u13" && <LevelChoice value={profile.level} onChange={(level) => onChange({ ...profile, level })} />}
       <Fold title="Focus areas" hint={picked.size ? `${picked.size} chosen: your report lists these first` : "What your report lists first"}>
         <ul className="flex flex-wrap gap-2">
           {FOCUS_AREAS.map((a) => (

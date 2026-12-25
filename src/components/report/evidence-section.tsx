@@ -1,13 +1,14 @@
 "use client";
-// Evidence: what was seen. The clip with the batter tracked on it, the checks it gave, and, a tap
-// further, the line drawn, when each part arrived, the ball and each photo. When the shot wasn't
-// confirmed, why comes first.
+// Evidence: what was seen. The clip with the one thing to fix on it, and, from 13 up, the checks it
+// gave. For adults, a tap further: the line measured and when each part arrived, the ball, each
+// photo. When the shot wasn't confirmed, why comes first.
 
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { AnalysisResult } from "@/engine/result";
 import type { ReportModel } from "@/engine/present";
 import type { ReadingLevel } from "@/engine/summary";
 import type { AnalysisPayload, CaptureObservation } from "@/engine/types";
+import type { AgeView } from "@/lib/age-view";
 import { backFootTitle, BackFootPanel, BackFootTiming, hasBackFootBase } from "./back-foot-panel";
 import { Checks, DefinitionChecks } from "./checks";
 import { Delivery, deliveryTitle, PhotoSet } from "./delivery";
@@ -16,14 +17,19 @@ import { LinePanel, LineTiming, lineTitle } from "./line-panel";
 import { CaptureChecklist } from "./panels";
 import { Part } from "./part";
 
+/** A clip Aline couldn't read is watched only as it was filmed: a batter drawn from it would be a guess. */
+export const canWatch = (p: AnalysisPayload, videoUrl?: string | null, keyframes?: Record<number, string>) =>
+  p.analysis_status !== "capture_failed" || !!videoUrl || (p.mode === "posture_screen" && Object.keys(keyframes ?? {}).length > 0);
+
 export function EvidenceSection({
-  p, obs, result, model, level, viewer, videoUrl, mediaTimes, keyframes, reference, onSeek, onMore,
+  p, obs, result, model, level, age, viewer, videoUrl, mediaTimes, keyframes, reference, onSeek, onMore,
 }: {
   p: AnalysisPayload;
   obs: CaptureObservation;
   result: AnalysisResult;
   model: ReportModel;
   level: ReadingLevel;
+  age: AgeView;
   viewer: Ref<EvidenceViewerHandle>;
   videoUrl?: string | null;
   mediaTimes?: number[] | null;
@@ -35,7 +41,9 @@ export function EvidenceSection({
   const photo = p.mode === "posture_screen";
   const confirmed = p.analysis_status === "valid";
   const decided = p.observed_shot ? p.features.filter((f) => p.observed_shot!.evidence_ids.includes(f.id)).map((f) => f.reading) : [];
-  const trouble = p.capture.checks.filter((c) => c.status === "fail" || c.status === "warn");
+  // What stopped it; an adult also reads what only made it harder. A child's answer already says what to do.
+  const trouble = age === "child" ? [] : p.capture.checks.filter((c) => c.status === "fail" || (age === "adult" && c.status === "warn"));
+  const watch = canWatch(p, videoUrl, keyframes);
   const line = !!p.line;
   const base = hasBackFootBase(p);
   const bounce = p.events.find((e) => e.type === "bounce");
@@ -44,7 +52,7 @@ export function EvidenceSection({
     <div className="space-y-10">
       {!confirmed && !photo && (
         <>
-          {p.back_foot_checks ? (
+          {age === "child" ? null : p.back_foot_checks ? (
             <DefinitionChecks checks={p.back_foot_checks} />
           ) : (
             p.analysis_status === "invalid_for_requested_analysis" &&
@@ -63,38 +71,30 @@ export function EvidenceSection({
             <section aria-labelledby="trouble-h">
               <h3 id="trouble-h" className="display text-2xl sm:text-3xl">What got in the way</h3>
               <div className="mt-3 border-y border-line">
-                <CaptureChecklist checks={trouble} />
+                <CaptureChecklist checks={trouble} values={age === "adult"} />
               </div>
             </section>
           )}
         </>
       )}
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-        <EvidenceViewer ref={viewer} obs={obs} payload={p} videoUrl={videoUrl} mediaTimes={mediaTimes} keyframes={keyframes} reference={reference} result={result} />
-        <Checks p={p} model={model} level={level} onSeek={onSeek} onMore={onMore} />
+      <div className={age === "child" || !watch ? "max-w-2xl" : "grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start"}>
+        {watch && <EvidenceViewer ref={viewer} obs={obs} payload={p} age={age} videoUrl={videoUrl} mediaTimes={mediaTimes} keyframes={keyframes} reference={reference} result={result} />}
+        {age !== "child" && <Checks p={p} model={model} numbers={age === "adult" ? level !== "simple" : level === "detailed"} onSeek={onSeek} onMore={onMore} />}
       </div>
 
-      {(line || base || p.delivery.available || p.photo_set) && (
+      {age === "adult" && (line || base || p.delivery.available || p.photo_set) && (
         <div className="border-t border-line">
           {line && (
             <Part title="The line" hint={lineTitle(p)}>
               <LinePanel payload={p} onSeek={photo ? undefined : onSeek} />
-            </Part>
-          )}
-          {line && !photo && (
-            <Part title="The timing" hint="When your foot, knee and shoulder arrived">
-              <LineTiming payload={p} />
+              {!photo && <Arrived><LineTiming payload={p} /></Arrived>}
             </Part>
           )}
           {base && (
             <Part title="The back-foot position" hint={backFootTitle(p)}>
               <BackFootPanel payload={p} onSeek={onSeek} />
-            </Part>
-          )}
-          {base && !photo && (
-            <Part title="The timing" hint="When your feet and head set">
-              <BackFootTiming payload={p} />
+              {!photo && <Arrived><BackFootTiming payload={p} /></Arrived>}
             </Part>
           )}
           {!photo && p.delivery.available && (
@@ -112,3 +112,10 @@ export function EvidenceSection({
     </div>
   );
 }
+
+const Arrived = ({ children }: { children: ReactNode }) => (
+  <div className="mt-8">
+    <h4 className="mb-4 text-lg font-semibold">When each part arrived</h4>
+    {children}
+  </div>
+);

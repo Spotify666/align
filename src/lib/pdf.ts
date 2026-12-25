@@ -30,7 +30,8 @@ const clean = (s: string) =>
     .replaceAll("‑", "-")
     .replace(/[^\u0000-ÿ–—‘’“”•…]/g, "");
 
-export async function reportPdf(paper: Paper, opts: { title?: string; pictures?: PaperPicture[]; sample?: boolean } = {}): Promise<{ name: string; blob: Blob }> {
+/** `moments`: the shot at its moments. `pair`: the thing to fix, "You" beside "Try this". */
+export async function reportPdf(paper: Paper, opts: { title?: string; moments?: PaperPicture[]; pair?: PaperPicture[]; sample?: boolean } = {}): Promise<{ name: string; blob: Blob }> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
@@ -87,11 +88,10 @@ export async function reportPdf(paper: Paper, opts: { title?: string; pictures?:
     write(l.text, { size: 12, bold: l.word === "Fix", x: l.word ? M + 84 : M, after: 3 });
   }
 
-  const pictures = opts.pictures ?? [];
-  if (pictures.length) {
-    y += 14;
+  /** Pictures in a row, each with its name and a line under it. */
+  const row = (pictures: PaperPicture[], w: number) => {
+    if (!pictures.length) return;
     const gap = 12;
-    const w = pictures.length === 1 ? 190 : (wide - gap * (pictures.length - 1)) / pictures.length;
     const h = w * 1.25;
     room(h + 40);
     pictures.forEach((p, i) => {
@@ -103,24 +103,42 @@ export async function reportPdf(paper: Paper, opts: { title?: string; pictures?:
         doc.text(doc.splitTextToSize(clean(p.note), w) as string[], x, y + h + 28);
       }
     });
-    y += h + 44;
-  }
+    y += h + (pictures.some((p) => p.note) ? 44 : 28);
+  };
+  y += 14;
+  const moments = opts.moments ?? [];
+  row(moments, moments.length > 1 ? (wide - 12 * (moments.length - 1)) / moments.length : 190);
 
   if (paper.plan) {
-    const { fix, why, first, rest, retest } = paper.plan;
-    heading("What to work on");
-    write(fix, { size: 12, bold: true, after: 2 });
-    write(why, { color: DUST, after: 10 });
+    const { heading: said, fix, why, first, rest, retest } = paper.plan;
+    heading(said);
+    write(fix, { size: 12, bold: true, after: why ? 2 : 10 });
+    if (why) write(why, { color: DUST, after: 10 });
+    // Large on a page of its own; under the shot's moments, as large as the first page has room for.
+    const left = (H - M - 16 - y - 44) / 1.25;
+    row(opts.pair ?? [], !moments.length ? 210 : left > 110 ? Math.min(150, left) : 150);
     [first, ...rest].forEach((d, i) => {
       room(76);
-      write(`${i === 0 ? "Start here" : "Then"}: ${d.name}`, { bold: true, after: 1 });
+      write(`${rest.length ? (i === 0 ? "Start here: " : "Then: ") : ""}${d.name}`, { bold: true, after: 1 });
       write(`${DRILL_STEP[d.level ?? 3]}. ${d.constraint}`, { size: 10.5, after: 1 });
       write(`${d.dosage}. Done when: ${d.passCondition}`, { size: 10.5, color: DUST, after: 9 });
     });
-    write(retest, { size: 10.5, color: DUST });
+    if (retest) write(retest, { size: 10.5, color: DUST });
   }
 
-  if (paper.checks.length) {
+  if (paper.checks.length && !paper.numbers) {
+    heading(paper.graded ? "Every check" : "What was still seen");
+    // Two columns, read down the first and then the second.
+    const half = Math.ceil(paper.checks.length / 2);
+    const [size, tall] = [10.5, 17];
+    room(half * tall);
+    paper.checks.forEach((c, i) => {
+      doc.setFont("helvetica", c.off ? "bold" : "normal").setFontSize(size).setTextColor(...INK);
+      doc.text(clean(c.off ? `Fix: ${c.reading}` : c.reading === "Not marked" ? c.name : c.reading), M + (i < half ? 0 : wide / 2), y + (i % half) * tall + size);
+    });
+    y += half * tall + 6;
+  }
+  if (paper.checks.length && paper.numbers) {
     heading(paper.graded ? "Every check" : "What was still seen");
     const cols = [M, M + wide * 0.52, M + wide * 0.75];
     const widths = [wide * 0.5, wide * 0.21, wide * 0.25];

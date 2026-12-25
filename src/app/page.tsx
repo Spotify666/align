@@ -39,7 +39,7 @@ export default function Landing() {
   const sample = plainSummary(forDisplay(analyze(fixture("valid_ffd"), AT)));
   return (
     <main id="main" className="landing flex min-h-svh flex-col bg-bg text-fg">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:px-6">
+      <header className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:h-16 sm:px-6">
         <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="Aline">
           <Logo size={26} name={false} />
           <span className="text-base font-semibold tracking-tight">Aline</span>
@@ -49,18 +49,18 @@ export default function Landing() {
 
       {/* On a phone: the words, the batter, then the button under the thumb. On a wide screen: the
           words and the button beside the batter. */}
-      <section className="mx-auto grid w-full max-w-6xl gap-x-12 px-4 pb-16 pt-3 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:grid-rows-[1fr_auto_1fr] lg:pb-24 lg:pt-10">
-        <div className="lg:col-start-1 lg:row-start-2">
-          <h1 className="display text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-7xl">
+      <section className="mx-auto grid w-full max-w-6xl gap-x-12 px-4 pb-16 pt-1 sm:px-6 sm:pt-3 wide:grid-cols-[1fr_1.15fr] wide:grid-rows-[1fr_auto_1fr] wide:pb-24 wide:pt-10 low:grid-rows-[auto_1fr] low:pb-10 low:pt-0">
+        <div className="wide:col-start-1 wide:row-start-2 low:row-start-auto">
+          <h1 className="display text-[2.6rem] leading-[1.02] sm:text-6xl wide:text-7xl low:text-5xl">
             Every shot, <span className="text-brand">explained.</span>
           </h1>
-          <p className="mt-3 max-w-md text-lg leading-snug text-fg-muted sm:mt-5 sm:text-xl">Film one defence. See what was good, and the one thing to fix.</p>
+          <p className="mt-2 max-w-md text-lg leading-snug text-fg-muted sm:mt-5 sm:text-xl low:mt-2 low:text-lg">Film one defence. See what was good, and the one thing to fix.</p>
         </div>
-        <div className="mt-4 flex flex-col gap-1 sm:max-w-sm lg:col-start-1 lg:row-start-3 lg:mt-8 max-lg:order-3">
+        <div className="order-3 mt-3 flex flex-col gap-1 sm:max-w-sm wide:order-none wide:col-start-1 wide:row-start-3 wide:mt-8 low:row-start-2 low:mt-4">
           <Link href="/check" className="btn btn-primary btn-lg w-full">Check your shot</Link>
           <Link href="/sample/valid_ffd" prefetch={false} className="btn btn-quiet w-full">See a sample result</Link>
         </div>
-        <div className="mt-2 max-lg:order-2 sm:mt-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:self-center">
+        <div className="order-2 sm:mt-6 wide:order-none wide:col-start-2 wide:row-span-3 wide:row-start-1 low:row-span-2 wide:mt-0 wide:self-center">
           <BatterFigure />
         </div>
       </section>

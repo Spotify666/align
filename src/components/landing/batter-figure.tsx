@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MomentLine } from "@/components/common/moment-line";
 import { TRACED_INK, TRACED_MARGIN, TracedStill, type HandStep } from "@/components/common/traced-still";
 import { TRACED } from "@/lib/traced-batter";
@@ -306,7 +306,7 @@ export function BatterFigure() {
 
   return (
     <figure className="batter-figure">
-      <div ref={box} className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }}>
+      <div ref={box} className="relative mx-auto w-full" style={{ aspectRatio: `${W} / ${H}`, "--ar": W / H } as CSSProperties}>
         {/* The still: the contact frame, in the page from the start. */}
         <svg viewBox={`0 0 ${W} ${H}`} className={`absolute inset-0 h-full w-full ${live ? "opacity-0" : "opacity-100"}`} aria-hidden focusable="false">
           <path d={`M0 ${TRACED.ground}H${W}`} stroke="var(--line-strong)" strokeWidth="1.5" fill="none" />
@@ -317,7 +317,7 @@ export function BatterFigure() {
       <figcaption>
         <MomentLine moments={MOMENTS.map((m) => (m.name === "Follow-through" ? "Follow" : m.name))} current={moment === 0 ? null : moment - 1} held={held} onPick={(i) => hold(held === i ? null : i)} />
         {/* One height, held or not, so nothing under it moves. */}
-        <div className="mt-2 flex min-h-12 items-start justify-between gap-3 text-sm">
+        <div className="mt-2 flex min-h-11 items-start justify-between gap-3 text-sm">
           <p className="text-fg-muted" aria-live={held === null ? "off" : "polite"}>
             {held === null ? (
               "A real batter's front-foot defence, traced from a phone clip."

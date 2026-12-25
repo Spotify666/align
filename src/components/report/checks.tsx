@@ -2,7 +2,7 @@
 
 import { plainReading } from "@/engine/plain";
 import type { ReportModel } from "@/engine/present";
-import { friendlyRange, friendlyValue, type ReadingLevel } from "@/engine/summary";
+import { friendlyRange, friendlyValue } from "@/engine/summary";
 import type { AnalysisPayload, Metric } from "@/engine/types";
 import { FOCUS_AREAS } from "@/lib/store";
 import { Check, Chevron, Cross, Question } from "../icons";
@@ -29,8 +29,7 @@ export function Mark({ ok }: { ok: boolean | null }) {
  * off. Which ones, and how many, follow the analysis level and focus (`present.ts`). Tapping one
  * shows the frame it was read from.
  */
-export function Checks({ p, model, level, onSeek, onMore }: { p: AnalysisPayload; model: ReportModel; level: ReadingLevel; onSeek: (frame: number, metricId?: string) => void; onMore: () => void }) {
-  const numbers = level !== "simple";
+export function Checks({ p, model, numbers, onSeek, onMore }: { p: AnalysisPayload; model: ReportModel; /** Each with its number and what to aim for; else in words alone. */ numbers: boolean; onSeek: (frame: number, metricId?: string) => void; onMore: () => void }) {
   const { graded, checks } = model;
   const photo = p.mode === "posture_screen";
   if (!checks.length) return null;
@@ -44,7 +43,7 @@ export function Checks({ p, model, level, onSeek, onMore }: { p: AnalysisPayload
         {checks.map(({ metric: m, because }) => {
           const frame = frameOf(m);
           const name = graded ? plainReading(m) : m.name;
-          const detail = numbers ? `${friendlyValue(m)}${m.inRange === false && m.range ? `, aim for ${friendlyRange(m)}` : ""}` : graded && m.name !== name ? m.name : "";
+          const detail = numbers ? `${friendlyValue(m)}${m.inRange === false && m.range ? `, aim for ${friendlyRange(m)}` : ""}` : "";
           const row = (
             <>
               <Mark ok={graded ? m.inRange : null} />

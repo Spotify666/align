@@ -10,7 +10,7 @@ import type { CompareReference } from "./evidence-viewer";
 
 const listed = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
-/** At each moment of the shot, which parts were seen. Unsure ones are left out of the 3D view and of every measure. */
+/** At each moment of the shot, which parts were seen. Every measure leaves the unsure ones out; the figure has a body all the same. */
 export function SceneInWords({ obs, payload, front }: { obs: CaptureObservation; payload: AnalysisPayload; front: "left" | "right" }) {
   const t0 = obs.t[0] ?? 0;
   const moments = payload.events.filter((e) => EVENT_LABEL[e.type]).sort((a, b) => a.frame - b.frame);
@@ -40,7 +40,7 @@ export function SceneInWords({ obs, payload, front }: { obs: CaptureObservation;
                 <span className="font-semibold">{EVENT_LABEL[e.type]}</span>, <span className="num">{(((obs.t[e.frame] ?? t0) - t0) / 1000).toFixed(2)} s</span> in.{" "}
                 <span className="text-fg-muted">
                   {seen.length ? `Seen: ${listed(seen)}. ` : ""}
-                  {unsure.length ? `Unsure, so left out: ${listed(unsure)}. ` : ""}
+                  {unsure.length ? `Unsure, so not measured: ${listed(unsure)}. ` : ""}
                   {not.length ? `Not seen: ${listed(not)}.` : ""}
                 </span>
               </li>
@@ -77,7 +77,7 @@ export function CompareNote({ payload, reference }: { payload: AnalysisPayload; 
   const day = when(reference.recordedAt);
   return (
     <div>
-      <p>Both shots, together at contact, feet over feet. The outline is your earlier one{day && ` from ${day}`}.</p>
+      <p>Both shots, together at contact, feet over feet. The faint batter is your earlier shot{day && ` from ${day}`}.</p>
       {rows.length > 0 ? (
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {rows.map(({ m, e, change }) => (

@@ -148,10 +148,13 @@ function placeMesh(m: THREE.Mesh, part: Part) {
 /** A mannequin scene on a canvas: draw it for a pose, a camera and a pick, as often as asked. */
 export interface MannequinScene {
   draw: (pose: Pose, camera: Camera, selected?: Handle | null) => void;
+  /** What it draws on: in `el`, or on its own, for drawing the figure into another picture. */
+  canvas: HTMLCanvasElement;
   dispose: () => void;
 }
 
-export function createMannequinScene(el: HTMLElement): MannequinScene | null {
+/** With an element, it fills it; without one it is the camera's own size. `light`: for a light page (the theme's, when not said). */
+export function createMannequinScene(el: HTMLElement | null, light = document.documentElement.dataset.theme === "light"): MannequinScene | null {
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
@@ -161,23 +164,25 @@ export function createMannequinScene(el: HTMLElement): MannequinScene | null {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.setAttribute("aria-hidden", "true");
   renderer.domElement.style.display = "block";
-  el.appendChild(renderer.domElement);
+  el?.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xfff6e8, 0x3a3630, 1.6));
-  const key = new THREE.DirectionalLight(0xffffff, 1.5);
+  // Out of doors by day the ground lights whites from below; on a dark page it stays dark.
+  scene.add(new THREE.HemisphereLight(0xfff6e8, light ? 0x9a9184 : 0x3a3630, light ? 2 : 1.6));
+  const key = new THREE.DirectionalLight(0xffffff, light ? 1.7 : 1.5);
   key.position.set(-1.5, 3, 2.5);
   scene.add(key);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20);
-  const light = document.documentElement.dataset.theme === "light";
   const mat = (color: number, roughness = 0.62, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
   // A batter's kit: cream whites, white pads, gloves and shoes, a navy helmet with a steel grille,
   // a willow blade on a dark rubber grip. A little deeper in daylight so it stands off the page.
   const materials: Record<Tone | "picked", THREE.MeshStandardMaterial> = {
-    kit: mat(light ? 0xd5ccb8 : 0xe9e2d2, 0.75),
+    kit: mat(light ? 0xe8e2d5 : 0xefe9dc, 0.78),
+    trousers: mat(light ? 0xd6cebe : 0xdfd7c6, 0.8),
+    trim: mat(0x1d2633, 0.6),
     skin: mat(0x8d6248, 0.6),
     helmet: mat(0x1d2633, 0.35, 0.1),
     grille: mat(0x9aa1a8, 0.3, 0.6),
-    pad: mat(light ? 0xe6e1d6 : 0xf6f3ec, 0.55),
+    pad: mat(light ? 0xf2eee6 : 0xf8f5ef, 0.55),
     glove: mat(light ? 0xe2ddd2 : 0xf2eee5, 0.55),
     shoe: mat(light ? 0xe4e0d8 : 0xf3f0ea, 0.5),
     sole: mat(0x26282b, 0.7),
@@ -188,13 +193,18 @@ export function createMannequinScene(el: HTMLElement): MannequinScene | null {
   };
   const meshes = new Map<string, THREE.Mesh>();
 
+  let size = "";
   const draw = (pose: Pose, camera: Camera, selected: Handle | null = null) => {
-    const w = el.clientWidth;
-    const h = el.clientHeight;
+    const w = el ? el.clientWidth : Math.round(camera.W);
+    const h = el ? el.clientHeight : Math.round(camera.H);
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    renderer.domElement.style.width = `${w}px`;
-    renderer.domElement.style.height = `${h}px`;
+    // Setting the size clears and rebuilds the canvas, so only when it has changed.
+    if (size !== `${w}x${h}`) {
+      size = `${w}x${h}`;
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = `${w}px`;
+      renderer.domElement.style.height = `${h}px`;
+    }
     // An SVG drawn over it keeps its aspect and centres it (preserveAspectRatio "meet"): match that.
     const s = Math.min(w / camera.W, h / camera.H);
     const halfW = w / s / 2 / camera.scale;
@@ -236,7 +246,7 @@ export function createMannequinScene(el: HTMLElement): MannequinScene | null {
     renderer.dispose();
     renderer.domElement.remove();
   };
-  return { draw, dispose };
+  return { draw, canvas: renderer.domElement, dispose };
 }
 
 /** The mannequin under the editor's joint dots: redrawn when the pose, the view, the pick or the size changes. */

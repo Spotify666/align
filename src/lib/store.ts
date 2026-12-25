@@ -4,6 +4,7 @@
 
 import type { AnalysisLevel } from "@/engine/summary";
 import type { AnalysisPayload, TargetShot } from "@/engine/types";
+import type { AgeView } from "./age-view";
 
 export interface StoredAnalysis {
   id: string;
@@ -19,7 +20,6 @@ export interface StoredAnalysis {
   sharedProfileId?: string | null;
   /** The same ball filmed from the other angle (side / front), when the batter added it. */
   otherAngle?: string | null;
-  /** What the batter chose before this analysis, so the report can be reproduced: level and focus areas. */
   /** What the batter set for this check. `intended`: the shot they said it was; null when they left it to Aline; absent on analyses saved before the choice was optional. */
   session?: {
     level: AnalysisLevel | null;
@@ -27,6 +27,8 @@ export interface StoredAnalysis {
     intended?: TargetShot | null;
     /** The batter's own shot model this check is set against (src/lib/pose-models.ts); null or absent: Aline's ranges. */
     modelId?: string | null;
+    /** Who this report is drawn for, when someone chose it on the report; absent: the profile's age decides (lib/age-view.ts). */
+    view?: AgeView | null;
   };
 }
 

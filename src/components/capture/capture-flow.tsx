@@ -1242,13 +1242,23 @@ export function CaptureFlow() {
     else void fromCheck(id);
   };
 
+  // Each step opens at its top, whatever the one before was scrolled to, and a screen reader starts there.
+  const stepBox = useRef<HTMLDivElement>(null);
+  const shown = useRef(phase);
+  useEffect(() => {
+    if (shown.current === phase) return;
+    shown.current = phase;
+    window.scrollTo(0, 0);
+    stepBox.current?.focus({ preventScroll: true });
+  }, [phase]);
+
   // ---------- UI ----------
   return (
     <>
       {/* Rendered but invisible: browsers only report displayed frames for a video that is laid out. */}
       <video ref={bindVideo} muted playsInline preload="auto" aria-hidden className="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0" />
       <div className={`mx-auto px-4 py-6 sm:px-6 sm:py-10 ${phase === "add" || phase === "working" ? "max-w-xl" : "max-w-3xl"}`}>
-        <div key={phase} className="page-in space-y-6">
+        <div key={phase} ref={stepBox} tabIndex={-1} className="page-in space-y-6 outline-none">
             {phase === "add" && (
               <AddScreen
                 profile={profile}
@@ -1503,7 +1513,7 @@ function StageIcon({ state }: { state: StageState }) {
 /** How many of the recording checks need putting right, in words. */
 const checked = (checks: CaptureQuality["checks"]) => {
   const bad = checks.filter((c) => c.status === "fail").length;
-  return bad ? `${bad} of ${checks.length} need putting right` : `${checks.length} checks`;
+  return bad ? `${bad} of ${checks.length} to put right` : `${checks.length} checks`;
 };
 
 /** Asked quietly: only a clip saved as slow motion plays its time stretched. */

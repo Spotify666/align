@@ -153,10 +153,10 @@ step("pdf saved " + download.suggestedFilename());
 if (process.env.MARK && (await page.getByRole("link", { name: "Add ball and bat" }).count())) {
   const url = page.url();
   await page.getByRole("link", { name: "Add ball and bat" }).click();
-  await page.getByRole("button", { name: "Stumps not visible" }).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "I can't see the stumps" }).waitFor({ timeout: 30000 });
   step("marking opened from report");
   await shot("mark");
-  for (const label of ["Stumps not visible", "Bounce not visible", "Can't see contact", "Ball not visible", "Bat not visible"]) {
+  for (const label of ["I can't see the stumps", "I can't see the bounce", "I can't see them meet", "I can't see the ball", "I can't see the bat"]) {
     await page.getByRole("button", { name: label }).click({ timeout: 10000 }).catch(() => console.log("skip missing", label));
   }
   await page.waitForURL(url, { timeout: 60000 });

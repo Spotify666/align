@@ -1,9 +1,12 @@
 // What a report says on paper: the same few things for the print page and for the PDF file, so the
-// two never disagree. Worded from the stored result by the same functions the screen uses.
+// two never disagree. Worded from the stored result by the same functions the screen uses, and, as
+// on the screen, no more than the reader's age group needs (lib/age-view.ts): a child gets the
+// answer and one drill, from 13 the checks in words, an adult every number.
 
 import { plainReading } from "@/engine/plain";
 import { fixSentence, friendlyRange, friendlyValue, plainSummary, type ReadingLevel, type SummaryKind } from "@/engine/summary";
 import type { AnalysisPayload, Drill, Metric } from "@/engine/types";
+import type { AgeView } from "./age-view";
 
 /** The four steps of a drill ladder, easiest first (engine/coaching.ts). */
 export const DRILL_STEP: Record<NonNullable<Drill["level"]>, string> = {
@@ -37,9 +40,12 @@ export interface Paper {
   angle: string;
   verdict: string;
   lines: PaperLine[];
-  plan: { fix: string; why: string; cue: string; first: Drill; rest: Drill[]; retest: string } | null;
+  /** `why` and `retest` are empty where the reader doesn't need them. */
+  plan: { heading: string; fix: string; why: string; first: Drill; rest: Drill[]; retest: string } | null;
   /** What was read, graded or not. */
   checks: PaperCheck[];
+  /** Each check with its number and what to aim for; else in words alone. */
+  numbers: boolean;
   graded: boolean;
   /** How sure it is and what it can't say. */
   notes: string[];
@@ -60,7 +66,9 @@ const check = (m: Metric): PaperCheck => ({
 });
 
 /** `p` is the payload as shown on the screen (`forDisplay`). */
-export function reportOnPaper(p: AnalysisPayload, opts: { level: ReadingLevel; mediaKind: "video" | "photo"; unchosen?: boolean }): Paper {
+export function reportOnPaper(p: AnalysisPayload, opts: { age: AgeView; level: ReadingLevel; mediaKind: "video" | "photo"; unchosen?: boolean }): Paper {
+  const child = opts.age === "child";
+  const adult = opts.age === "adult";
   const sum = plainSummary(p, { mediaKind: opts.mediaKind, level: opts.level, unchosen: opts.unchosen });
   const seen = (xs: Metric[]) => xs.filter((m) => m.status !== "not_measured" && m.value !== null).map(check);
   const graded = p.metrics.some((m) => m.inRange !== null);
@@ -68,7 +76,7 @@ export function reportOnPaper(p: AnalysisPayload, opts: { level: ReadingLevel; m
   const ladder = plan ? (plan.ladder?.length ? plan.ladder : plan.drills) : [];
   const first = ladder.find((d) => (d.level ?? 3) >= (plan?.startLevel ?? 1)) ?? ladder[0];
   const main = plan && p.metrics.find((m) => m.id === plan.priority.metricId);
-  const sure = p.shot_probabilities && p.analysis_status === "valid" && p.mode === "video" ? Math.max(...Object.values(p.shot_probabilities).filter((x): x is number => typeof x === "number")) : null;
+  const sure = adult && p.shot_probabilities && p.analysis_status === "valid" && p.mode === "video" ? Math.max(...Object.values(p.shot_probabilities).filter((x): x is number => typeof x === "number")) : null;
   return {
     shot: SHOT[p.requested_shot] ?? SHOT.front_foot_defence!,
     day: new Date(p.created_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }),
@@ -78,17 +86,18 @@ export function reportOnPaper(p: AnalysisPayload, opts: { level: ReadingLevel; m
     plan:
       plan && first
         ? {
+            heading: child ? "Practise this" : "What to work on",
             fix: (main && fixSentence(p, main, opts.level === "detailed" ? "detailed" : "plain")) ?? "Every check is right. Now with more pace.",
-            why: plan.consequence,
-            cue: plan.cue,
+            why: adult ? plan.consequence : "",
             first,
-            rest: ladder.filter((d) => d !== first && (d.level ?? 3) >= (first.level ?? 3)),
-            retest: plan.retest,
+            rest: child ? [] : ladder.filter((d) => d !== first && (d.level ?? 3) >= (first.level ?? 3)),
+            retest: child ? "" : plan.retest,
           }
         : null,
-    checks: seen(graded ? p.metrics : (p.observations ?? p.metrics)),
+    checks: child ? [] : seen(graded ? p.metrics : (p.observations ?? p.metrics)),
+    numbers: adult ? opts.level !== "simple" : opts.level === "detailed",
     graded,
-    notes: [...(sure ? [`${Math.round(sure * 100)}% sure of the shot: an early figure.`] : []), ...p.limitations.filter((l) => SAID.includes(l.id)).map((l) => l.text), "Not a medical assessment."],
+    notes: [...(sure ? [`${Math.round(sure * 100)}% sure of the shot: an early figure.`] : []), ...(child ? [] : p.limitations.filter((l) => SAID.includes(l.id)).map((l) => l.text)), "Not a medical assessment."],
     version: `Aline ${p.versions.engine}, result ${p.result_hash.slice(0, 12)}`,
   };
 }

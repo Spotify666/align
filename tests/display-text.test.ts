@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_ORDER, sampleAnalysis } from "@/lib/demo";
-import { forDisplay, undash } from "@/lib/display-text";
+import { forDisplay, plainWords, undash } from "@/lib/display-text";
 
 // No em dash reaches the screen (the owner, 2026-11-17): the app's own copy has none, and the
 // analysis's own sentences lose theirs on the way to the screen.
@@ -21,6 +21,8 @@ describe("em dashes", () => {
     expect(undash("Not assessed — capture failed.")).toBe("Not assessed, capture failed.");
     expect(undash("—")).toBe("–");
     expect(undash("6–8 m")).toBe("6–8 m");
+    expect(plainWords("4 sets × 6 balls")).toBe("4 sets of 6 balls");
+    expect(plainWords("3 sets × 10 shadow strides, then 2 × 6 throw-downs")).toBe("3 sets of 10 shadow strides, then 2 sets of 6 throw-downs");
     for (const key of SAMPLE_ORDER) {
       const p = sampleAnalysis(key)!.payload;
       const shown = forDisplay(p);

@@ -8,6 +8,7 @@
 //   - milliseconds are seconds, as everywhere on a report (standing rule 8);
 //   - the engine's own reading after a finding ("Measured -0.06 × stature vs range …") goes: the
 //     screen says the number itself, in words;
+//   - a drill's amount is said, not multiplied ("4 sets × 6 balls": 4 sets of 6 balls);
 //   - a generated example says so in plain words;
 //   - the few phrases written for engineers ("the required landmarks were not visible at the needed
 //     frames") are said plainly (`PLAIN`).
@@ -36,6 +37,7 @@ export function plainWords(s: string): string {
   if (s.startsWith("DEMO DATA")) return "A made-up example, not a real recording.";
   return PLAIN.reduce((t, [from, to]) => t.replace(from, to), undash(s))
     .replace(/\s*Measured -?[\d.]+[^.]*? vs range .*$/, "")
+    .replace(/(\d+)(?: sets)? × (\d+)/g, "$1 sets of $2")
     .replace(/(\d+)(?:(–)(\d+))? ms\b/g, (_, a: string, dash?: string, b?: string) => `${inSeconds(a)}${dash && b ? `–${inSeconds(b)}` : ""} s`);
 }
 

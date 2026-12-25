@@ -1,7 +1,8 @@
 "use client";
 // A report: the answer first (at most five plain sentences, and where the camera was), one thing
-// to do next, and five closed rows for anyone who wants more. Only one is open at a time, and
-// nothing in it is drawn before it is opened.
+// to do next, and closed rows for anyone who wants more: how many, and what they draw, follow the
+// batter's age group (lib/age-view.ts). Only one is open at a time, and nothing in it is drawn
+// before it is opened.
 
 import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -13,23 +14,26 @@ import { levelFromReading, positionGraded, present } from "@/engine/present";
 import type { Report } from "@/engine/report";
 import { buildResult } from "@/engine/result";
 import { signatureOf } from "@/engine/signature";
-import { plainSummary, readingLevel, type AnalysisLevel, type ReadingLevel } from "@/engine/summary";
+import { plainSummary, type AnalysisLevel } from "@/engine/summary";
 import type { AnalysisPayload, CaptureObservation, TargetShot } from "@/engine/types";
+import { AGE_VIEWS, type AgeView } from "@/lib/age-view";
 import { timeEnd, timeStart } from "@/lib/capture/timing";
 import { forDisplay } from "@/lib/display-text";
 import { SHOT_NAME } from "@/lib/shot-words";
 import { loadProfile, type StoredAnalysis } from "@/lib/store";
+import { Fold } from "../common/fold";
+import { Pills } from "../common/pills";
 import { Camera, Chevron, Download } from "../icons";
-import { hasLesson } from "../lesson/lesson";
 import { AnswerLines, Angle, type AnswerLine } from "./answer";
 import { BothAngles } from "./angles-report";
 import { ComparePanel } from "./compare-panel";
-import { EvidenceSection } from "./evidence-section";
+import { canWatch, EvidenceSection } from "./evidence-section";
 import type { CompareReference, EvidenceViewerHandle } from "./evidence-viewer";
 import { ProgressSection } from "./progress-section";
-import { SideBySide, sideOnFrontFoot } from "./side-by-side";
+import { SideBySide } from "./side-by-side";
 import { TechnicalSection, type TechnicalPart } from "./technical-section";
 import { TrainingSection } from "./training-section";
+import { keepSampleView, useAgeView } from "./use-age-view";
 import { WholeWords } from "../common/whole-words";
 
 interface Props {
@@ -59,8 +63,10 @@ interface Props {
   markHref?: string | null;
   /** Optional: add the same ball from the other angle, or see both together once added. */
   angleLink?: { href: string; label: string } | null;
-  /** What the batter chose for this analysis (level, focus areas); the profile's choice when absent. */
+  /** What the batter chose for this analysis (level, focus areas, who it is for); the profile's choice when absent. */
   session?: StoredAnalysis["session"];
+  /** Keeps who this report is for. Without it (a sample) the choice lasts as long as the tab. */
+  onView?: (view: AgeView) => void;
   /** The same ball from the other angle, when it is on this device: shown together under Comparison. */
   otherAngle?: { id: string; payload: AnalysisPayload } | null;
   /** Which shot this is, in a few words: its name and day. */
@@ -80,7 +86,7 @@ const noSubscribe = () => () => {};
 type SectionId = "model" | "evidence" | "training" | "comparison" | "progress" | "technical";
 
 export function ReportView({
-  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, title, analysisId, onAnalyseAs, unchosen, printHref, modelCheck, modelRow,
+  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, analysisId, onAnalyseAs, unchosen, printHref, modelCheck, modelRow,
 }: Props) {
   // The stored result's own sentences, in a reader's words (lib/display-text.ts).
   const p = useMemo(() => forDisplay(stored), [stored]);
@@ -89,10 +95,10 @@ export function ReportView({
   const [section, setSection] = useState<SectionId | null>(null);
   const [technical, setTechnical] = useState<TechnicalPart | null>(null);
 
-  // Worded for the level the batter chose, or their age; pages rendered ahead of time start from
-  // "plain". The analysis's own level and focus when it saved them, else the profile's.
-  const level = useSyncExternalStore(noSubscribe, () => readingLevel(loadProfile().ageBand, session?.level ?? loadProfile().level), () => "plain" as ReadingLevel);
-  const analysisLevel: AnalysisLevel = useSyncExternalStore(noSubscribe, () => session?.level ?? loadProfile().level ?? levelFromReading(level), () => "amateur" as AnalysisLevel);
+  const [picked, setPicked] = useState<AgeView | null>(null);
+  const { age, level } = useAgeView({ session, sample: !!stored.demo, picked });
+  // How many checks are listed first: the level they chose, else a short list under 19 and an adult's after.
+  const analysisLevel: AnalysisLevel = useSyncExternalStore(noSubscribe, () => session?.level ?? loadProfile().level ?? (age === "adult" ? levelFromReading(level) : "beginner"), () => "beginner" as AnalysisLevel);
   const focusKey = useSyncExternalStore(noSubscribe, () => (session?.focusAreas ?? loadProfile().focusAreas ?? []).join(","), () => "");
   const model = useMemo(() => present(p, analysisLevel, focusKey ? (focusKey.split(",") as FocusArea[]) : []), [p, analysisLevel, focusKey]);
 
@@ -114,6 +120,12 @@ export function ReportView({
   const confirmed = p.analysis_status === "valid";
   const photo = p.mode === "posture_screen";
   const recordHref = p.requested_shot === "back_foot_defence" ? "/check?shot=back" : "/check?shot=front";
+  const child = age === "child";
+  const pickView = (view: AgeView) => {
+    setPicked(view);
+    (onView ?? keepSampleView)(view);
+  };
+  const whoFor = <Pills label="Who is this for?" hint="The result stays the same." options={AGE_VIEWS} value={age} onChange={pickView} />;
 
   // The row a person taps stays under their finger while another closes above it, then settles
   // at the top of the screen when it was opened.
@@ -146,10 +158,10 @@ export function ReportView({
 
   const rows: Array<{ id: SectionId; name: string; hint: string; body: () => ReactNode }> = [
     ...(modelRow ? [{ id: "model" as const, name: "Your own model", hint: modelRow.hint, body: () => modelRow.body }] : []),
-    {
-      id: "evidence",
-      name: "Evidence",
-      hint: confirmed ? "The clip, with what Aline saw" : photo ? "The photo, with what Aline saw" : "What Aline saw, and why it can't say more",
+    ...(child && !canWatch(p, videoUrl, keyframes) ? [] : [{
+      id: "evidence" as const,
+      name: child ? "See your shot" : "Evidence",
+      hint: child ? (p.plan ? "With the one thing to fix" : `Your ${photo ? "photo" : "clip"}, with what Aline saw`) : confirmed ? "The clip, with what Aline saw" : photo ? "The photo, with what Aline saw" : "What Aline saw, and why it can't say more",
       body: () => (
         <EvidenceSection
           p={p}
@@ -157,6 +169,7 @@ export function ReportView({
           result={result}
           model={model}
           level={level}
+          age={age}
           viewer={viewer}
           videoUrl={videoUrl}
           mediaTimes={mediaTimes}
@@ -169,11 +182,18 @@ export function ReportView({
           }}
         />
       ),
-    },
+    }]),
     ...(showTraining
-      ? [{ id: "training" as const, name: "Training", hint: p.plan ? "Your drill, and what comes after it" : hasLesson(p) ? "The lesson in pictures" : "What to do next", body: () => <TrainingSection p={p} obs={obs} level={level} recordHref={recordHref} /> }]
+      ? [
+          {
+            id: "training" as const,
+            name: child ? "Practise this" : "Training",
+            hint: !p.plan ? "What to do next" : child ? "What it should look like, and a drill" : "Your drill, and what comes after it",
+            body: () => <TrainingSection p={p} obs={obs} level={level} age={age} keyframes={keyframes} recordHref={recordHref} />,
+          },
+        ]
       : []),
-    ...(showComparison
+    ...(showComparison && !child
       ? [
           {
             id: "comparison" as const,
@@ -181,7 +201,7 @@ export function ReportView({
             hint: "Beside the textbook, other batters and your own shots",
             body: () => (
               <div className="space-y-10">
-                {sideOnFrontFoot(p) && <SideBySide you={{ obs, payload: p, label: title ?? "This shot" }} previous={reference ? { obs: reference.obs, payload: reference.payload, label: reference.label } : null} />}
+                {confirmed && !photo && <SideBySide p={p} obs={obs} keyframes={keyframes} previous={reference ?? null} age={age} />}
                 {otherAngle && angleLink && <BothAngles payload={p} other={otherAngle} level={level} href={angleLink.href} />}
                 <ComparePanel payload={p} fps={obs.media.fps} analysisId={analysisId} numbers={level !== "simple"} />
               </div>
@@ -189,13 +209,17 @@ export function ReportView({
           },
         ]
       : []),
-    ...(confirmed ? [{ id: "progress" as const, name: "Progress", hint: "Against your own usual", body: () => <ProgressSection baseline={baseline ?? []} metrics={p.metrics} numbers={level !== "simple"} /> }] : []),
-    {
-      id: "technical",
-      name: "Technical details",
-      hint: "How sure it is, and every measure",
-      body: () => <TechnicalSection p={p} stored={stored} obs={obs} result={result} baseline={baseline} narrative={narrative} open={technical} onSeek={seek} />,
-    },
+    ...(confirmed && !child ? [{ id: "progress" as const, name: "Progress", hint: "Against your own usual", body: () => <ProgressSection baseline={baseline ?? []} metrics={p.metrics} numbers={level !== "simple"} /> }] : []),
+    ...(child
+      ? []
+      : [
+          {
+            id: "technical" as const,
+            name: "Technical details",
+            hint: "How sure it is, and every measure",
+            body: () => <TechnicalSection p={p} stored={stored} obs={obs} result={result} baseline={baseline} narrative={narrative} open={technical} onSeek={seek} />,
+          },
+        ]),
   ];
 
   const about = [p.demo ? "Sample" : title, p.handedness === "left" ? "left-handed" : null].filter(Boolean).join(", ");
@@ -245,7 +269,7 @@ export function ReportView({
           ) : !confirmed && markHref ? (
             <Link href={markHref} className="btn btn-primary btn-lg">Add ball and bat</Link>
           ) : drill ? (
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => choose("training", "training")}>See your drill</button>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => choose("training", "training")}>{child ? "Practise this" : "See your drill"}</button>
           ) : (
             <Link href={photo || confirmed ? "/check" : recordHref} className="btn btn-primary btn-lg">{photo ? "Check a video" : confirmed ? "Check another shot" : "Film it again"}</Link>
           )}
@@ -264,6 +288,8 @@ export function ReportView({
           </Link>
         )}
       </section>
+
+      {p.demo && <div className="mt-9 max-w-md">{whoFor}</div>}
 
       <div className="mt-10 border-t border-line [overflow-anchor:none]">
         {coach}
@@ -300,6 +326,14 @@ export function ReportView({
           );
         })}
         {notes}
+        {!p.demo && (
+          <Fold as="h2" title="Who is this for?" hint={`Shown for ${AGE_VIEWS.find((v) => v.id === age)!.label.toLowerCase()}`}>
+            <div className="max-w-md">
+              <Pills label="Who is this for?" labelHidden options={AGE_VIEWS} value={age} onChange={pickView} />
+              <p className="mt-3 text-sm text-fg-muted">The pictures and the words change. The result stays the same.</p>
+            </div>
+          </Fold>
+        )}
       </div>
 
       {actions && <div className="mt-8 flex flex-wrap items-center gap-3">{actions}</div>}

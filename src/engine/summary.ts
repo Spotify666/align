@@ -105,20 +105,20 @@ export function simpleFix(m: Pick<Metric, "id" | "axis" | "value" | "range" | "i
 }
 
 /**
- * How the feedback is worded, from the batter's age: under 13 the plainest words and no
- * numbers; 13–18 (or age not given) plain words, with friendly numbers in the details; adults
- * the number and its target next to the fix as well.
+ * How the feedback is worded: the plainest words and no numbers; plain words, with friendly numbers
+ * in the details; or the number and its target next to the fix as well.
  */
 export type ReadingLevel = "simple" | "plain" | "detailed";
 /**
- * The analysis level the batter chose (docs/13, decision 3). It decides the wording; age only
- * stands in when no level has been chosen. The measurement is the same at every level.
+ * The analysis level the batter chose (docs/13, decision 3) decides the wording; age stands in when
+ * no level has been chosen. Under 13 it is always the plainest, whatever the level (the owner,
+ * 2026-12-25: "it should be based on age group"). The measurement is the same at every level.
  */
 export type AnalysisLevel = "beginner" | "amateur" | "professional";
 const LEVEL_WORDING: Record<AnalysisLevel, ReadingLevel> = { beginner: "simple", amateur: "plain", professional: "detailed" };
 export function readingLevel(ageBand: string | null | undefined, level?: AnalysisLevel | null): ReadingLevel {
-  if (level) return LEVEL_WORDING[level];
   if (ageBand === "u13") return "simple";
+  if (level) return LEVEL_WORDING[level];
   if (ageBand === "adult" || ageBand === "masters") return "detailed";
   return "plain";
 }
@@ -186,22 +186,24 @@ export function friendlyRange(m: Valued): string {
   return yours(plainRange(m));
 }
 
-/**
- * For "together" in time: which part came late, in words, and what to do about it. Front foot,
- * front knee (taking the weight) and front shoulder should land together.
- */
+/** Of the front foot, front knee (taking the weight) and front shoulder, the one that arrived last. */
+export function lastToArrive(p: Pick<AnalysisPayload, "line">): "foot" | "knee" | "shoulder" | null {
+  const a = p.line?.arrivals;
+  const parts = a ? (["foot", "knee", "shoulder"] as const).filter((k) => a[k].ms !== null) : [];
+  return parts.length < 2 ? null : parts.reduce((x, y) => (a![y].ms! > a![x].ms! ? y : x));
+}
+
+/** For "together" in time: which part came late, in words, and what to do about it. All three should land together. */
 function lateFix(p: AnalysisPayload, m: Pick<Metric, "id" | "inRange" | "value" | "range">): string | null {
   if (m.id !== "sync_spread" || m.inRange !== false || !m.range || m.value === null || m.value <= m.range.hi) return null;
-  const a = p.line?.arrivals;
-  if (!a) return null;
-  const parts = (["foot", "knee", "shoulder"] as const).filter((k) => a[k].ms !== null);
-  if (parts.length < 2) return null;
-  const last = parts.reduce((x, y) => (a[y].ms! > a[x].ms! ? y : x));
-  return {
-    shoulder: "Your front shoulder came late: lean it over the ball as your foot lands.",
-    knee: "Your front knee took your weight late: bend it as your foot lands.",
-    foot: "Your front foot landed late: step and lean at the same time.",
-  }[last];
+  const last = lastToArrive(p);
+  return (
+    last && {
+      shoulder: "Your front shoulder came late: lean it over the ball as your foot lands.",
+      knee: "Your front knee took your weight late: bend it as your foot lands.",
+      foot: "Your front foot landed late: step and lean at the same time.",
+    }[last]
+  );
 }
 
 /** The one thing to fix, worded for the reader: with its number and target for adults. */
@@ -210,6 +212,24 @@ export function fixSentence(p: AnalysisPayload, m: Metric, level: ReadingLevel =
   if (!base) return null;
   if (level !== "detailed" || m.value === null || !m.range) return base;
   return `${base.replace(/\.$/, "")} (you: ${friendlyValue(m)}; aim for ${friendlyRange(m)}).`;
+}
+
+/** Whether a photo's position could be checked at all. */
+const positionRead = (p: AnalysisPayload) => !!p.position_check && !["not_side_on", "not_enough", "not_on_front_foot", "not_on_back_foot"].includes(p.position_check.verdict);
+
+/**
+ * The one thing to fix: the check behind the summary's fix, and behind the ring on every picture of
+ * the shot, so the words and the pictures always say the same thing. Null: nothing to fix, or
+ * nothing that could be checked.
+ */
+export function fixOf(p: AnalysisPayload): Metric | null {
+  if (p.mode === "posture_screen") return (positionRead(p) && p.metrics.find((m) => m.status !== "not_measured" && fixSentence(p, m))) || null;
+  if (p.analysis_status !== "valid") return null;
+  for (const f of p.priorities) {
+    const m = metricOf(p, f.metricId);
+    if (m && fixSentence(p, m)) return m;
+  }
+  return null;
 }
 
 /** Why no answer was given, simply. */
@@ -296,7 +316,8 @@ export function plainSummary(p: AnalysisPayload, opts: { mediaKind?: "video" | "
   // A photo: how the position measures up.
   if (p.mode === "posture_screen") {
     const c = p.position_check;
-    const graded = c && !["not_side_on", "not_enough", "not_on_front_foot", "not_on_back_foot"].includes(c.verdict);
+    const graded = positionRead(p);
+    const fix = fixOf(p);
     const verdicts: Record<NonNullable<typeof c>["verdict"], [string, PlainSummary["tone"]]> = {
       matches: ["Your position looks right.", "ok"],
       mostly: ["Your position is nearly right.", "ok"],
@@ -310,11 +331,10 @@ export function plainSummary(p: AnalysisPayload, opts: { mediaKind?: "video" | "
     const [verdict, tone] = c ? verdicts[c.verdict] : [`Aline couldn't check this ${media}.`, "warn" as const];
     const ms = p.metrics.filter((m) => m.value !== null && m.status !== "not_measured");
     const goods = graded ? ms.filter((m) => m.inRange === true).map(simpleGood).filter((t): t is string => !!t) : [];
-    const fixes = graded ? ms.map((m) => fixSentence(p, m, level)).filter((t): t is string => !!t) : [];
     const lines: SummaryLine[] = [];
-    if (graded && c.checked > 0) lines.push({ kind: "info", text: `${c.met} of ${c.checked} checks are right.` });
+    if (graded && c && c.checked > 0) lines.push({ kind: "info", text: `${c.met} of ${c.checked} checks are right.` });
     if (goods[0]) lines.push({ kind: "good", text: goods[0] });
-    if (fixes[0]) lines.push({ kind: "fix", text: fixes[0] });
+    if (fix) lines.push({ kind: "fix", text: fixSentence(p, fix, level)! });
     if (c?.verdict === "not_side_on" || c?.angled) lines.push({ kind: "tip", text: "Take the photo from the side to check more." });
     lines.push({ kind: "tip", text: "Send a video to check the whole shot." });
     return { verdict, tone, lines: cap(lines), angle };
@@ -376,16 +396,11 @@ export function plainSummary(p: AnalysisPayload, opts: { mediaKind?: "video" | "
     const t = m ? simpleGood(m) : null;
     if (t && !goods.includes(t)) goods.push(t);
   }
-  const fixes: string[] = [];
-  for (const f of p.priorities) {
-    const m = metricOf(p, f.metricId);
-    const t = m ? fixSentence(p, m, level) : null;
-    if (t && !fixes.includes(t)) fixes.push(t);
-  }
+  const fix = fixOf(p);
   // With nothing listed as a strength, the measures inside their range speak for it.
   if (!goods.length) for (const m of p.metrics) if (m.inRange === true && m.value !== null) { const t = simpleGood(m); if (t && !goods.includes(t)) goods.push(t); }
   const lines: SummaryLine[] = goods.slice(0, 2).map((t) => ({ kind: "good" as const, text: t }));
-  if (fixes[0]) lines.push({ kind: "fix", text: fixes[0] });
+  if (fix) lines.push({ kind: "fix", text: fixSentence(p, fix, level)! });
   else lines.push({ kind: "good", text: "Nothing big to fix. Keep it up." });
   const cue = p.plan?.cue?.trim();
   if (cue) lines.push({ kind: "tip", text: `Remember: “${cue.replace(/\.$/, "")}.”` });

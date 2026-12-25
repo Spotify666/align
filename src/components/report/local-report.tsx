@@ -9,7 +9,7 @@ import { angleFamily } from "@/engine/angles";
 import { compareToBaseline, type BaselineComparison } from "@/engine/baseline";
 import type { AnalysisPayload, CaptureObservation, TargetShot } from "@/engine/types";
 import { checkAgainstModel, modelLines, type PoseModel } from "@/engine/pose-model";
-import { readingLevel } from "@/engine/summary";
+import { ageView, readingFor, type AgeView } from "@/lib/age-view";
 import { listModels } from "@/lib/pose-models";
 import { ownTitle, SHOT_NAME, shotOf } from "@/lib/shot-words";
 import { confirmed, usualFrom } from "@/lib/usual";
@@ -68,7 +68,7 @@ export function LocalReport({ id }: { id: string }) {
   const numbers = useMemo(() => {
     if (!ready) return true;
     const profile = loadProfile();
-    return readingLevel(profile.ageBand, ready.stored.session?.level ?? profile.level) !== "simple";
+    return readingFor(ready.shared ? "adult" : (ready.stored.session?.view ?? ageView(profile.ageBand)), ready.stored.session?.level ?? profile.level) !== "simple";
   }, [ready]);
 
   // A report still holding this session's video (playback, marking) isn't reloaded under the batter.
@@ -143,6 +143,16 @@ export function LocalReport({ id }: { id: string }) {
 
   const media = sessionMedia.get(id);
   const p: AnalysisPayload = state.stored.payload;
+  /** What was set for this report, with something about it changed: a report saved before these were kept starts from the profile's. */
+  const sessionWith = (patch: Partial<NonNullable<StoredAnalysis["session"]>>): NonNullable<StoredAnalysis["session"]> => {
+    const profile = loadProfile();
+    return { level: profile.level, focusAreas: profile.focusAreas, ...state.stored.session, ...patch };
+  };
+  const setSession = (patch: Partial<NonNullable<StoredAnalysis["session"]>>) => {
+    const session = sessionWith(patch);
+    setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, session } } : s));
+    if (!state.remote) void updateAnalysis(id, { session });
+  };
   // Bat and ball are hard to see automatically; while the clip is still open in this
   // session, the athlete can add them to unlock a full verdict.
   const canMark = !!media && sessionCapture.has(id) && p.mode !== "posture_screen" && (state.obs.ball.source === "none" || state.obs.bat.source === "none");
@@ -184,12 +194,14 @@ export function LocalReport({ id }: { id: string }) {
       back={state.shared ? { href: "/coach", label: "Your players" } : { href: "/sessions", label: "Your shots" }}
       angleLink={angleLink}
       otherAngle={state.other ?? null}
-      session={state.stored.session}
+      // A coach reads a player's report as an adult does.
+      session={state.shared ? sessionWith({ view: state.stored.session?.view ?? "adult" }) : state.stored.session}
+      onView={(view: AgeView) => setSession({ view })}
       payload={p}
       obs={state.obs}
       videoUrl={media?.url ?? null}
       mediaTimes={media?.mediaTimes ?? null}
-      keyframes={media ? undefined : state.keyframes}
+      keyframes={state.keyframes}
       baseline={state.baseline}
       reference={state.reference}
       title={own ? `${own}, ${day}` : day}
@@ -211,7 +223,7 @@ export function LocalReport({ id }: { id: string }) {
                   numbers={numbers}
                   onChoose={(next) => {
                     setModelId(next);
-                    if (!state.remote) void updateAnalysis(id, { session: { level: null, focusAreas: [], ...state.stored.session, modelId: next } });
+                    setSession({ modelId: next });
                   }}
                 />
               ),
