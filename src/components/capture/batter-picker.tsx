@@ -54,9 +54,8 @@ export function BatterPicker({
   return (
     <div className="space-y-5">
       <div>
-        <p className="eyebrow">Moment</p>
-        <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">Which one is the batter?</h1>
-        <p className="mt-2 text-fg-muted">We see {candidates.length} people. Tap the batter. Only they are tracked.</p>
+        <h1 className="display text-[2.2rem] sm:text-5xl">Which one is the batter?</h1>
+        <p className="mt-2 text-lg leading-snug text-fg-muted">Tap the batter. Only they are followed.</p>
       </div>
       <div className="stage relative mx-auto overflow-hidden rounded-2xl" style={{ aspectRatio: `${aspect}`, maxHeight: "62vh", maxWidth: `calc(62vh * ${aspect})` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -70,7 +69,7 @@ export function BatterPicker({
             className={`absolute rounded-lg border-2 transition-colors ${i === selected ? "border-brand bg-brand/15" : "border-white/70 bg-white/5 hover:bg-white/15"}`}
             style={{ left: `${c.box.x * 100}%`, top: `${c.box.y * 100}%`, width: `${c.box.w * 100}%`, height: `${c.box.h * 100}%`, minWidth: 28, minHeight: 28 }}
           >
-            <span className={`absolute -top-6 left-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[0.68rem] font-semibold ${i === selected ? "bg-brand text-brand-fg" : "bg-black/70 text-white"}`}>
+            <span className={`absolute -top-6 left-0 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold ${i === selected ? "bg-brand text-brand-fg" : "bg-black/70 text-white"}`}>
               {i === selected ? "Batter" : i === 0 ? "Suggested" : `Person ${i + 1}`}
             </span>
           </button>

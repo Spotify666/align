@@ -1,6 +1,6 @@
 "use client";
 // "Learn the shot": a coach demonstrating the defence on video, and the four moves to watch
-// for beside it. The video is YouTube's, played in place: nothing is loaded from YouTube until
+// for beside it; one shot at a time. The video is YouTube's, played in place: nothing is loaded from YouTube until
 // the viewer taps play (then in its privacy-enhanced, no-cookie mode).
 //
 // Handedness follows the science, not a mirror. A left-handed batter is not a flipped
@@ -10,7 +10,10 @@
 // never flipped: the steps name the viewer's own sides, and say whether their stronger hand is
 // on top.
 
+import { Fold } from "../common/fold";
 import { Hold } from "../common/hold";
+import { Pills } from "../common/pills";
+import { Play } from "../icons";
 import { useState, useSyncExternalStore } from "react";
 import { loadProfile } from "@/lib/store";
 
@@ -86,7 +89,6 @@ interface Setting {
   now: Side | null;
   listeners: Set<() => void>;
 }
-const SIDES = ["right", "left"] as const;
 const setting = (key: string, initial: () => Side): Setting => ({ key, initial, now: null, listeners: new Set() });
 const battingSide = setting("align.demo.hand", () => loadProfile().handedness);
 const strongerHand = setting("align.demo.strongHand", () => "right");
@@ -120,129 +122,115 @@ function useSetting(s: Setting): Side {
   );
 }
 
-function Choice({ label, value, onChange, names }: { label: string; value: Side; onChange: (v: Side) => void; names: Record<Side, string> }) {
+const SHOTS = [
+  { id: "front", label: "Front foot" },
+  { id: "back", label: "Back foot" },
+] as const;
+
+/** The coach's video: the picture and a play button until it is asked for, then YouTube's own player. */
+function Video({ shot }: { shot: StoryShot }) {
+  const video = SHOT_VIDEOS[shot];
+  const [playing, setPlaying] = useState(false);
+  const [thumb, setThumb] = useState(true);
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-xs text-fg-subtle">{label}</span>
-      <div role="radiogroup" aria-label={label} className="inline-flex rounded-full border border-line-strong p-0.5 text-xs">
-        {SIDES.map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={value === v}
-            onClick={() => onChange(v)}
-            className={`inline-flex min-h-11 items-center rounded-full px-3 font-medium transition-colors ${value === v ? "bg-brand text-brand-fg" : "text-fg-muted hover:text-fg"}`}
-          >
-            {names[v]}
-          </button>
-        ))}
+    <div>
+      <div className="relative aspect-video overflow-hidden rounded-3xl bg-stage text-white">
+        {playing ? (
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
+            title={`${video.title} (${video.credit})`}
+            className="absolute inset-0 h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        ) : (
+          <>
+            {thumb && (
+              // eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail, shown only until play
+              <img
+                src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
+                alt=""
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={() => setThumb(false)}
+                className="absolute inset-0 h-full w-full object-cover opacity-70 grayscale"
+              />
+            )}
+            <button type="button" onClick={() => setPlaying(true)} className="group absolute inset-0 grid place-items-center" aria-label={`Play the video: ${video.title}`}>
+              <span className="grid h-16 w-16 place-items-center rounded-full bg-white text-black transition-transform duration-150 group-hover:scale-105">
+                <Play size={28} />
+              </span>
+            </button>
+          </>
+        )}
       </div>
+      <p className="text-sm text-fg-subtle">
+        <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={`https://www.youtube.com/watch?v=${video.id}`} target="_blank" rel="noopener noreferrer">
+          {video.credit}, on YouTube
+        </a>
+      </p>
     </div>
   );
 }
 
-export function ShotVideo({ shot = "front" }: { shot?: StoryShot }) {
-  const video = SHOT_VIDEOS[shot];
+/** One defence at a time: a coach playing it, and the four moves to copy, in order. */
+export function LearnTheShot({ start = "front", className = "" }: { start?: StoryShot; className?: string }) {
+  const [shot, setShot] = useState<StoryShot>(start);
   const bats = useSetting(battingSide);
   const stronger = useSetting(strongerHand);
-  const [playing, setPlaying] = useState(false);
-  const [thumb, setThumb] = useState(true);
-  const watch = `https://www.youtube.com/watch?v=${video.id}`;
-  const embed = `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
-
+  const top = bats === "right" ? "left" : "right";
   return (
-    <div className="lesson-card">
-      <div className="grid gap-0 lg:grid-cols-[1.35fr_1fr] lg:items-start">
-        <div className="p-3 sm:p-4">
-          <div className="relative aspect-video overflow-hidden rounded-xl bg-fg">
-            {playing ? (
-              <iframe
-                src={embed}
-                title={`${video.title} (${video.credit})`}
-                className="absolute inset-0 h-full w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerPolicy="strict-origin-when-cross-origin"
-                allowFullScreen
-              />
-            ) : (
-              <>
-                {thumb && (
-                  // eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail, shown only until play
-                  <img
-                    src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
-                    alt=""
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={() => setThumb(false)}
-                    className="absolute inset-0 h-full w-full object-cover opacity-80 grayscale"
-                  />
-                )}
-                <button
-                  type="button"
-                  onClick={() => setPlaying(true)}
-                  className="group absolute inset-0 flex flex-col items-center justify-center gap-3 text-bg"
-                  aria-label={`Play the video: ${video.title}`}
-                >
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-bg text-fg transition-transform group-hover:scale-105 group-focus-visible:scale-105">
-                    <svg width="22" height="22" viewBox="0 0 14 14" aria-hidden>
-                      <path d="M4 2.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L4.9 1.7a.6.6 0 0 0-.9.5Z" fill="currentColor" />
-                    </svg>
-                  </span>
-                  <span className="rounded-full bg-fg px-3 py-1 text-sm font-semibold">{video.title}</span>
-                </button>
-              </>
-            )}
-          </div>
-          <p className="mt-2 text-xs text-fg-subtle">
-            Video: {video.credit}.{" "}
-            <a className="underline" href={watch} target="_blank" rel="noopener noreferrer">
-              Watch on YouTube
-            </a>
-          </p>
-        </div>
-
-        <div className="border-t border-line p-5 sm:p-6 lg:border-l lg:border-t-0">
-          <div className="space-y-2">
-            <Choice label="You bat" value={bats} onChange={(v) => changeSetting(battingSide, v)} names={{ right: "Right-handed", left: "Left-handed" }} />
-            <Choice label="Your stronger hand" value={stronger} onChange={(v) => changeSetting(strongerHand, v)} names={{ right: "Right", left: "Left" }} />
-          </div>
-          <p className="mt-5 font-semibold">What to watch for</p>
-          <ol className="mt-2 text-sm">
-            {steps(shot, bats).map((s, i) => (
-              <li key={s.k} className="flex items-center gap-3">
-                <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-strong text-xs font-semibold">
-                  {i + 1}
-                </span>
-                <Hold more={<p>{s.d}</p>}>
-                  <span>
-                    <span className="font-semibold">{s.k}:</span> <span className="text-fg-muted">{s.s}</span>
+    <section aria-labelledby="learn-h" className={className}>
+      <h2 id="learn-h" className="display text-3xl sm:text-4xl">Learn the shot</h2>
+      <div className="mt-4 max-w-sm">
+        <Pills label={<span className="sr-only">Which shot</span>} options={SHOTS} value={shot} onChange={setShot} />
+      </div>
+      <div className="mt-4 gap-12 lg:grid lg:grid-cols-[1.3fr_1fr]">
+        <Video key={shot} shot={shot} />
+        <div>
+          <ol>
+            {steps(shot, bats).map((s) => (
+              <li key={s.k} className="border-b border-line">
+                <Hold className="w-full justify-between py-2" more={<p>{s.d}</p>}>
+                  <span className="grid grid-cols-[5.75rem_1fr] items-baseline gap-x-3">
+                    <span className="font-semibold">{s.k}</span>
+                    <span className="text-fg-muted">{s.s}</span>
                   </span>
                 </Hold>
               </li>
             ))}
           </ol>
-          <div className="mt-3 text-sm">
-            <Hold
-              more={
-                <>
-                  <p>
-                    The top hand guides the bat; the bottom hand supports it. Batting side is not the same as your stronger hand: at the 2003 World Cup, 25
-                    of 41 left-handed batters bowled right-handed. {handNote(bats, stronger)}
-                  </p>
-                  <p>The video is never flipped: a flipped batter isn&apos;t a real left-hander. If the batter in it bats the other way round from you, the steps name your sides.</p>
-                  <p className="text-xs">
-                    Source: Mann, Runswick &amp; Allen, “Hand and eye dominance in sport: are cricket batters taught to bat back-to-front?”, Sports Medicine
-                    2016 (43 professional and 93 inexperienced batters; an observed link, not proof).
-                  </p>
-                </>
-              }
-            >
-              <span className="font-semibold">Which hand does the work</span>
-            </Hold>
-          </div>
+          <Fold title="Which hand does the work" hint={`You bat ${bats}-handed: your ${top} hand is on top.`}>
+            <div className="space-y-6">
+              <Pills label="How do you bat?" options={[{ id: "right", label: "Right-handed" }, { id: "left", label: "Left-handed" }]} value={bats} onChange={(v) => changeSetting(battingSide, v)} />
+              <Pills label="Your stronger hand" options={[{ id: "right", label: "Right" }, { id: "left", label: "Left" }]} value={stronger} onChange={(v) => changeSetting(strongerHand, v)} />
+              <p className="text-fg-muted">
+                {stronger === top
+                  ? "Your stronger hand is on top. Let it guide the bat, and keep the bottom hand light."
+                  : `Your stronger hand is at the bottom. Keep it loose, and let your ${top} hand guide the bat.`}
+              </p>
+              <Hold
+                more={
+                  <>
+                    <p>
+                      The top hand guides the bat; the bottom hand supports it. Batting side is not the same as your stronger hand: at the 2003 World Cup, 25
+                      of 41 left-handed batters bowled right-handed. {handNote(bats, stronger)}
+                    </p>
+                    <p>The video is never flipped: a flipped batter isn&apos;t a real left-hander. If the batter in it bats the other way round from you, the steps name your sides.</p>
+                    <p className="text-sm">
+                      Source: Mann, Runswick &amp; Allen, “Hand and eye dominance in sport: are cricket batters taught to bat back-to-front?”, Sports Medicine
+                      2016 (43 professional and 93 inexperienced batters; an observed link, not proof).
+                    </p>
+                  </>
+                }
+              >
+                Why
+              </Hold>
+            </div>
+          </Fold>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

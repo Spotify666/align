@@ -168,10 +168,22 @@ export type BodyMeasurementId = (typeof BODY_MEASUREMENTS)[number]["id"];
 export type BodyMeasurements = Record<BodyMeasurementId, number | null>;
 export const NO_MEASUREMENTS: BodyMeasurements = { armSpanCm: null, shoulderWidthCm: null, upperArmCm: null, forearmCm: null, legLengthCm: null };
 
+/** Ages as a batter picks them. Only the words of a report follow them, and only when no level is chosen. */
+export const AGE_BANDS = [
+  { id: "u13", label: "Under 13" },
+  { id: "13_15", label: "13 to 15" },
+  { id: "16_18", label: "16 to 18" },
+  { id: "adult", label: "Adult" },
+  { id: "masters", label: "Over 40" },
+] as const;
+export type AgeBand = (typeof AGE_BANDS)[number]["id"];
+/** Under 18: a parent or guardian agrees first. */
+export const isMinor = (age: AgeBand | null) => age === "u13" || age === "13_15" || age === "16_18";
+
 export interface LocalProfile {
   handedness: "right" | "left";
   heightCm: number | null;
-  ageBand: "u13" | "13_15" | "16_18" | "adult" | "masters" | null;
+  ageBand: AgeBand | null;
   skill: "beginner" | "club" | "academy" | "elite" | null;
   /** Optional body measurements (cm); null = not provided. Kept on this device. */
   body: BodyMeasurements;

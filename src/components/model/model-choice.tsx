@@ -19,15 +19,15 @@ export function ModelChoice() {
 
   if (!models.length)
     return (
-      <p className="mt-3 border-t border-line pt-3 text-sm text-fg-muted">
+      <p className="text-sm text-fg-muted">
         Have your own picture of a correct shot?{" "}
-        <Link href="/models" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">Build a shot model</Link>
+        <Link href="/models" className="font-medium text-fg underline underline-offset-4">Build a shot model</Link>
       </p>
     );
   return (
-    <div className="mt-3 border-t border-line pt-3">
-      <label className="block text-sm">
-        <span className="font-medium">Checked against</span> <span className="text-fg-subtle">(optional)</span>
+    <div>
+      <label className="block">
+        <span className="text-sm font-semibold">Checked against</span>
         <select
           className="field mt-2"
           value={chosen ?? ""}
@@ -43,9 +43,8 @@ export function ModelChoice() {
           ))}
         </select>
       </label>
-      <p className="mt-2 text-xs text-fg-subtle">
-        Aline still decides which shot was played. A confirmed shot is then set against your model.{" "}
-        <Link href="/models" className="underline underline-offset-4">Shot models</Link>
+      <p className="mt-2 text-sm text-fg-subtle">
+        Aline still decides which shot was played. <Link href="/models" className="underline underline-offset-4">Shot models</Link>
       </p>
     </div>
   );

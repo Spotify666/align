@@ -1,7 +1,8 @@
 "use client";
 
-import { Hold } from "@/components/common/hold";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MomentLine } from "@/components/common/moment-line";
+import { TRACED_INK, TRACED_MARGIN, TracedStill, type HandStep } from "@/components/common/traced-still";
 import { TRACED } from "@/lib/traced-batter";
 
 const W = TRACED.width;
@@ -26,11 +27,6 @@ export const phaseOfFrame = (frame: number): number => (TRACED.phases as readonl
 const MOMENTS = (TRACED.moments as readonly number[]).map((frame) => ({ frame, ...(PHASES as readonly (typeof PHASES)[number][])[phaseOfFrame(frame)]! }));
 const CONTACT = TRACED.contact;
 
-/** The traced line's width, in the picture's units, and the margins cleared round what is redrawn. */
-const INK = 3.2;
-const MARGIN = { e: 34, f: 8 } as const;
-type HandStep = readonly [op: string, d: string];
-
 interface Traced {
   paths: string[];
   /** Per frame: the bat, gloves and forearms drawn over the tracing (scripts/trace/hand-steps.ts). */
@@ -42,7 +38,7 @@ interface Traced {
 /**
  * The landing page's batter: a real front-foot defence, traced frame by frame from a clip
  * into line art (`scripts/trace`), its bat, gloves and forearms redrawn from the hold solved from
- * that clip (`scripts/trace/hand-steps.ts`), played slowly. It can be stopped on four moments, each with
+ * that clip (`scripts/trace/hand-steps.ts`), played slowly. It can be stopped on five moments, each with
  * what the body is doing; the orange line joins front foot, knee, shoulder and head at contact.
  *
  * A still (the contact frame, drawn on the server) is always there. The other frames are
@@ -138,17 +134,17 @@ export function BatterFigure() {
       // The bat, gloves and forearms, back to front: each clears what is behind it, then its line.
       for (const [op, d] of shape.hands) {
         if (op === "o") {
-          ctx.lineWidth = INK * 2;
+          ctx.lineWidth = TRACED_INK * 2;
           ctx.stroke(d);
         } else if (op === "l") {
-          ctx.lineWidth = INK;
+          ctx.lineWidth = TRACED_INK;
           ctx.stroke(d);
           continue;
         }
         ctx.globalCompositeOperation = "destination-out";
         ctx.fill(d);
         if (op === "e" || op === "f") {
-          ctx.lineWidth = MARGIN[op];
+          ctx.lineWidth = TRACED_MARGIN[op];
           ctx.stroke(d);
         }
         ctx.globalCompositeOperation = "source-over";
@@ -306,71 +302,40 @@ export function BatterFigure() {
     };
   }, []);
 
-  const line = TRACED.stillLine;
-  const points = Array.from({ length: line.length / 2 }, (_, i) => [line[i * 2]!, line[i * 2 + 1]!] as const);
+  const phase = (PHASES as readonly (typeof PHASES)[number][])[held === null ? moment : phaseOfFrame(TRACED.moments[held]!)]!;
 
   return (
-    <figure className="batter-figure overflow-hidden rounded-3xl border border-line bg-surface">
-      <div className="flex min-h-11 items-center gap-2 px-4 pt-4">
-        <span className="chip !bg-transparent">Traced from a real clip</span>
-        <span className="chip !bg-transparent">Front-foot defence</span>
-        {held !== null && moving && (
-          <button type="button" onClick={() => hold(null)} className="-my-2 ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-fg">
-            <svg viewBox="0 0 12 12" className="h-3 w-3" fill="currentColor" aria-hidden>
-              <path d="M2.5 1.2v9.6L10.5 6z" />
-            </svg>
-            Play
-          </button>
-        )}
-      </div>
+    <figure className="batter-figure">
       <div ref={box} className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }}>
         {/* The still: the contact frame, in the page from the start. */}
         <svg viewBox={`0 0 ${W} ${H}`} className={`absolute inset-0 h-full w-full ${live ? "opacity-0" : "opacity-100"}`} aria-hidden focusable="false">
           <path d={`M0 ${TRACED.ground}H${W}`} stroke="var(--line-strong)" strokeWidth="1.5" fill="none" />
-          <path d={TRACED.still} fill="var(--fg)" fillRule="evenodd" />
-          <g strokeLinejoin="round" strokeLinecap="round">
-            {(TRACED.stillHands as readonly HandStep[]).map(([op, d], i) =>
-              op === "l" ? (
-                <path key={i} d={d} fill="none" stroke="var(--fg)" strokeWidth={INK} />
-              ) : op === "o" ? (
-                <Fragment key={i}>
-                  <path d={d} fill="none" stroke="var(--fg)" strokeWidth={INK * 2} />
-                  <path d={d} fill="var(--surface)" />
-                </Fragment>
-              ) : (
-                <path key={i} d={d} fill="var(--surface)" stroke="var(--surface)" strokeWidth={MARGIN[op as "e" | "f"]} />
-              ),
-            )}
-          </g>
-          <polyline points={points.map((p) => p.join(",")).join(" ")} fill="none" stroke="var(--brand)" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-          {points.map(([x, y]) => (
-            <circle key={`${x}-${y}`} cx={x} cy={y} r="6" fill="var(--brand)" />
-          ))}
+          <TracedStill ground="var(--bg)" />
         </svg>
         <canvas ref={canvas} className={`absolute inset-0 h-full w-full ${live ? "opacity-100" : "opacity-0"}`} aria-hidden />
       </div>
-      <figcaption className="px-4 pb-4">
-        <div role="group" aria-label="Moments of the shot" className="grid grid-cols-5 gap-1">
-          {MOMENTS.map((m, i) => (
-            <button
-              key={m.frame}
-              type="button"
-              aria-pressed={held === i}
-              onClick={() => hold(held === i ? null : i)}
-              className={`min-h-11 rounded-full border px-0 text-[0.7rem] font-medium leading-tight tracking-tight transition-colors duration-150 ${moment === phaseOfFrame(m.frame) ? "border-fg text-fg" : "border-line-strong text-fg-muted hover:text-fg"} ${held === i ? "bg-tint" : ""}`}
-            >
-              {m.name === "Follow-through" ? "Follow" : m.name}
+      <figcaption>
+        <MomentLine moments={MOMENTS.map((m) => (m.name === "Follow-through" ? "Follow" : m.name))} current={moment === 0 ? null : moment - 1} held={held} onPick={(i) => hold(held === i ? null : i)} />
+        {/* One height, held or not, so nothing under it moves. */}
+        <div className="mt-2 flex min-h-12 items-start justify-between gap-3 text-sm">
+          <p className="text-fg-muted" aria-live={held === null ? "off" : "polite"}>
+            {held === null ? (
+              "A real batter's front-foot defence, traced from a phone clip."
+            ) : (
+              <>
+                <span className="font-semibold text-fg">{phase.name}.</span> {phase.cue}
+              </>
+            )}
+          </p>
+          {held !== null && moving && (
+            <button type="button" onClick={() => hold(null)} className="-mt-2.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 px-2 font-medium text-fg">
+              <svg viewBox="0 0 12 12" className="h-3 w-3" fill="currentColor" aria-hidden>
+                <path d="M2.5 1.2v9.6L10.5 6z" />
+              </svg>
+              Play
             </button>
-          ))}
+          )}
         </div>
-        <p className="mt-3 min-h-[2.75rem] text-sm text-fg" aria-live={held === null ? "off" : "polite"}>
-          <span className="font-semibold">{(PHASES as readonly (typeof PHASES)[number][])[moment]!.name}.</span> <span className="text-fg-muted">{(PHASES as readonly (typeof PHASES)[number][])[moment]!.cue}</span>
-        </p>
-        <p className="text-xs text-fg-subtle">
-          <Hold more={<p>A real batter&apos;s front-foot defence, traced frame by frame from a phone clip. The bat, gloves and forearms are drawn on the places the clip shows them. Aline read this clip as a front-foot defence: front knee bent, a good step, front shoulder a little late.</p>}>
-            Traced from a real clip
-          </Hold>
-        </p>
       </figcaption>
     </figure>
   );

@@ -1,29 +1,23 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 
-type Mode = "system" | "light" | "dark";
+// Two honest choices: the dark field Aline is drawn on, and a daylight theme for reading outdoors.
+// (There was a third, "System": it never followed the phone, it was always the dark one.)
+type Mode = "dark" | "light";
+const MODES: ReadonlyArray<[Mode, string]> = [["dark", "Dark"], ["light", "Daylight"]];
 const EVENT = "align-theme";
 
-const read = (): Mode => {
-  const t = document.documentElement.dataset.theme;
-  return t === "light" || t === "dark" ? t : "system";
-};
+const read = (): Mode => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
 const subscribe = (cb: () => void) => {
   window.addEventListener(EVENT, cb);
   return () => window.removeEventListener(EVENT, cb);
 };
 
 function apply(m: Mode) {
-  const root = document.documentElement;
+  document.documentElement.setAttribute("data-theme", m);
   try {
-    if (m === "system") {
-      root.removeAttribute("data-theme");
-      localStorage.removeItem("align.theme");
-    } else {
-      root.setAttribute("data-theme", m);
-      localStorage.setItem("align.theme", m);
-    }
+    localStorage.setItem("align.theme", m);
   } catch {
     /* storage unavailable: choice lasts for this page only */
   }
@@ -31,20 +25,20 @@ function apply(m: Mode) {
 }
 
 export function ThemeToggle() {
-  const mode = useSyncExternalStore(subscribe, read, () => "system" as Mode);
+  const mode = useSyncExternalStore(subscribe, read, () => "dark" as Mode);
+  const name = useId();
   return (
-    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-full border border-line-strong bg-surface p-0.5 text-xs">
-      {(["system", "light", "dark"] as const).map((m) => (
-        <button
+    <fieldset className="inline-flex rounded-full border border-line-strong p-1 text-sm">
+      <legend className="sr-only">Appearance</legend>
+      {MODES.map(([m, label]) => (
+        <label
           key={m}
-          role="radio"
-          aria-checked={mode === m}
-          onClick={() => apply(m)}
-          className={`min-h-8 rounded-full px-3 capitalize transition-colors ${mode === m ? "bg-tint text-fg" : "text-fg-subtle hover:text-fg"}`}
+          className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${mode === m ? "bg-fg text-bg" : "text-fg-muted hover:text-fg"}`}
         >
-          {m}
-        </button>
+          <input type="radio" className="sr-only" name={name} checked={mode === m} onChange={() => apply(m)} />
+          {label}
+        </label>
       ))}
-    </div>
+    </fieldset>
   );
 }

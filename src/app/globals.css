@@ -174,6 +174,13 @@
   color-scheme: light;
 }
 
+/* Small text for every age: Tailwind's 12 and 14 px steps are 13 and 15 px here (2026-12-25). */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+}
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -213,7 +220,10 @@
     /* Notches and rounded corners in landscape and installed (standalone) mode. */
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
+    /* Clip, not hidden: hidden would make the body a scroller of its own whenever the page is held
+       still behind a sheet, and the header stuck to the top would jump away. */
     overflow-x: hidden;
+    overflow-x: clip;
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
@@ -274,23 +284,6 @@
     letter-spacing: -0.035em;
     line-height: 1.04;
   }
-  .eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--fg-subtle);
-  }
-  .eyebrow::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 2px;
-    background: var(--brand);
-  }
   .num {
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.01em;
@@ -316,20 +309,16 @@
     background: var(--stage);
     color: #f3f2ee;
   }
-  .tick-rule {
-    background-image: repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px 12px);
-    height: 6px;
-  }
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-height: 44px;
-    padding: 0.6rem 1.1rem;
+    min-height: 48px;
+    padding: 0.65rem 1.1rem;
     border-radius: 12px;
     font-weight: 550;
-    font-size: 0.95rem;
+    font-size: 1rem;
     letter-spacing: -0.01em;
     white-space: nowrap;
     transition:
@@ -370,34 +359,27 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
+  /* The one thing to do on a screen. */
+  .btn-lg {
+    min-height: 56px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
     padding: 0.2rem 0.6rem;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 550;
     border: 1px solid var(--line-strong);
     background: var(--surface);
     white-space: nowrap;
   }
-  .demo-badge {
-    display: inline-flex;
-    align-items: center;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    letter-spacing: 0.08em;
-    padding: 0.15rem 0.5rem;
-    border: 1px dashed var(--warn);
-    color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 8%, transparent);
-    border-radius: 6px;
-    white-space: nowrap;
-  }
   .field {
     width: 100%;
-    min-height: 44px;
+    min-height: 48px;
     background: var(--surface);
     border: 1px solid var(--line-strong);
     border-radius: 12px;
@@ -607,52 +589,6 @@
   }
 }
 
-/* Illustration paper: flat sage-cream, no grain. */
-.paper-grain {
-  background-color: var(--ill-paper);
-}
-
-/* Landing page, in the two tones whatever the theme: sage-cream paper with black ink, and
-   its inverse (black paper, sage-cream ink) for the closing section. Flat, no light. */
-.landing-light {
-  --lp-fg: #000000;
-  --lp-muted: rgb(0 0 0 / 0.68);
-  --lp-line: rgb(0 0 0 / 0.14);
-  background: #e3eadf;
-  color: var(--lp-fg);
-}
-.landing-light .lp-muted {
-  color: var(--lp-muted);
-}
-.landing-dark {
-  --lp-fg: #e3eadf;
-  --lp-muted: rgb(227 234 223 / 0.7);
-  --lp-line: rgb(227 234 223 / 0.16);
-  background: #000000;
-  color: var(--lp-fg);
-}
-.landing-dark .lp-muted {
-  color: var(--lp-muted);
-}
-/* Buttons on the landing page's two grounds: ink-filled, and outlined. */
-.btn-landing {
-  background: var(--lp-fg);
-  color: #000000;
-}
-.landing-light .btn-landing {
-  color: #e3eadf;
-}
-.btn-landing:hover {
-  opacity: 0.88;
-}
-.btn-landing-ghost {
-  border: 1px solid var(--lp-fg);
-  color: var(--lp-fg);
-}
-.btn-landing-ghost:hover {
-  background: var(--lp-line);
-}
-
 /* Page transition: a short flat fade (see app/template.tsx). */
 .page-in {
   animation: page-in 0.2s ease-out both;
@@ -727,32 +663,13 @@
   outline-offset: 2px;
 }
 
-/* Landing: lanes separated by crease-like rules, not cards. */
-.lane {
-  border-top: 1px solid var(--line);
-}
+/* Figures take no touches: a finger on one scrolls the page. */
 .hero-figure canvas,
 .hero-figure svg,
 .batter-figure canvas,
 .batter-figure svg {
   pointer-events: none;
 }
-.hero-label {
-  position: absolute;
-  left: 0;
-  top: 0;
-  white-space: nowrap;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--paper);
-  border: 1px solid var(--line-strong);
-  color: var(--fg);
-  font-size: 0.75rem;
-  line-height: 1.4;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
 /* The printed report (Save as PDF): A4, nothing but the report, sections kept whole. */
 @media print {
   @page {
@@ -779,40 +696,35 @@
   }
 }
 
-/* Short on the page, complete on a long press (components/common/hold.tsx). The dotted line
-   under it is the sign that there is more. */
+/* Short on the page, complete on a tap or a long press (components/common/hold.tsx). The small
+   "i" after it is the sign that there is more. */
 .hold {
-  /* Keeps the hidden screen-reader hint inside it: without a positioned box it is placed against
-     the page and can widen it from inside a sideways-scrolling strip. */
+  /* Keeps the hidden screen-reader words inside it: without a positioned box they are placed
+     against the page and can widen it from inside a sideways-scrolling strip. */
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
   min-height: 2.75rem;
-  width: fit-content;
   max-width: 100%;
   text-align: left;
   font: inherit;
   color: inherit;
-  cursor: help;
-  text-decoration: underline dotted;
-  text-decoration-color: var(--fg-subtle);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 5px;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
-  flex-wrap: wrap;
-  column-gap: 0.5rem;
 }
-.hold[data-hint]::after {
-  content: "Hold to read more";
-  font-size: 0.75rem;
-  font-weight: 500;
+.hold-mark {
+  flex: none;
+  color: var(--fg-subtle);
+  transition: color 140ms ease;
+}
+.hold:hover .hold-mark,
+.hold:focus-visible .hold-mark {
   color: var(--brand);
-  text-decoration: none;
-  display: inline-block;
 }
+/* Sheets that slide up from the bottom of a phone (and sit in the middle of a wide screen). */
 .hold-sheet {
   margin: auto auto 0;
   width: 100%;
@@ -834,6 +746,101 @@
     border-bottom: 1px solid var(--line-strong);
     border-radius: 1.4rem;
   }
+}
+
+/* A closed row that opens where it is (components/common/fold.tsx). Where the browser can, it
+   opens smoothly; elsewhere at once. */
+.fold {
+  border-bottom: 1px solid var(--line);
+}
+.fold > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.fold-mark {
+  flex: none;
+  color: var(--fg-subtle);
+  transition: transform 200ms ease;
+}
+.fold[open] > summary > .fold-mark {
+  transform: rotate(90deg);
+}
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .fold {
+      interpolate-size: allow-keywords;
+    }
+    .fold::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1), content-visibility 220ms allow-discrete;
+    }
+    .fold[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
+
+/* One choice from a few (components/common/pills.tsx). */
+.pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.2;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.pill:hover {
+  color: var(--fg);
+  border-color: var(--fg-muted);
+}
+.pill-on,
+.pill-on:hover {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+.pill:has(:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.hold-sheet[open] {
+  animation: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes sheet-in {
+  from { transform: translateY(1.5rem); opacity: 0; }
+}
+
+/* The app's menu: the whole screen, a few large words (components/app-shell.tsx). */
+.menu-sheet {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.menu-sheet[open] {
+  animation: page-in 160ms ease-out;
+}
+/* Nothing behind an open sheet or menu scrolls. */
+html:has(dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 /* The screen map's larger view (/design). */

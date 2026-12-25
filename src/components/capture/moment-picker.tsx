@@ -52,10 +52,9 @@ export function MomentPicker({
   return (
     <div className="space-y-5">
       <div>
-        <p className="eyebrow">Moment</p>
-        <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">{many ? `We found ${windows.length} shots` : "Is this the shot?"}</h1>
-        <p className="mt-2 text-fg-muted">
-          {many ? "Pick the one to analyse. You can analyse the others afterwards." : "We picked the part of the clip with the stroke. Check it plays the whole shot."}
+        <h1 className="display text-[2.2rem] sm:text-5xl">{many ? `We found ${windows.length} shots` : "Is this the shot?"}</h1>
+        <p className="mt-2 text-lg leading-snug text-fg-muted">
+          {many ? "Pick one. You can check the others after." : "Check it plays the whole shot."}
         </p>
       </div>
 
@@ -70,7 +69,7 @@ export function MomentPicker({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={w.thumb} alt="" className="aspect-[3/4] w-full bg-stage object-cover sm:aspect-video" />
-                <span className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/75 to-transparent px-2 pb-1.5 pt-4 text-[0.7rem] font-medium text-white">
+                <span className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/75 to-transparent px-2 pb-1.5 pt-4 text-xs font-medium text-white">
                   <span>Shot {i + 1}</span>
                   <span className="num">{clock(w.peak)}</span>
                 </span>
@@ -82,16 +81,16 @@ export function MomentPicker({
 
       <div className="stage relative overflow-hidden rounded-2xl">
         <video ref={v} src={url} muted playsInline preload="auto" className="mx-auto max-h-[55vh] w-full object-contain" aria-label="Preview of the chosen shot, looping at half speed" />
-        <span className="absolute left-3 top-3 rounded-md bg-black/60 px-2 py-1 text-[0.7rem] font-medium text-white num">
-          {clock(current.start)} – {clock(current.end)} · ½ speed
+        <span className="absolute left-3 top-3 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white num">
+          {clock(current.start)} to {clock(current.end)}, half speed
         </span>
       </div>
 
       {duration > windowMedia + 0.2 && (
         <label className="block">
           <span className="flex items-center justify-between text-sm">
-            <span className="font-medium">Fine-tune the window</span>
-            <span className="text-xs text-fg-subtle">start just before the ball is bowled</span>
+            <span className="font-semibold">Move the start</span>
+            <span className="text-fg-subtle">just before the ball is bowled</span>
           </span>
           <input
             type="range"

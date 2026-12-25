@@ -1,196 +1,137 @@
-import { Hold } from "@/components/common/hold";
-import Link from "next/link";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PitchGuide } from "@/components/capture/pitch-guide";
-import { MarkHint } from "@/components/guide/mark-illustrations";
-import { Reveal } from "@/components/common/reveal";
-import { Check, Cross } from "@/components/icons";
-import { BackFootGuide } from "@/components/guide/back-foot-guide";
+import { Fold } from "@/components/common/fold";
 import { OpenOnHash } from "@/components/common/open-on-hash";
+import { BackFootGuide } from "@/components/guide/back-foot-guide";
+import { MarkHint } from "@/components/guide/mark-illustrations";
+import { Cross } from "@/components/icons";
 
-export const metadata: Metadata = { title: "How to analyse your defence" };
+export const metadata: Metadata = { title: "How to film" };
 
-const Stage = ({ id, when, title, time, children }: { id: string; when: string; title: string; time: string; children: React.ReactNode }) => (
-  <Reveal>
-    <section id={id} className="grid scroll-mt-24 gap-6 border-t border-line py-10 lg:grid-cols-[14rem_1fr]" aria-labelledby={`${id}-h`}>
-      <div>
-        <span className="text-sm font-medium text-brand">{when}</span>
-        <h2 id={`${id}-h`} className="mt-1 text-2xl font-semibold tracking-tight">{title}</h2>
-        <p className="mt-1 text-sm text-fg-subtle">{time}</p>
-      </div>
-      <div className="space-y-4">{children}</div>
-    </section>
-  </Reveal>
-);
+// How to film: where to put the phone, shown; what spoils a recording, in four lines; and the
+// rest (slow motion, what Aline does with the clip, the ball and bat, the back-foot defence,
+// questions) one closed row each. The rows' ids are linked to from elsewhere in the app.
 
-const Do = ({ items, dont = false }: { items: string[]; dont?: boolean }) => (
-  <ul className="space-y-2">
-    {items.map((t) => (
-      <li key={t} className="flex gap-2.5 text-sm">
-        {dont ? <Cross size={16} className="mt-0.5 shrink-0 text-bad" /> : <Check size={16} className="mt-0.5 shrink-0 text-ok" />}
-        <span>{t}</span>
-      </li>
-    ))}
-  </ul>
-);
+const NOT = ["At an angle to the pitch", "From behind the keeper", "Zoomed in so the head or feet are cut off", "With the sun or lights behind the batter"];
+
+const STEPS: Array<[string, string]> = [
+  ["Finds the shot", "It looks through the whole clip and skips camera cuts, replays and close-ups."],
+  ["Finds the batter", "The person holding the bat with both hands, not the bowler, keeper or umpire."],
+  ["Finds the camera", "Side-on, from the bowler's end or from behind."],
+  ["Checks the recording", "Light, blur, shake, and the whole batter in view. If a shot can't be read it tries the next one, and says what to change."],
+  ["Follows the body", "Picture by picture, through pans and zooms."],
+];
+
+const TAPS = [
+  ["stumps", "Stumps: base, then top", "Gives the pitch scale for distances."],
+  ["bounce", "Ball at the bounce", "Move to where it hits the pitch, then tap the ball."],
+  ["contact", "Ball at contact", "Move to where bat meets ball, then tap the ball."],
+  ["after", "Ball just after", "Shows how softly the ball came off the bat."],
+  ["bat", "Bat on 4 pictures", "Tap your top hand on the handle, then the toe."],
+] as const;
+
+const QUESTIONS: Array<[string, string]> = [
+  ["Is my video uploaded?", "No. It is read on your phone. If you choose to save a result to your account, only the body points, a few still pictures and the report are stored."],
+  ["Which shots can Aline check?", "The front-foot and the back-foot defence. You don't have to say which one you played. Other shots are named where possible, and not graded yet."],
+  ["Why does it say a different shot?", "The ball's length, the height of contact, the bat's angle or your feet pointed to another shot, such as a pull or a drive. Evidence in the report shows what decided it."],
+  ["Why can't it tell which shot it was?", "Something needed to be sure was missing, usually the ball or the bat, which a phone can't always see. Mark them from the report, or film again with the tips it gives."],
+  ["I bat left-handed.", "Say so when Aline asks, or in your profile. Front and back are worked out from the side you bat, never by flipping the picture."],
+  ["Can I film from behind the bowler?", "Yes. Aline sees where the camera is. Some distances, the bounce, and bat and ball speed can't be measured from there. From the side gives the most complete report."],
+  ["My clip is long, or has several people in it.", "That's fine. Aline finds each shot and follows the person holding the bat. If it picks the wrong one, press Change while it works."],
+  ["Can I use photos?", "Yes, up to 12. A photo from the side at contact is checked for its position: feet, knees, head, hands. It can't show the timing, the ball or which shot it was, so it never gets a score."],
+  ["My video won't open.", "Most phones record MP4 or MOV, which work. Some record HEVC, which some browsers can't play. On an iPhone, open Aline in Safari, or set Camera, Formats, Most Compatible. On any phone, sending the clip to yourself on WhatsApp converts it."],
+];
 
 export default function GuidePage() {
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-16">
-      <header className="max-w-3xl">
-        <p className="eyebrow">Guide</p>
-        <h1 className="display mt-3 text-4xl sm:text-6xl">How to film your shot</h1>
-        <p className="mt-4 text-lg text-fg-muted">Film. Upload. Aline does the rest, on your phone.</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/check" className="btn btn-primary">Start now</Link>
-          <Link href="/sample/valid_ffd" className="btn btn-ghost">See what you&apos;ll get</Link>
-        </div>
-        <ol className="mt-8 flex flex-wrap gap-2 text-sm">
-          {[["prepare", "Prepare"], ["film", "Film"], ["upload", "Upload"], ["read", "Read and train"], ["ball-bat", "Optional: ball and bat"], ["back-foot", "Back-foot defence"]].map(([id, s], i, all) => (
-            <li key={id} className="flex items-center gap-2">
-              <a href={`#${id}`} className="chip min-h-11 text-fg-muted hover:text-fg">{s}</a>
-              {i < all.length - 1 && <span aria-hidden className="text-fg-subtle">→</span>}
+    <div className="mx-auto max-w-2xl px-4 pb-16 pt-6 sm:px-6 sm:pt-12">
+      <OpenOnHash />
+      <h1 className="display text-[2.4rem] sm:text-5xl">How to film</h1>
+      <p className="mt-2 text-lg leading-snug text-fg-muted sm:text-xl">One shot, with the whole batter in the picture and the phone held still.</p>
+
+      <section id="film" aria-label="Where to put the phone" className="mt-7 scroll-mt-24">
+        <PitchGuide />
+      </section>
+
+      <section aria-labelledby="not-h" className="mt-9">
+        <h2 id="not-h" className="font-semibold">Not like this</h2>
+        <ul className="mt-3 space-y-2">
+          {NOT.map((t) => (
+            <li key={t} className="flex gap-3 text-fg-muted">
+              <Cross size={18} className="mt-0.5 shrink-0 text-bad" />
+              {t}
             </li>
           ))}
-        </ol>
-      </header>
+        </ul>
+      </section>
 
-      <div className="mt-12">
-        <Stage id="prepare" when="Before the nets" title="Prepare" time="Once">
-          <Do items={["A phone that records slow motion (most phones from the last few years)", "Something to hold it still: a tripod, a bag or a cone", "A bowler or throw-downs. One shot per clip works best", "Your batting hand and height saved in Profile (height scales distances)"]} />
-        </Stage>
+      <Link href="/check" className="btn btn-primary btn-lg mt-9 w-full">Check your shot</Link>
 
-        <Stage id="film" when="At the nets" title="Film" time="1 minute to set up">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="card p-5">
-              <p className="font-semibold">iPhone</p>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-muted">
-                <li>Settings → Camera → Record Slo-mo → <strong className="text-fg">1080p at 240 fps</strong> (or 120 fps).</li>
-                <li>Open Camera and swipe to <strong className="text-fg">SLO-MO</strong>.</li>
-                <li>Hold the phone sideways (landscape).</li>
+      <div className="mt-10 border-t border-line">
+        <Fold as="h2" id="prepare" title="Slow motion" hint="Times the shot best, if your phone has it">
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div>
+              <h3 className="font-semibold">iPhone</h3>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-fg-muted">
+                <li>Settings, Camera, Record Slo-mo: choose 1080p at 240 fps.</li>
+                <li>In the Camera app, swipe to Slo-mo.</li>
               </ol>
             </div>
-            <div className="card p-5">
-              <p className="font-semibold">Android</p>
-              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-fg-muted">
-                <li>Open Camera → <strong className="text-fg">More</strong> → <strong className="text-fg">Slow motion</strong> (Samsung, Pixel and most others).</li>
-                <li>Pick 120 or 240 fps if offered.</li>
-                <li>Hold the phone sideways (landscape).</li>
+            <div>
+              <h3 className="font-semibold">Android</h3>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-fg-muted">
+                <li>In the Camera app, open More, then Slow motion.</li>
+                <li>Choose 120 or 240 fps if it asks.</li>
               </ol>
             </div>
           </div>
-          <PitchGuide />
-          <p className="text-sm text-fg-muted">
-            <Hold more={<p>Only able to film from behind the bowler? That works too: Aline recognises the camera position. Some distances become estimates and bounce, bat speed and ball speed aren&apos;t measured.</p>}>
-              From the bowler&apos;s end works too
-            </Hold>
-          </p>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Do items={["Square-on to the batter, at hip height", "6–8 m away, so head, feet, bat and stumps stay in frame", "The bounce area visible in the frame", "Phone fixed still, not hand-held"]} />
-            <Do dont items={["Filming from behind the keeper (the body hides bat and ball)", "Zooming in so the feet or head leave the frame", "People walking between the camera and batter", "Bright sun or nets lights behind the batter"]} />
-          </div>
-          <Do items={["Start recording before the ball is released", "Play the defence as you normally would", "Stop after your follow-through, or keep filming a whole net session", "Record a few: your personal baseline needs 6 valid defences"]} />
-        </Stage>
-
-
-        <Stage id="upload" when="In Aline" title="Upload. The rest is automatic" time="About a minute">
-          <p className="text-fg-muted">Choose the clip or a few photos. Aline then:</p>
-          <ul className="grid gap-2 text-sm sm:grid-cols-2">
-            {[
-              ["Finds the shot", "Scans the whole clip and skips camera cuts, replays and close-ups."],
-              ["Finds the batter", "The person holding the bat with both hands, not the bowler, keeper or umpire."],
-              ["Works out the camera position", "Side-on, from the bowler's end or from behind."],
-              ["Checks the recording", "Frame rate, light, blur, shake and the whole batter in view. If the shot isn't usable it tries the next one, and tells you exactly what to change."],
-              ["Tracks the body", "Frame by frame, following the batter through pans and zooms. The video never leaves your phone."],
-            ].map(([t, d]) => (
-              <li key={t} className="card px-3 py-1"><Hold more={<p>{d}</p>}><span className="font-medium">{t}</span></Hold></li>
+        </Fold>
+        <Fold as="h2" id="upload" title="What Aline does with it" hint="All on your phone, by itself">
+          <dl className="space-y-3">
+            {STEPS.map(([t, d]) => (
+              <div key={t}>
+                <dt className="font-medium">{t}</dt>
+                <dd className="text-fg-muted">{d}</dd>
+              </div>
             ))}
-          </ul>
-        </Stage>
-
-        <Stage id="read" when="After" title="Read and train" time="2 minutes, then practise">
-          <ol className="text-sm">
-            {[
-              ["Verdict first", "Valid defence, different shot, uncertain, or capture failed. A score is only given to a confirmed defence."],
-              ["Evidence", "Scrub the replay, switch to 3D, and tap any measure to jump to the frame that proves it."],
-              ["One priority, one drill", "One priority, up to two drills. Each drill has a dosage and a pass condition you can see on video."],
-              ["Keep it", "Download the PDF, save it to your account, or share with a coach."],
-              ["Re-record", "Your next report compares against this one and your baseline."],
-            ].map(([t, d]) => (
-              <li key={t}>
-                <Hold more={<p>{d}</p>}><span className="font-semibold">{t}</span></Hold>
-              </li>
-            ))}
-          </ol>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Link href="/check" className="btn btn-primary">Check your shot</Link>
-            <Link href="/sample" className="btn btn-ghost">All sample reports</Link>
-          </div>
-        </Stage>
-
-        <Stage id="ball-bat" when="If you want more" title="Optional: add ball and bat" time="About 30 seconds">
+          </dl>
+        </Fold>
+        <Fold as="h2" id="read" title="Reading your report" hint="The answer, one fix, one drill">
           <p className="text-fg-muted">
-            <Hold more={<p>The ball and bat are small and fast, so a phone can&apos;t always see them. Without them the report shows what your body did but can&apos;t confirm the shot. To get the full verdict, tap “Add ball and bat” on the report and mark them on a few frames. Every mark is labelled “marked by you”; skip anything you can&apos;t see.</p>}>Tap “Add ball and bat” on the report for the full verdict</Hold>
+            It opens with the shot, what was good and the one thing to fix. Evidence shows the pictures it was read from. Training gives you one drill and what counts as a pass. Film again after, and Progress shows the change.
           </p>
-          <details className="group rounded-2xl border border-line">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium">
-            Where to tap, step by step
-            <span aria-hidden className="text-fg-subtle transition-transform group-open:rotate-45">+</span>
-          </summary>
-          <div className="grid gap-4 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-3">
-            {([
-              ["stumps", "Stumps: base, then top", "Gives the pitch scale for distances."],
-              ["bounce", "Ball at bounce", "Scrub to where it hits the pitch, then tap the ball."],
-              ["contact", "Ball at contact", "Scrub to where bat meets ball, then tap the ball."],
-              ["after", "Ball just after", "Shows how softly the ball came off the bat."],
-              ["bat", "Bat on 4 frames", "Tap your top hand on the handle, then the toe."],
-            ] as const).map(([k, t, d]) => {
+          <Link href="/sample" className="btn btn-ghost mt-5">See sample results</Link>
+        </Fold>
+        <Fold as="h2" id="ball-bat" title="Add the ball and the bat" hint="When Aline couldn't see them by itself">
+          <p className="text-fg-muted">Press “Add ball and bat” on the report and mark them on a few pictures. Leave out anything you can&apos;t see.</p>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            {TAPS.map(([k, t, d]) => {
               const Hint = MarkHint[k];
               return (
-                <figure key={k} className="card overflow-hidden">
+                <figure key={k}>
                   <Hint />
-                  <figcaption className="p-4">
+                  <figcaption className="mt-2">
                     <p className="font-medium">{t}</p>
-                    <p className="mt-1 text-sm text-fg-muted">{d}</p>
+                    <p className="text-sm text-fg-muted">{d}</p>
                   </figcaption>
                 </figure>
               );
             })}
           </div>
-          </details>
-        </Stage>
-
+        </Fold>
+        <Fold as="h2" id="back-foot" title="The back-foot defence" hint="What it is, and what Aline checks">
+          <BackFootGuide />
+        </Fold>
       </div>
 
-      <OpenOnHash />
-      <details id="back-foot" className="group mt-6 scroll-mt-24 rounded-2xl border border-line">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-lg font-semibold">
-          The back-foot defence, step by step
-          <span aria-hidden className="text-fg-subtle transition-transform group-open:rotate-45">+</span>
-        </summary>
-        <div className="border-t border-line px-4">
-          <BackFootGuide />
-        </div>
-      </details>
-
-      <section className="mt-6 border-t border-line pt-10">
-        <h2 className="text-2xl font-semibold tracking-tight">Common questions</h2>
-        <div className="mt-4 divide-y divide-line rounded-2xl border border-line bg-surface">
-          {[
-            ["Why was my shot called “different shot”?", "The evidence (ball length, contact height, bat angle, footwork) pointed to another shot, such as a pull or a drive. You'll see exactly which signals decided it."],
-            ["Why “uncertain”?", "Something needed to confirm a defence was missing: usually the ball or bat, which a phone can't always see. Tap “Add ball and bat” on the report to mark them, or follow the recording tips it lists."],
-            ["Is my video uploaded?", "No. It's analysed on your phone. Only if you choose to save to your account do we store the small movement tracks, a few still frames and the report."],
-            ["I bat left-handed.", "Set it in Profile. Aline works out “front” and “forward” from your batting hand and the bowler's side, not from the screen."],
-            ["Which shots are supported?", "The front-foot defence and the back-foot defence are graded. You don't have to say which one you played: Aline tells. Other shots are recognised where possible and not graded; they will be once they pass the same validation."],
-            ["Can I film from behind the bowler?", "Yes. Aline recognises the camera position (you can change it if it's wrong). Forward distances then come from a 3D pose estimate, and bounce distance, bat speed and ball speed aren't measured. Side-on gives the most complete report."],
-            ["My clip is long, or has several shots or people in it.", "That's fine. Aline scans the whole clip, finds each shot, skips camera cuts and close-ups, and follows the person holding the bat. If it picks the wrong shot or person, tap “Change”."],
-            ["Can I upload photos instead?", "Yes, one or up to 12. A side-on photo at the moment of contact is checked against the front-foot defence position formula: stride, front knee, back leg, head over the knee, trunk lean, weight forward and hands ahead of the knee. A back-foot defence photo is checked on its own position: front foot alongside, head forward, standing tall, front elbow and hands. A photo can't show timing, the bat's path or the ball, so it never confirms the shot or gets a score."],
-            ["My video won't open.", "Most phones record MP4 or MOV, which work. Some iPhones and new Android phones record HEVC: open Aline in Safari or recent Chrome, set iPhone Camera → Formats → Most Compatible, or send the clip to yourself on WhatsApp to convert it."],
-          ].map(([q, a]) => (
-            <details key={q} className="group p-4">
-              <summary className="flex min-h-11 items-center justify-between gap-3 font-medium">{q}<span className="text-fg-subtle transition-transform group-open:rotate-45">+</span></summary>
-              <p className="mt-2 text-sm text-fg-muted">{a}</p>
-            </details>
+      <section aria-labelledby="questions-h" className="mt-14">
+        <h2 id="questions-h" className="display text-3xl">Questions</h2>
+        <div className="mt-4 border-t border-line">
+          {QUESTIONS.map(([q, a]) => (
+            <Fold key={q} as="h3" title={q}>
+              <p className="text-fg-muted">{a}</p>
+            </Fold>
           ))}
         </div>
       </section>

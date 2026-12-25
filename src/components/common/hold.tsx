@@ -1,15 +1,17 @@
 "use client";
 // Short on the page, complete on demand (the owner, 2026-11-17: "the site is text heavy… replace
 // it with a long press action on a shorter version of it to get the complete text… keep it
-// simple"). <Hold> shows the short version; pressing and holding it opens the full text in a
-// sheet. A mouse click and the Enter or Space key open it too, so it never depends on a
-// gesture alone. One sheet serves the whole app (<HoldSheet>, mounted once in the layout).
+// simple"). <Hold> shows the short version with a small "i" after it; the full text opens in a
+// sheet. Pressing and holding opens it, and since 2026-12-25 so does a plain tap: nothing on a
+// screen tells a finger to hold, so a child or a first-time visitor never found what was behind it.
+// A mouse click and the Enter or Space key open it too. One sheet serves the whole app
+// (<HoldSheet>, mounted once in the layout).
 
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { Info } from "../icons";
 
 const HOLD_MS = 420;
 const MOVE_PX = 10;
-const LEARNED = "align.hold.learned";
 
 type Open = { title: ReactNode; body: ReactNode; from: HTMLElement | null } | null;
 let current: Open = null;
@@ -26,37 +28,15 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
-const learned = () => {
-  try {
-    return localStorage.getItem(LEARNED) === "1";
-  } catch {
-    return true;
-  }
-};
-const learn = () => {
-  try {
-    localStorage.setItem(LEARNED, "1");
-  } catch {}
-  document.querySelectorAll(".hold[data-hint]").forEach((e) => e.removeAttribute("data-hint"));
-};
-
 /**
  * The short version of something worth reading in full. `children` is what the page shows;
- * `more` is the complete text, opened by a long press (or a click, or Enter).
+ * `more` is the complete text, opened by a tap, a long press, a click or Enter.
  */
 export function Hold({ children, more, className = "" }: { children: ReactNode; more: ReactNode; className?: string }) {
   const el = useRef<HTMLButtonElement>(null);
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; fired: boolean } | null>(null);
 
-  // Until someone has held one, the first on a page says how.
-  useEffect(() => {
-    if (el.current && !learned() && document.querySelector(".hold") === el.current) el.current.dataset.hint = "";
-  }, []);
-
-  const open = () => {
-    learn();
-    show({ title: children, body: more, from: el.current });
-  };
+  const open = () => show({ title: children, body: more, from: el.current });
   const cancel = () => {
     if (press.current) clearTimeout(press.current.timer);
   };
@@ -68,8 +48,8 @@ export function Hold({ children, more, className = "" }: { children: ReactNode; 
       className={`hold ${className}`}
       aria-haspopup="dialog"
       onPointerDown={(e) => {
+        press.current = null;
         if (e.pointerType === "mouse") return; // a mouse clicks
-        cancel();
         const p = { x: e.clientX, y: e.clientY, fired: false, timer: setTimeout(() => {
           p.fired = true;
           navigator.vibrate?.(8);
@@ -85,18 +65,12 @@ export function Hold({ children, more, className = "" }: { children: ReactNode; 
       onPointerCancel={cancel}
       onPointerLeave={cancel}
       onContextMenu={(e) => e.preventDefault()}
-      onClick={(e) => {
-        // The keyboard and the mouse open at once. A finger must hold: a tap only says so.
-        const touch = (e.nativeEvent as PointerEvent).pointerType === "touch" || (e.nativeEvent as PointerEvent).pointerType === "pen";
-        if (!touch) return open();
-        if (press.current?.fired) return;
-        const b = e.currentTarget;
-        b.dataset.hint = "";
-        setTimeout(() => !learned() || b.removeAttribute("data-hint"), 1800);
-      }}
+      // The lift that ends a long press is also a click: it has opened already.
+      onClick={() => !press.current?.fired && open()}
     >
-      {children}
-      <span className="sr-only"> (hold, or press Enter, for more)</span>
+      <span className="min-w-0">{children}</span>
+      <Info size={15} className="hold-mark" />
+      <span className="sr-only">, more</span>
     </button>
   );
 }

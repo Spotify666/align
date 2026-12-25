@@ -52,9 +52,8 @@ export function ViewPicker({
     <div className="space-y-5">
       {!compact && (
         <div>
-          <p className="eyebrow">Moment</p>
-          <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">Where was the phone?</h1>
-          <p className="mt-2 text-fg-muted">This sets which way is &ldquo;forward&rdquo;. {suggested ? "We've pre-selected our best guess. Check it." : ""}</p>
+          <h1 className="display text-[2.2rem] sm:text-5xl">Where was the phone?</h1>
+          <p className="mt-2 text-lg leading-snug text-fg-muted">It tells Aline which way is forward.</p>
         </div>
       )}
       {image && aspect && (
@@ -75,10 +74,10 @@ export function ViewPicker({
             <Diagram id={o.id} />
             <span className="mt-1 flex flex-wrap items-center gap-1.5">
               <span className="font-semibold">{o.title}</span>
-              {o.badge && <span className="chip border-ok/50 text-ok !py-0 !text-[0.66rem]">{o.badge}</span>}
-              {suggested === o.id && <span className="chip border-data/50 text-data !py-0 !text-[0.66rem]">Our guess</span>}
+              {o.badge && <span className="chip border-ok/50 text-ok !py-0">{o.badge}</span>}
+              {suggested === o.id && <span className="chip border-data/50 text-data !py-0">Our guess</span>}
             </span>
-            <span className="mt-0.5 block text-xs text-fg-muted">{o.body}</span>
+            <span className="mt-0.5 block text-sm text-fg-muted">{o.body}</span>
           </button>
         ))}
       </div>
@@ -88,7 +87,7 @@ export function ViewPicker({
           <div className="mt-2 grid grid-cols-2 gap-2">
             {(["left", "right"] as const).map((s) => (
               <button key={s} onClick={() => onBowlerSide(s)} aria-pressed={bowlerSide === s} className={`btn ${bowlerSide === s ? "btn-primary" : "btn-ghost"}`}>
-                {s === "left" ? "← Left" : "Right →"}
+                {s === "left" ? "Left" : "Right"}
               </button>
             ))}
           </div>
