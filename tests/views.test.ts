@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { analyze } from "@/engine/analyze";
-import { fixture } from "@/engine/fixtures";
+import { FIXTURE_SPECS, fixture } from "@/engine/fixtures";
+import { generate } from "@/engine/fixtures/generate";
+import { plainSummary } from "@/engine/summary";
 import { decodeRaw, encodeRaw, quantise } from "@/engine/tracks-codec";
 import type { CaptureObservation } from "@/engine/types";
 import { FRONTAL_WITHHELD } from "@/engine/frontal";
@@ -28,6 +30,18 @@ describe("front-on capture", () => {
   });
   it("grades the sideways checks this view sees", () => {
     for (const id of ["balance_over_feet", "head_falling_away"]) expect(p.metrics.find((m) => m.id === id)?.inRange, id).not.toBeNull();
+  });
+  it.each(["front_on", "behind"] as const)("never grades how far the bat leaned (%s): only its sideways tilt shows, so a straight bat read as too upright", (view) => {
+    const spec = FIXTURE_SPECS.find((f) => f.key === "front_on_ffd")!;
+    const q = analyze(generate({ ...spec.options, view }), opts);
+    expect(q.analysis_status).toBe("valid");
+    const bat = q.metrics.find((m) => m.id === "bat_angle_contact")!;
+    expect(bat.status).not.toBe("not_measured");
+    expect([bat.range, bat.inRange]).toEqual([null, null]);
+    expect(bat.limitation).toMatch(/sideways tilt; its forward tilt is not visible\. It's shown but not graded\.$/);
+    expect(q.priorities.map((x) => x.metricId)).not.toContain("bat_angle_contact");
+    expect(q.strengths.map((x) => x.metricId)).not.toContain("bat_angle_contact");
+    expect(plainSummary(q).lines.map((l) => l.text).join(" ")).not.toMatch(/bat/i);
   });
   it("round-trips the 3D estimate through the track codec", () => {
     const obs = fixture("front_on_ffd");

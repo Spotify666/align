@@ -831,7 +831,7 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
               ...m,
               range: null,
               inRange: null,
-              limitation: [m.limitation, "Filmed along the pitch: this forward distance comes from a 3D estimate, so it's shown but not graded."].filter(Boolean).join(" "),
+              limitation: [m.limitation, m.id === "bat_angle_contact" ? "It's shown but not graded." : "Filmed along the pitch: this forward distance comes from a 3D estimate, so it's shown but not graded."].filter(Boolean).join(" "),
             }
           : m,
       ),

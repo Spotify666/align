@@ -40,7 +40,7 @@ export interface ShotDrawing {
   paint: Paint | null | undefined;
   shown: Shown;
   mark: ShotMark | null;
-  /** An earlier shot to see through this one, standing where this batter stands. */
+  /** An earlier shot, outlined over this one, standing where this batter stands. */
   earlier?: { pose: Pose | null } | null;
   /** For paper: ink on a light page. */
   light?: boolean;
@@ -117,8 +117,8 @@ export function drawShot(ctx: CanvasRenderingContext2D, d: ShotDrawing): void {
   // The batter.
   if (!picture) {
     if (d.paint) {
-      if (d.earlier?.pose) d.paint(ctx, d.earlier.pose, camera, true);
       if (pose) d.paint(ctx, pose, camera);
+      if (d.earlier?.pose) d.paint(ctx, d.earlier.pose, camera, true);
     }
     const b = ball(frame);
     if (b) pen.dot(b, Math.max(3, 0.021 * scale), BALL, false);

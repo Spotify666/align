@@ -77,7 +77,7 @@ export function CompareNote({ payload, reference }: { payload: AnalysisPayload; 
   const day = when(reference.recordedAt);
   return (
     <div>
-      <p>Both shots, together at contact, feet over feet. The faint batter is your earlier shot{day && ` from ${day}`}.</p>
+      <p>Both shots, together at contact, feet over feet. The outline is your earlier shot{day && ` from ${day}`}.</p>
       {rows.length > 0 ? (
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {rows.map(({ m, e, change }) => (

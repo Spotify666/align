@@ -13,8 +13,11 @@ import type { MetricDefinition } from "./registry";
 import type { Scene, SemanticJoint } from "./scene";
 import type { Metric, RangeRef } from "./types";
 
-/** Measures that rest on the forward axis: not graded when filmed along the pitch. */
-export const FRONTAL_UNGRADED = ["stride_length", "weight_forward", "trunk_inclination", "front_knee_flexion", "head_speed_contact", "decision_timing"];
+/**
+ * Measures that rest on the forward axis: not graded when filmed along the pitch. The bat's lean is
+ * one of them: from there only its sideways tilt shows, so a straight bat read as "too upright".
+ */
+export const FRONTAL_UNGRADED = ["stride_length", "weight_forward", "trunk_inclination", "front_knee_flexion", "head_speed_contact", "decision_timing", "bat_angle_contact"];
 
 /** Forward distances and in-line angles: withheld when filmed along the pitch (see above). */
 export const FRONTAL_WITHHELD = ["stride_length", "weight_forward", "trunk_inclination", "front_knee_flexion"];
