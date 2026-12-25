@@ -10,7 +10,7 @@ import { FLOWS, SCREENS, SCREEN_SIZE, screenById, screenImage, type Flow } from 
 export const metadata: Metadata = { title: "Aline: product design, end to end", robots: { index: false } };
 
 const PER_SLIDE = 5;
-const UPDATED = "November 2026";
+const UPDATED = "December 2026";
 
 /** A flow's screens in slides of at most five, split evenly (7 → 4 + 3). */
 function slidesOf(flow: Flow): string[][] {
@@ -22,7 +22,7 @@ function slidesOf(flow: Flow): string[][] {
 function Foot({ label, page }: { label: string; page: number }) {
   return (
     <div className="d-foot">
-      <span>Aline · product design, end to end</span>
+      <span>Aline: product design, end to end</span>
       <span>{label}</span>
       <span>{page}</span>
     </div>
@@ -32,25 +32,26 @@ function Foot({ label, page }: { label: string; page: number }) {
 const PRINCIPLES: Array<[string, string]> = [
   ["Accuracy before features", "Never a confident wrong answer. A real defence is never called another shot; no other shot is ever passed as a defence. When Aline can't tell, it says so."],
   ["The line", "Head, front shoulder, front knee and front foot in one line, held until contact. Every measure says where its range comes from."],
-  ["Simple first", "At most five plain sentences, then five sections closed until opened. Wording follows the level; the measurement never changes."],
-  ["One main action", "Each screen has one thing to do next, in orange: Check your shot."],
-  ["Yours stays yours", "The video is read on the phone and never uploaded. Sharing is a separate choice, and can be undone."],
+  ["For the age it is for", "Under 13: the batter, one ring, an arrow, one drill. 13 to 18: the line too. Adults: every number, a tap away. The result never changes."],
+  ["Short, then deeper", "At most five plain lines first. The rest waits in closed rows, and no row is needed to know what to do next."],
+  ["Yours stays yours", "The video is read on the device and never uploaded. What you share is a drawing or numbers, and sharing with a coach can be undone."],
   ["As you are", "Left-handers are named by their own sides, never drawn as mirrored right-handers. A picture says what it is."],
 ];
 
 const PIPELINE: Array<[string, string]> = [
   ["Recording check", "Long enough, bright enough, the batter big enough, one person."],
-  ["Body found", "Pose on the phone, frame by frame; bat and ball where seen."],
+  ["Body found", "Seventeen points, frame by frame, on the device; bat and ball where they are marked."],
   ["Moments", "Backlift, foot down, contact. Contact decides the rest."],
   ["Which shot", "Each defence checked against its definition, from any camera position."],
   ["Measures", "Only what this recording can support; the rest is 'not measured', never zero."],
-  ["Plan", "The one priority, a cue, and a drill ladder."],
+  ["Plan", "The one thing to fix, a cue, and a drill ladder."],
 ];
 
 const DATA: Array<[string, string, string]> = [
-  ["Your video", "Read in the browser", "Never leaves the phone"],
-  ["Tracked body points and the result", "About 20 KB a shot", "On the phone; in your account only if you save"],
-  ["Profile, level, focus, body measurements", "How reports talk to you", "On the phone; the basics in your account if you sign in"],
+  ["Your video", "Read in the browser", "Never leaves the device"],
+  ["Tracked body points and the result", "About 20 KB a shot", "On the device; in your account only if you save"],
+  ["Profile", "Batting hand, age, detail, measurements", "On the device; the basics in your account if you sign in"],
+  ["A shared result", "A drawing of the shot and the answer's words", "Goes where you send it; Aline keeps no copy"],
   ["A coach's view and drills", "Their own notes on shots you shared", "Database; you and that coach only, with a history"],
   ["Two phones", "Code, start signal, clocks, the second phone's result", "Passed through, stored nowhere"],
   ["References", "A player's numbers and their signed permission", "Database; shown only while the permission holds"],
@@ -63,19 +64,19 @@ export default function DesignDocument() {
     <main id="main" className="design-doc">
       {/* 1 · Cover */}
       <section className="slide">
-        <p className="d-subtle" style={{ fontSize: "9pt" }}>Product design, end to end · {UPDATED} · engine {ENGINE_VERSION}</p>
+        <p className="d-subtle" style={{ fontSize: "9pt" }}>Product design, end to end. {UPDATED}, engine {ENGINE_VERSION}.</p>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 118mm", gap: "12mm", alignItems: "center", flex: 1 }}>
           <div>
             <h1>Aline: every flow, screen by screen.</h1>
             <p className="d-muted" style={{ marginTop: "6mm", maxWidth: "118mm", fontSize: "12pt" }}>
-              AI-assisted cricket analysis on a phone. A batter films one shot; Aline finds the body on the device, says which shot it is, grades the front-foot and back-foot defence, and gives one thing to work on.
+              AI-assisted cricket analysis on a phone. A batter films one shot; Aline finds the body on the device, says which shot it is, grades the front-foot and back-foot defence, and gives one thing to work on, in pictures and words that suit their age.
             </p>
             <p style={{ marginTop: "8mm", fontSize: "10pt" }}>
               <strong>{FLOWS.length}</strong> flows, <strong>{SCREENS.length}</strong> screens, <strong>2</strong> shots graded, <strong>0</strong> videos uploaded.
             </p>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "4mm" }}>
-            {["landing-1", "report-1", "coach-2"].map((id) => (
+            {["landing", "child-shot", "report-evidence"].map((id) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={id} className="d-phone" src={screenImage(id)} alt="" width={SCREEN_SIZE.width} height={SCREEN_SIZE.height} />
             ))}
@@ -94,7 +95,7 @@ export default function DesignDocument() {
           </div>
           <div className="d-box">
             <h3>What Aline does</h3>
-            <p className="d-muted" style={{ marginTop: "2mm" }}>Reads one clip on the phone, confirms the shot before it grades it, and answers in a few plain sentences: what was good, what to fix, one cue, one drill. The evidence is one tap away.</p>
+            <p className="d-muted" style={{ marginTop: "2mm" }}>Reads one clip on the device, confirms the shot before it grades it, and answers in a few plain lines: what was good, what to fix, one cue, one drill. Why it says so is one tap away.</p>
           </div>
           <div className="d-box">
             <h3>What it refuses to do</h3>
@@ -104,7 +105,7 @@ export default function DesignDocument() {
         <table style={{ marginTop: "8mm" }}>
           <thead><tr><th style={{ width: "22%" }}>For</th><th style={{ width: "39%" }}>They want</th><th>Aline gives them</th></tr></thead>
           <tbody>
-            <tr><td><strong>A batter</strong></td><td className="d-muted">To know if the defence was right, and the one thing to practise.</td><td className="d-muted">A result in a minute, a drill ladder, every shot kept, change over time.</td></tr>
+            <tr><td><strong>A batter</strong></td><td className="d-muted">To know if the defence was right, and the one thing to practise.</td><td className="d-muted">A result in a minute, a drill, a picture to send, every shot kept, change over time.</td></tr>
             <tr><td><strong>A coach</strong></td><td className="d-muted">To see players&apos; shots between sessions and steer the work.</td><td className="d-muted">A review queue, their own view beside Aline&apos;s, drills with a date, a record.</td></tr>
             <tr><td><strong>A parent</strong></td><td className="d-muted">To know what is filmed, kept and shared.</td><td className="d-muted">Video that stays on the phone; their agreement before a child shares with a coach.</td></tr>
           </tbody>
@@ -138,7 +139,7 @@ export default function DesignDocument() {
             <ul className="d-list d-muted" style={{ marginTop: "4mm" }}>
               <li>A dark field, warm white text and one orange. Orange is the line, the moment in view and the main action; never a surface.</li>
               <li>A daylight theme for sunshine and for paper.</li>
-              <li>Archivo for headlines, Geist for text. Sentence case, pill buttons, rounded panels, plain numbers.</li>
+              <li>Archivo for headlines, Geist for text. Sentence case, pill buttons, plain numbers, rows between thin rules instead of boxes.</li>
               <li>No gradients, shadows, blur or glass. Every control 44 px or more. A state always has a word or a mark, not colour alone.</li>
               <li>Movement shows a still first and draws nothing off-screen, when idle, or under reduced motion.</li>
             </ul>
@@ -178,7 +179,7 @@ export default function DesignDocument() {
           <section key={`${flow.id}-${part}`} className="slide">
             <div style={{ display: "flex", alignItems: "baseline", gap: "5mm" }}>
               <h2>{f + 1}. {flow.name}</h2>
-              <p className="d-subtle">{flow.who}{parts > 1 ? ` · part ${part + 1} of ${parts}` : ""}</p>
+              <p className="d-subtle">{flow.who}{parts > 1 ? ` (part ${part + 1} of ${parts})` : ""}</p>
             </div>
             <p className="d-muted" style={{ marginTop: "1.5mm", maxWidth: "200mm" }}>{flow.goal}</p>
             <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(ids.length, 4)}, 1fr)`, gap: "0 5mm", marginTop: "5mm" }}>
@@ -229,8 +230,8 @@ export default function DesignDocument() {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6mm", marginTop: "9mm" }}>
           <div className="d-box">
-            <h3>One answer, four readings</h3>
-            <p className="d-muted" style={{ marginTop: "2mm" }}>The stored result is the same whatever the level. The report then picks what to list for the level and focus; a comparison is made only when two shots can fairly be compared.</p>
+            <h3>One answer, for any age</h3>
+            <p className="d-muted" style={{ marginTop: "2mm" }}>The stored result is the same whoever reads it. The report then picks what to draw and list for the age and level; a comparison is made only when two shots can fairly be compared.</p>
           </div>
           <div className="d-box">
             <h3>Every number has a reason</h3>
@@ -272,12 +273,12 @@ export default function DesignDocument() {
             <ul className="d-list d-muted" style={{ marginTop: "2mm" }}>
               <li>Front-foot and back-foot defence graded, from video or photos, side-on or from the bowler&apos;s end.</li>
               <li>Aline names the shot itself; other shots are named and not graded.</li>
-              <li>The report in a summary and five sections, on screen and on paper.</li>
-              <li>Three levels and eight focus areas.</li>
-              <li>Movement similarity with where every reference comes from.</li>
+              <li>The report for under 13, 13 to 18 and adults, on screen, on paper and as a picture to send.</li>
+              <li>Comparison with the textbook, your own shots and other batters, with where each comes from.</li>
               <li>Coach workspace with squads, drills, history and export.</li>
               <li>Two phones paired for one ball.</li>
-              <li>Your own shot model: joints placed on a figure, exported as text, and reports set against it.</li>
+              <li>Your own shot model, and clips set against it.</li>
+              <li>The same in Chrome, Safari and Firefox&apos;s engines, from a small phone to a wide screen.</li>
             </ul>
           </div>
           <div>
@@ -285,16 +286,17 @@ export default function DesignDocument() {
             <ul className="d-list d-muted" style={{ marginTop: "2mm" }}>
               <li>The engine is consistent on generated movement; it is not yet validated on many real athletes.</li>
               <li>Ranges are provisional coaching ranges, not norms fitted to players.</li>
-              <li>Two real phones over the live connection; the camera line-up and Save as PDF on a real phone.</li>
-              <li>Safari, Firefox and a screen reader&apos;s speech.</li>
+              <li>Two real phones over the live connection; the camera line-up on a real phone.</li>
+              <li>A real iPhone, and a screen reader&apos;s speech.</li>
             </ul>
           </div>
           <div>
             <h3 className="d-accent">What it needs next</h3>
             <ul className="d-list d-muted" style={{ marginTop: "2mm" }}>
-              <li>20 to 30 labelled real clips from three or more batters: unlocks a steadier contact moment, body measurements in the measures, and ranges fitted to players.</li>
+              <li>20 to 30 labelled real clips from three or more batters: a steadier contact moment, and ranges fitted to players.</li>
               <li>A first player&apos;s signed permission and a usable recording, for the library.</li>
               <li>Legal advice on a parent&apos;s agreement in the markets served.</li>
+              <li>A bigger hosting plan before a launch to many thousands of new people.</li>
             </ul>
           </div>
         </div>

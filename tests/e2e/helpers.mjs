@@ -9,6 +9,7 @@ const { BACK_FOOT_SAMPLES } = await jiti.import(`${root}src/lib/demo.ts`);
 const { generate } = await jiti.import(`${root}src/engine/fixtures/generate.ts`);
 const { analyze } = await jiti.import(`${root}src/engine/analyze.ts`);
 const { encodeTracks } = await jiti.import(`${root}src/engine/tracks-codec.ts`);
+const { newModel } = await jiti.import(`${root}src/lib/pose-models.ts`);
 
 /** A shot as this device would have saved it: any of the samples by its key. `options` are the generator's own (view, seed…). */
 export async function generatedShot({ key = "valid_ffd", options = {}, id = crypto.randomUUID(), at = new Date().toISOString(), title = "", target, session = null, ...rest }) {
@@ -48,6 +49,34 @@ export const putShots = (page, rows) =>
     });
     db.close();
   }, rows);
+
+const DAY = 86400000;
+/** What a person has kept after ten weeks: ten shots, one of them another shot. */
+export const tenShots = () =>
+  Promise.all(Array.from({ length: 10 }, (_, i) =>
+    generatedShot({ key: i === 4 ? "pull" : "valid_ffd", options: { seed: 20 + i }, id: `00000000-0000-4000-8000-0000000000${10 + i}`, at: new Date(Date.UTC(2026, 9, 1) + i * 7 * DAY).toISOString(), title: i % 3 ? "" : `Nets ${i + 1}` })));
+/** A shot model of their own, as it starts. */
+export const aModel = () => newModel({ name: "My defence", shot: "front_foot_defence", battingSide: "right", angles: "both", heightCm: 172 });
+/** Puts a person's shots, models and answers about the batter on the device, as if they had been made there. */
+export async function settle(page, base, { ageBand = null, shots = [], models = [] }) {
+  await page.goto(`${base}/privacy`, { waitUntil: "load" });
+  await page.evaluate(([m, a]) => {
+    if (m.length) localStorage.setItem("align.pose-models", JSON.stringify(m));
+    localStorage.setItem("align.profile.v1", JSON.stringify({ consentProcessing: true, ageBand: a, handedness: "right", heightCm: 172 }));
+  }, [models, ageBand]);
+  if (shots.length) await putShots(page, shots);
+}
+
+/** Someone signed in, with no server to have signed them in: their cookie for the app's own session reader. */
+export function signedIn(base, id, email) {
+  const now = Math.floor(Date.now() / 1000);
+  const user = { id, aud: "authenticated", role: "authenticated", email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
+  const token = `x.${Buffer.from(JSON.stringify({ sub: id, exp: now + 3600 })).toString("base64url")}.y`;
+  const session = { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: "r", user };
+  return { user, cookie: { name: "sb-uwhgahpsivwkvxmbchmk-auth-token", value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, domain: new URL(base).hostname, path: "/" } };
+}
+/** One faked answer of the account's server. */
+export const answer = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 /** The account's server isn't part of these checks: signed out, and nothing in it. */
 export const offlineAccount = (ctx) =>

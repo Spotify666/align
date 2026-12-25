@@ -29,8 +29,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
-import { generatedShot, putShots } from "../../tests/e2e/helpers.mjs";
-import { createJiti } from "jiti";
+import { aModel, settle, tenShots } from "../../tests/e2e/helpers.mjs";
 import { KEPT_PAGES, MORE_SAMPLES, PAGES, VISITS } from "./pages-list.mjs";
 
 const require = createRequire(import.meta.url);
@@ -70,24 +69,10 @@ const database = (route) => {
 };
 
 // What a person has kept: ten shots over ten weeks, one of them another shot, and a model of their own.
-const DAY = 86400000;
-const shots = kept.length
-  ? await Promise.all(Array.from({ length: 10 }, (_, i) =>
-      generatedShot({ key: i === 4 ? "pull" : "valid_ffd", options: { seed: 20 + i }, id: `00000000-0000-4000-8000-0000000000${10 + i}`, at: new Date(Date.UTC(2026, 9, 1) + i * 7 * DAY).toISOString(), title: i % 3 ? "" : `Nets ${i + 1}` })))
-  : [];
-const root = new URL("../../", import.meta.url).pathname;
-const { newModel } = await createJiti(import.meta.url, { alias: { "@": `${root}src` } }).import(`${root}src/lib/pose-models.ts`);
-const model = newModel({ name: "My defence", shot: "front_foot_defence", battingSide: "right", angles: "both", heightCm: 172 });
+const shots = kept.length ? await tenShots() : [];
+const model = aModel();
 const address = (path) => path.replace(":shot", shots[9]?.stored.id ?? "").replace(":model", model.id);
-/** Puts them on the device, as if they had been made there. */
-const keep = async (page, ageBand) => {
-  await page.goto(`${base}/privacy`, { waitUntil: "load" });
-  await page.evaluate(([m, a]) => {
-    localStorage.setItem("align.pose-models", JSON.stringify([m]));
-    localStorage.setItem("align.profile.v1", JSON.stringify({ consentProcessing: true, ageBand: a, handedness: "right", heightCm: 172 }));
-  }, [model, ageBand]);
-  await putShots(page, shots);
-};
+const keep = (page, ageBand) => settle(page, base, { ageBand, shots, models: [model] });
 
 const problems = [];
 const links = new Set();

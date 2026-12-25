@@ -210,7 +210,7 @@ export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: Rea
   lines.push(fixText ? { kind: "fix", text: fixText } : { kind: "good", text: "Nothing big to fix. Keep it up." });
 
   const split = measures.find((m) => m.disagree);
-  if (split) lines.push({ kind: "info", text: `The two angles disagree on ${split.metric.name.toLowerCase()}, so it isn't marked.` });
+  if (split) lines.push({ kind: "info", text: `The two angles read one check differently (${split.metric.name.toLowerCase()}), so it isn't marked.` });
   const plan = [side, end].find((p) => p.plan && fix && p.plan.priority.metricId === fix.metric.id)?.plan ?? side.plan ?? end.plan;
   const cue = plan?.cue?.trim();
   if (cue) lines.push({ kind: "tip", text: `Remember: “${cue.replace(/\.$/, "")}.”` });

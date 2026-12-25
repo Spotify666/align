@@ -12,8 +12,11 @@ export const shotOf = (a: Pick<StoredAnalysis, "payload">): TargetShot => a.payl
 /** The name the batter gave it, if they gave one: a shot starts out named after the defence it was checked as. */
 export const ownTitle = (a: Pick<StoredAnalysis, "title">): string | null => (!a.title || Object.values(SHOT_NAME).includes(a.title) ? null : a.title);
 
-const summaryOf = (a: StoredAnalysis, profile: LocalProfile) =>
-  plainSummary(a.payload, { level: readingLevel(profile.ageBand, a.session?.level ?? profile.level), mediaKind: a.payload.mode === "posture_screen" ? "photo" : "video", unchosen: a.session?.intended === null });
+/** In a list, never the numbers: they are in the report, a tap away. */
+const summaryOf = (a: StoredAnalysis, profile: LocalProfile) => {
+  const level = readingLevel(profile.ageBand, a.session?.level ?? profile.level);
+  return plainSummary(a.payload, { level: level === "detailed" ? "plain" : level, mediaKind: a.payload.mode === "posture_screen" ? "photo" : "video", unchosen: a.session?.intended === null });
+};
 
 /** What to fix, or the answer when there is nothing to fix. */
 export function shotWords(a: StoredAnalysis, profile: LocalProfile): string {

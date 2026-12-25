@@ -24,7 +24,7 @@ export default async function SamplePage({ params }: { params: Promise<{ key: st
       obs={s.obs}
       baseline={withBaseline ? s.comparisons : undefined}
       reference={withBaseline ? s.reference : null}
-      back={{ href: "/sample", label: "Sample reports" }}
+      back={{ href: "/sample", label: "Sample results" }}
       printHref={`/sample/${key}/print`}
     />
   );

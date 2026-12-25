@@ -246,11 +246,12 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
             )}
           </div>
 
-          <div className="flex gap-2">
-            <div className="min-w-0 flex-1">
+          {/* Undo beside the views where they fit in one row, under them where they don't. */}
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="min-w-0 flex-[1_1_17.2rem]">
               <Pills label="View" labelHidden options={VIEW_NAMES.filter((v) => (v.id === "round" ? model.angles === "both" : angles.includes(v.id)))} value={viewKey} onChange={pickView} />
             </div>
-            <button type="button" className="btn btn-ghost shrink-0" disabled={!undoable}
+            <button type="button" className="btn btn-ghost" disabled={!undoable}
               onClick={() => {
                 const was = undo.current.pop();
                 setUndoable(undo.current.length);
