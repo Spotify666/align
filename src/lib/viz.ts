@@ -12,6 +12,19 @@ import { th } from "@/engine/registry";
 export const SEEN_MIN = 0.2;
 export const SURE_MIN = th("tracking.joint_min_conf");
 
+/** The part of a picture (in shares of it) that holds the whole batter with room round them, at `shape` (width ÷ height). Null when too little of them was seen. */
+export function batterCrop(body: CaptureObservation["body"][number] | undefined, media: { width: number; height: number }, shape: number): { x: number; y: number; w: number; h: number } | null {
+  const pts = (body ?? []).filter((q) => !!q && q[2] >= 0.3) as Array<[number, number, number]>;
+  if (pts.length < 6) return null;
+  const aspect = media.width / Math.max(1, media.height);
+  const xs = pts.map((q) => q[0]);
+  const ys = pts.map((q) => q[1]);
+  const wide = Math.max(...xs) - Math.min(...xs);
+  const w = Math.max(((Math.max(...ys) - Math.min(...ys)) * 1.35 * shape) / aspect, wide * 1.3);
+  const h = (w * aspect) / shape;
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 - h / 2, w, h };
+}
+
 export type V3 = [number, number, number];
 
 export const BONES: Array<[Joint, Joint]> = [

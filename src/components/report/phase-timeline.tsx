@@ -8,6 +8,7 @@ import type { EventResult, PhaseOrderIssue } from "@/engine/result";
 import { EVENT_LABEL, foundBy, momentWords } from "@/lib/viz";
 import { Hold } from "../common/hold";
 import { MomentLine } from "../common/moment-line";
+import { Scrub } from "../common/scrub";
 
 const STATE: Record<Exclude<EventResult["state"], "missing">, string> = { detected: "Seen", inferred: "Estimated", corrected: "Marked by you" };
 const SOURCE: Record<string, string> = { body: "the body", bat: "the bat", ball: "the ball", user_mark: "your mark", pitch_scale: "the pitch markings", depth: "the depth" };
@@ -43,13 +44,11 @@ export function PhaseTimeline({ events, issues, frames, frame, times, onSeek }: 
             <span key={e.id} className={`absolute w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${e === now ? "h-0" : e.type === "contact" ? "h-4 bg-fg" : "h-2.5 bg-fg-subtle"}`} style={{ left: `${share(e.frame!) * 100}%` }} />
           ))}
         </div>
-        <input
-          type="range"
-          min={0}
+        <Scrub
           max={Math.max(0, frames - 1)}
           value={frame}
-          onChange={(e) => onSeek(Number(e.target.value))}
-          className="scrub relative"
+          onPick={onSeek}
+          className="relative"
           aria-label="Move through the shot"
           aria-valuetext={`${secs(frame)} of ${secs(frames - 1)} seconds${now ? `, ${nameOf(now).toLowerCase()}` : ""}`}
         />

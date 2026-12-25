@@ -6,6 +6,7 @@ import { useId, type ReactNode } from "react";
  */
 export function Pills<T extends string>({
   label,
+  labelHidden = false,
   hint,
   options,
   value,
@@ -13,6 +14,8 @@ export function Pills<T extends string>({
   columns = options.length,
 }: {
   label: ReactNode;
+  /** Said to screen readers only, where the choices speak for themselves. */
+  labelHidden?: boolean;
   /** A few words after the label ("optional"). */
   hint?: ReactNode;
   options: ReadonlyArray<{ id: T; label: string }>;
@@ -23,7 +26,7 @@ export function Pills<T extends string>({
   const name = useId();
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-2 text-sm font-semibold">
+      <legend className={labelHidden ? "sr-only" : "mb-2 text-sm font-semibold"}>
         {label}
         {hint && <span className="font-normal text-fg-subtle"> {hint}</span>}
       </legend>

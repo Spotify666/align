@@ -7,12 +7,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildScene, semanticToJoint } from "@/engine/scene";
 import { readingLevel, type ReadingLevel } from "@/engine/summary";
-import { J, type AnalysisPayload, type CaptureObservation, type ImgPoint, type LinePartId } from "@/engine/types";
+import { J, type AnalysisPayload, type CaptureObservation, type LinePartId } from "@/engine/types";
 import { forDisplay } from "@/lib/display-text";
 import { reportPdf, saveFile } from "@/lib/pdf";
 import { DRILL_STEP, reportOnPaper } from "@/lib/report-paper";
 import { loadProfile } from "@/lib/store";
-import { BONES, SEEN_MIN, SURE_MIN } from "@/lib/viz";
+import { batterCrop, BONES, SEEN_MIN, SURE_MIN } from "@/lib/viz";
 import { Chevron, Download } from "../icons";
 import { momentsOf } from "./moments";
 
@@ -52,19 +52,8 @@ function PrintFrame({ obs, frame, image, mark, front, line: withLine, onPicture 
     const c = ref.current;
     if (!c) return;
     const fr = obs.body[frame] ?? [];
-    const pts = fr.filter((q): q is NonNullable<ImgPoint> => !!q && q[2] >= 0.3);
-    if (pts.length < 6) return;
-    // The batter, with room around: a 4:5 crop of the picture.
-    const aspect = obs.media.width / Math.max(1, obs.media.height);
-    const xs = pts.map((q) => q[0]);
-    const ys = pts.map((q) => q[1]);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    let h = (Math.max(...ys) - Math.min(...ys)) * 1.35;
-    let w = (h * 0.8) / aspect;
-    w = Math.max(w, (Math.max(...xs) - Math.min(...xs)) * 1.3);
-    h = Math.max(h, (w * aspect) / 0.8);
-    const view = { x: cx - w / 2, y: cy - h / 2, w, h };
+    const view = batterCrop(fr, obs.media, 4 / 5);
+    if (!view) return;
     const W = 480;
     const H = 600;
     c.width = Math.round(W * 1.5);

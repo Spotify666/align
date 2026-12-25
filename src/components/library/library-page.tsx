@@ -1,41 +1,32 @@
 "use client";
 // The reference library: everything a shot can be compared with, each with where it comes from.
 // Your own (your usual, built from your shots on this device), made by Aline (not a real
-// player), from research (numbers only, licence not yet confirmed) and the library's licensed
-// references (shown only once their rights are recorded: the database hides the rest).
+// player), from research (numbers only, licence not yet confirmed) and players who signed a
+// permission (shown only once their rights are recorded: the database hides the rest).
 
-import { Hold } from "@/components/common/hold";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { signatureOf, type ShotSignature } from "@/engine/signature";
 import { usualSignature } from "@/engine/similarity";
-import { builtInReferences, libraryProvenance, PROVENANCE, type Provenance } from "@/lib/compare";
 import { isSiteAdmin, listLibraryShots, type LibraryShot } from "@/lib/cloud";
+import { builtInReferences, libraryProvenance, PROVENANCE, type Provenance } from "@/lib/compare";
 import { listAnalyses } from "@/lib/store";
 
-interface Card {
+interface Entry {
   id: string;
   name: string;
   covers: string;
-  measures: number;
   provenance: Provenance;
 }
 
-const VIEW = (s: ShotSignature) => (s.axis === "sideways" ? "filmed from either end" : s.axis === "forward" ? "filmed side-on" : "camera position not known");
-const measuresOf = (s: ShotSignature) => Object.keys(s.values).length + (s.path ? 1 : 0);
+const VIEW = (s: ShotSignature) => (s.axis === "sideways" ? "from either end" : s.axis === "forward" ? "from the side" : "camera position not known");
 
 export function LibraryPage() {
-  const [yours, setYours] = useState<Card[] | null>(null);
-  const [library, setLibrary] = useState<Card[] | null>(null);
-  const [libraryError, setLibraryError] = useState(false);
+  const [yours, setYours] = useState<Entry[] | null>(null);
+  const [signed, setSigned] = useState<Entry[] | null>(null);
+  const [unreached, setUnreached] = useState(false);
   const [admin, setAdmin] = useState(false);
-  const builtIn: Card[] = builtInReferences().map((r) => ({
-    id: r.id,
-    name: r.name,
-    covers: `Front-foot defence, ${VIEW(r.signature)}`,
-    measures: measuresOf(r.signature),
-    provenance: r.provenance,
-  }));
+  const builtIn: Entry[] = builtInReferences().map((r) => ({ id: r.id, name: r.name, covers: `Front-foot defence, ${VIEW(r.signature)}`, provenance: r.provenance }));
 
   useEffect(() => {
     let alive = true;
@@ -43,33 +34,32 @@ export function LibraryPage() {
     listAnalyses()
       .then((all) => {
         const sigs = all.map((a) => signatureOf(a.payload, null)).filter((s): s is ShotSignature => !!s);
-        const cards: Card[] = [];
+        const mine: Entry[] = [];
         for (const axis of ["forward", "sideways"] as const) {
           const u = usualSignature(sigs, axis);
           const n = sigs.filter((s) => s.axis === axis && s.media === "video").length;
-          if (u) cards.push({ id: `usual_${axis}`, name: "Your usual", covers: `Front-foot defence, ${VIEW(u)}: the middle of your ${n} shots`, measures: measuresOf(u), provenance: PROVENANCE.usual });
+          if (u) mine.push({ id: `usual_${axis}`, name: "Your usual", covers: `The middle of your ${n} front-foot defences ${VIEW(u)}`, provenance: PROVENANCE.usual });
         }
-        if (alive) setYours(cards);
+        if (alive) setYours(mine);
       })
       .catch(() => alive && setYours([]));
     listLibraryShots()
       .then(
         (rows: LibraryShot[]) =>
           alive &&
-          setLibrary(
+          setSigned(
             rows.map((r) => ({
               id: r.id,
               name: r.reference_athletes?.display_name ?? "Library reference",
               covers: `${r.shot === "back_foot_defence" ? "Back-foot" : "Front-foot"} defence, ${VIEW(r.signature)}`,
-              measures: measuresOf(r.signature),
               provenance: r.reference_athletes?.kind === "generated" ? PROVENANCE.generated : libraryProvenance(r.source, r.licence_ref, r.rights_expires_at),
             })),
           ),
       )
       .catch(() => {
         if (!alive) return;
-        setLibrary([]);
-        setLibraryError(true);
+        setSigned([]);
+        setUnreached(true);
       });
     return () => {
       alive = false;
@@ -77,66 +67,36 @@ export function LibraryPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-10 px-4 py-8 sm:px-6 sm:py-12">
-      <header className="space-y-2">
-        <h1 className="display text-4xl sm:text-5xl">Reference library</h1>
-        <p className="text-fg-muted">What a shot can be compared with. Numbers only, never video.</p>
-      </header>
+    <div className="mx-auto max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
+      <h1 className="display text-[2.2rem] sm:text-5xl">Reference library</h1>
+      <p className="mt-3 text-lg text-fg-muted">What your shot can be set beside. Open a report&apos;s Comparison to do it.</p>
 
-      <Group title="Yours">
-        {yours === null ? (
-          <p className="text-sm text-fg-subtle">Reading your shots…</p>
-        ) : yours.length ? (
-          <ul className="space-y-2">{yours.map((c) => <CardRow key={c.id} c={c} />)}</ul>
-        ) : (
-          <p className="text-sm text-fg-muted">
-            <Hold more={<p>Your usual appears once you have three confirmed front-foot defences filmed the same way.</p>}>Appears after three shots</Hold>
-          </p>
-        )}
-      </Group>
+      <Group title="Yours" entries={yours} waiting="Reading your shots…" none="Check three front-foot defences filmed the same way, and your usual appears here." />
+      <Group title="Built in" entries={builtIn} />
+      <Group title="Players" entries={signed} waiting="Opening the library…" none={unreached ? "The library couldn't be reached. The others still work." : "None yet. A player appears here only with their signed permission."} />
 
-      <Group title="Made by Aline and from research">
-        <ul className="space-y-2">
-          {builtIn.map((c) => (
-            <CardRow key={c.id} c={c} />
-          ))}
-        </ul>
-      </Group>
-
-      <Group title="Licensed references" note={<Hold more={<p>A coach&apos;s model or a player who signed a licence. One appears only once its rights are recorded, and disappears when they end.</p>}>Only with a signed permission</Hold>}>
-        {library === null ? (
-          <p className="text-sm text-fg-subtle">Opening the library…</p>
-        ) : library.length ? (
-          <ul className="space-y-2">{library.map((c) => <CardRow key={c.id} c={c} />)}</ul>
-        ) : (
-          <p className="text-sm text-fg-muted">{libraryError ? "The library couldn't be reached. Your own and Aline's references still work." : "None yet."}</p>
-        )}
-      </Group>
-
-      {admin && (
-        <Link href="/library/manage" className="btn btn-ghost">Record a permission</Link>
-      )}
-
+      {admin && <Link href="/library/manage" className="btn btn-ghost mt-8">Record a permission</Link>}
     </div>
   );
 }
 
-function Group({ title, note, children }: { title: string; note?: React.ReactNode; children: React.ReactNode }) {
+function Group({ title, entries, waiting, none }: { title: string; entries: Entry[] | null; waiting?: string; none?: ReactNode }) {
   return (
-    <section className="space-y-3" aria-label={title}>
-      <h2 className="text-xl font-semibold">{title}</h2>
-      {note && <div className="text-sm text-fg-muted">{note}</div>}
-      {children}
+    <section className="mt-10" aria-label={title}>
+      <h2 className="display text-2xl sm:text-3xl">{title}</h2>
+      {!entries?.length ? (
+        <p className="mt-2 text-fg-muted">{entries ? none : waiting}</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-line border-y border-line">
+          {entries.map((e) => (
+            <li key={e.id} className="py-4">
+              <p className="font-semibold">{e.name}</p>
+              <p>{e.covers}</p>
+              <p className="mt-1 text-sm text-fg-muted">{e.provenance.label}.</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
-  );
-}
-
-function CardRow({ c }: { c: Card }) {
-  return (
-    <li className="panel p-4">
-      <p className="font-medium">{c.name}</p>
-      <p className="text-sm text-fg-muted">{c.covers} · {c.measures === 1 ? "1 measure" : `${c.measures} measures`}</p>
-      <p className="mt-1 text-xs text-fg-subtle">{c.provenance.label}.</p>
-    </li>
   );
 }

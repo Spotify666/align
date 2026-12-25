@@ -1,31 +1,59 @@
 "use client";
+// Your shots: every one checked, newest first, by the day it was played. A row says which shot it
+// was and the one thing worth knowing about it, and opens its report; naming it and adding notes
+// live there. Shots kept only in the account stand in the same list.
 
-import { PageLoading } from "@/components/common/page-loading";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { listAnalyses, updateAnalysis, type StoredAnalysis } from "@/lib/store";
+import { PageLoading } from "@/components/common/page-loading";
+import type { AnalysisStatus, TargetShot } from "@/engine/types";
 import { currentUser } from "@/lib/cloud";
+import { ownTitle, shotWords } from "@/lib/shot-words";
+import { listAnalyses, loadProfile, type StoredAnalysis } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
-import { SHOT_DISPLAY } from "@/engine/classify";
-import type { AnalysisStatus } from "@/engine/types";
-import { StatusPill, STATUS_META } from "../report/status";
+import { Chevron } from "../icons";
+import { STATUS_META, statusLabel } from "../report/status";
+import { ShotThumb } from "./shot-thumb";
 
-type CloudRow = { id: string; recorded_at: string; title: string | null; status: AnalysisStatus; observed_label: string | null; technique_index: number | null };
+type CloudRow = { id: string; recorded_at: string; title: string | null; status: AnalysisStatus; requested_shot: TargetShot | null };
+interface Row {
+  id: string;
+  at: string;
+  status: AnalysisStatus;
+  title: string;
+  words: string;
+  /** Everything a search looks through. */
+  text: string;
+  shot: StoredAnalysis | null;
+}
+
+const RESULTS: AnalysisStatus[] = ["valid", "invalid_for_requested_analysis", "uncertain_shot", "capture_failed"];
+/** A list this short is read at a glance: searching it would only be in the way. */
+const SEARCH_FROM = 8;
+
+const dayOf = (iso: string) => {
+  const d = new Date(iso);
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((midnight(new Date()) - midnight(d)) / 86_400_000);
+  if (ago === 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "long", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+};
 
 export function SessionsPage() {
-  const [items, setItems] = useState<StoredAnalysis[] | null>(null);
+  const [shots, setShots] = useState<StoredAnalysis[] | null>(null);
   const [cloud, setCloud] = useState<CloudRow[]>([]);
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState<AnalysisStatus | "all">("all");
+  const [find, setFind] = useState("");
+  const [result, setResult] = useState<AnalysisStatus | "all">("all");
 
   useEffect(() => {
-    listAnalyses().then(setItems).catch(() => setItems([]));
+    listAnalyses().then(setShots).catch(() => setShots([]));
     currentUser()
       .then(async (u) => {
         if (!u) return;
         const { data } = await supabase()
           .from("analyses")
-          .select("id, recorded_at, title, status, observed_label, technique_index")
+          .select("id, recorded_at, title, status, requested_shot")
           .eq("owner_id", u.id)
           .order("recorded_at", { ascending: false })
           .limit(100);
@@ -34,110 +62,86 @@ export function SessionsPage() {
       .catch(() => null);
   }, []);
 
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (items ?? []).filter(
-      (a) =>
-        (status === "all" || a.payload.analysis_status === status) &&
-        (!needle || `${a.title} ${a.notes} ${a.tags.join(" ")}`.toLowerCase().includes(needle)),
-    );
-  }, [items, q, status]);
-  const cloudOnly = cloud.filter((c) => !(items ?? []).some((a) => a.id === c.id));
+  const rows = useMemo<Row[]>(() => {
+    const profile = loadProfile();
+    const here = (shots ?? []).map((a) => {
+      const title = ownTitle(a) ?? statusLabel(a.payload);
+      const words = shotWords(a, profile);
+      return { id: a.id, at: a.recordedAt, status: a.payload.analysis_status, title, words, text: `${title} ${statusLabel(a.payload)} ${words} ${a.notes} ${a.tags.join(" ")}`.toLowerCase(), shot: a };
+    });
+    const known = new Set(here.map((r) => r.id));
+    const away = cloud.filter((c) => !known.has(c.id)).map((c) => {
+      const label = statusLabel({ analysis_status: c.status, mode: "video", requested_shot: c.requested_shot ?? "front_foot_defence" });
+      const title = ownTitle({ title: c.title ?? "" }) ?? label;
+      return { id: c.id, at: c.recorded_at, status: c.status, title, words: "In your account", text: `${title} ${label}`.toLowerCase(), shot: null };
+    });
+    return [...here, ...away].sort((a, b) => b.at.localeCompare(a.at));
+  }, [shots, cloud]);
 
-  const patch = async (id: string, p: Parameters<typeof updateAnalysis>[1]) => {
-    await updateAnalysis(id, p);
-    setItems((xs) => xs?.map((x) => (x.id === id ? { ...x, ...p } : x)) ?? null);
-  };
+  if (shots === null) return <PageLoading what="Reading your shots from this device…" width="max-w-3xl" />;
 
-  if (items === null) return <PageLoading what="Reading your saved sessions from this device…" />;
+  const needle = find.trim().toLowerCase();
+  const found = rows.filter((r) => (result === "all" || r.status === result) && (!needle || r.text.includes(needle)));
+  const days = found.reduce<Array<{ day: string; rows: Row[] }>>((ds, r) => {
+    const day = dayOf(r.at);
+    if (ds.at(-1)?.day === day) ds.at(-1)!.rows.push(r);
+    else ds.push({ day, rows: [r] });
+    return ds;
+  }, []);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10 space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Sessions</p>
-          <h1 className="display text-5xl mt-2">Your shot library.</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/check?shot=front" className="btn btn-primary">Front-foot defence</Link>
-          <Link href="/check?shot=back" className="btn btn-ghost">Back-foot defence</Link>
-        </div>
-      </header>
+    <div className="mx-auto max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
+      <h1 className="display text-[2.2rem] sm:text-5xl">Your shots</h1>
 
-      <div className="flex flex-wrap gap-2">
-        <input className="field flex-1 min-w-52" placeholder="Search titles, notes, tags" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search sessions" />
-        <select className="field w-auto" value={status} onChange={(e) => setStatus(e.target.value as AnalysisStatus | "all")} aria-label="Filter by outcome">
-          <option value="all">All outcomes</option>
-          {(Object.keys(STATUS_META) as Array<keyof typeof STATUS_META>).filter((k) => k !== "posture_screen").map((k) => (
-            <option key={k} value={k}>{STATUS_META[k].label}</option>
-          ))}
-        </select>
-      </div>
-
-      {items.length === 0 && cloudOnly.length === 0 ? (
-        <div className="card p-8 text-center space-y-3">
-          <p className="display text-3xl">Nothing recorded yet</p>
-          <p className="text-fg-muted">Your analyses stay on this device. Sample reports show every outcome.</p>
-          <div className="flex justify-center gap-3 flex-wrap">
-            <Link href="/check" className="btn btn-primary">Record your first shot</Link>
-            <Link href="/sample" className="btn btn-ghost">Sample reports</Link>
+      {rows.length === 0 ? (
+        <div className="mt-5 max-w-xl">
+          <p className="text-lg">Every shot you check is kept here, on this device.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/check" className="btn btn-primary btn-lg">Check your shot</Link>
+            <Link href="/sample" className="btn btn-ghost btn-lg">Sample results</Link>
           </div>
         </div>
       ) : (
-        <ul className="space-y-3">
-          {filtered.map((a) => {
-            const p = a.payload;
-            return (
-              <li key={a.id} className="card p-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <StatusPill payload={p} />
-                  <Link href={`/report/${a.id}`} className="font-semibold hover:underline">{a.title}</Link>
-                  {p.requested_shot === "back_foot_defence" && <span className="chip border-data/40 text-data">Back-foot</span>}
-                  <span className="num text-xs text-fg-subtle">{new Date(a.recordedAt).toLocaleString()}</span>
-                  {a.cloud && <span className="chip border-ok/40 text-ok">in account</span>}
-                  <span className="ml-auto text-sm text-fg-muted">
-                    {p.analysis_status === "invalid_for_requested_analysis" && p.observed_shot
-                      ? `Played: ${p.observed_shot.label === "unknown" ? p.observed_shot.display : SHOT_DISPLAY[p.observed_shot.label]}`
-                      : p.priorities[0]
-                        ? `Priority: ${p.priorities[0].title}`
-                        : ""}
-                  </span>
-                </div>
-                <details className="mt-2">
-                  <summary className="text-sm text-fg-subtle min-h-9">Notes, tags and baseline</summary>
-                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                    <label className="text-sm">
-                      <span className="text-fg-muted">Title</span>
-                      <input className="field mt-1" defaultValue={a.title} maxLength={120} onBlur={(e) => patch(a.id, { title: e.target.value })} />
-                    </label>
-                    <label className="text-sm">
-                      <span className="text-fg-muted">Tags (comma separated)</span>
-                      <input className="field mt-1" defaultValue={a.tags.join(", ")} onBlur={(e) => patch(a.id, { tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
-                    </label>
-                    <label className="text-sm sm:col-span-2">
-                      <span className="text-fg-muted">Notes</span>
-                      <textarea className="field mt-1 min-h-20" defaultValue={a.notes} maxLength={4000} onBlur={(e) => patch(a.id, { notes: e.target.value })} />
-                    </label>
-                    {p.analysis_status === "valid" && (
-                      <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" className="h-5 w-5 accent-[var(--color-brand)]" checked={a.representative} onChange={(e) => patch(a.id, { representative: e.target.checked })} />
-                        Representative attempt: use for my baseline
-                      </label>
-                    )}
-                  </div>
-                </details>
-              </li>
-            );
-          })}
-          {cloudOnly.map((c) => (
-            <li key={c.id} className="card p-4 flex flex-wrap items-center gap-3">
-              <StatusPill payload={{ analysis_status: c.status, mode: "video" }} />
-              <Link href={`/report/${c.id}`} className="font-semibold hover:underline">{c.title ?? "Saved shot"}</Link>
-              <span className="num text-xs text-fg-subtle">{new Date(c.recorded_at).toLocaleString()}</span>
-              <span className="chip border-data/40 text-data">account only</span>
-            </li>
+        <>
+          {rows.length >= SEARCH_FROM && (
+            <div className="mt-5 flex gap-2">
+              <input type="search" className="field min-w-0 flex-1" placeholder="Find a shot" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a shot by its name, notes or tags" />
+              <select className="field !w-auto max-w-[45%] shrink-0" value={result} onChange={(e) => setResult(e.target.value as AnalysisStatus | "all")} aria-label="Which results">
+                <option value="all">All results</option>
+                {RESULTS.map((s) => (
+                  <option key={s} value={s}>{STATUS_META[s].short}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {found.length === 0 && (
+            <p className="mt-8 text-lg" role="status">
+              No shot like that.{" "}
+              <button type="button" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4" onClick={() => { setFind(""); setResult("all"); }}>
+                Show them all
+              </button>
+            </p>
+          )}
+          {days.map((d) => (
+            <section key={d.day} aria-label={d.day} className="mt-8">
+              <h2 className="text-sm font-semibold text-fg-muted">{d.day}</h2>
+              <ul className="mt-2 divide-y divide-line border-y border-line">
+                {d.rows.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/report/${r.id}`} prefetch={false} className="flex items-center gap-4 py-3.5 hover:bg-tint">
+                      <ShotThumb shot={r.shot} status={{ analysis_status: r.status, mode: r.shot?.payload.mode ?? "video" }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{r.title}</span>
+                        <span className="mt-0.5 line-clamp-2 text-fg-muted">{r.words}</span>
+                      </span>
+                      <Chevron size={20} className="shrink-0 text-fg-subtle" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </>
       )}
     </div>
   );

@@ -147,13 +147,6 @@ export async function deleteEverything() {
   }
 }
 
-export async function storageEstimate() {
-  const list = await listAnalyses();
-  let tracks = 0;
-  for (const a of list) tracks += (await getTracks(a.id))?.byteLength ?? 0;
-  return { analyses: list.length, trackBytes: tracks, quota: (await navigator.storage?.estimate?.()) ?? null };
-}
-
 // ---------- Profile (local, signed-out) ----------
 
 /** What a batter may tell Aline about their build. Each is optional; none is asked for before a first analysis. */

@@ -6,11 +6,13 @@ import { useEffect, useMemo, useState } from "react";
 import { decodeTracks, encodeTracks } from "@/engine/tracks-codec";
 import { analyze } from "@/engine/analyze";
 import { angleFamily } from "@/engine/angles";
-import { buildBaseline, compareToBaseline, type BaselineComparison } from "@/engine/baseline";
+import { compareToBaseline, type BaselineComparison } from "@/engine/baseline";
 import type { AnalysisPayload, CaptureObservation, TargetShot } from "@/engine/types";
 import { checkAgainstModel, modelLines, type PoseModel } from "@/engine/pose-model";
 import { readingLevel } from "@/engine/summary";
 import { listModels } from "@/lib/pose-models";
+import { ownTitle, SHOT_NAME, shotOf } from "@/lib/shot-words";
+import { confirmed, usualFrom } from "@/lib/usual";
 import { deleteAnalysis, getAnalysis, getKeyframes, getTracks, listAnalyses, loadProfile, saveAnalysis, updateAnalysis, type StoredAnalysis } from "@/lib/store";
 import { ANALYSIS_ID, deleteFromCloud, loadCloudAnalysis } from "@/lib/cloud";
 import { Annotations } from "../coach/annotations";
@@ -21,6 +23,7 @@ import { ReportView } from "./report-view";
 import type { CompareReference } from "./evidence-viewer";
 import { CloudSave } from "../cloud/cloud-save";
 import { DeleteReport } from "./delete-report";
+import { ShotNotes } from "./shot-notes";
 import { holdUpdates } from "@/lib/fresh";
 
 type State =
@@ -91,12 +94,8 @@ export function LocalReport({ id }: { id: string }) {
       setState({ kind: "ready", stored, obs, keyframes, baseline: [], reference: null, other });
       // Personal baseline from earlier valid analyses of the same shot on this device.
       const all = await listAnalyses();
-      const shot = (a: StoredAnalysis) => a.payload.requested_shot ?? "front_foot_defence";
-      const earlier = all.filter((a) => a.id !== id && a.payload.analysis_status === "valid" && shot(a) === shot(stored) && a.recordedAt <= stored.recordedAt);
-      const representative = earlier.filter((a) => a.representative);
-      const pool = (representative.length >= 6 ? representative : earlier).slice(0, 10).map((a) => a.payload);
-      const base = buildBaseline(pool, { version: 1, createdAt: new Date().toISOString() });
-      const baseline = compareToBaseline(stored.payload, base);
+      const earlier = confirmed(all, shotOf(stored)).filter((a) => a.id !== id && a.recordedAt <= stored.recordedAt);
+      const baseline = compareToBaseline(stored.payload, usualFrom(earlier));
       // Compare: the most recent earlier confirmed defence filmed from the same camera
       // position by the same-handed batter (otherwise the two can't be laid over each other).
       let reference: CompareReference | null = null;
@@ -154,8 +153,7 @@ export function LocalReport({ id }: { id: string }) {
     const urls = await getKeyframes(id, [...new Set([...p.evidence_frames, ...payload.evidence_frames])]);
     const keyframes: Record<number, Blob> = {};
     await Promise.all(Object.entries(urls).map(async ([f, u]) => void (keyframes[Number(f)] = await (await fetch(u)).blob())));
-    const defaults = ["Front-foot defence", "Back-foot defence"];
-    const title = defaults.includes(state.stored.title) ? (target === "back_foot_defence" ? "Back-foot defence" : "Front-foot defence") : state.stored.title;
+    const title = ownTitle(state.stored) ?? SHOT_NAME[target];
     await saveAnalysis({ id: newId, createdAt, recordedAt: state.stored.recordedAt, payload, title, notes: "", tags: [], representative: false, cloud: null }, await encodeTracks(obs), keyframes);
     if (media) sessionMedia.set(newId, media);
     const cap = sessionCapture.get(id);
@@ -176,7 +174,7 @@ export function LocalReport({ id }: { id: string }) {
   const { ball, bat } = state.obs;
   const unseen = ball.source === "none" && bat.source === "none" ? "ball and bat" : ball.source === "none" ? "ball" : "bat";
   const day = new Date(state.stored.recordedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  const named = !["Front-foot defence", "Back-foot defence"].includes(state.stored.title);
+  const own = ownTitle(state.stored);
   return (
     <>
       <ReportView
@@ -191,7 +189,7 @@ export function LocalReport({ id }: { id: string }) {
         keyframes={media ? undefined : state.keyframes}
         baseline={state.baseline}
         reference={state.reference}
-        title={named ? `${state.stored.title}, ${day}` : day}
+        title={own ? `${own}, ${day}` : day}
         analysisId={state.remote ? undefined : id}
         onAnalyseAs={state.remote ? undefined : analyseAs}
         unchosen={state.stored.session?.intended === null}
@@ -225,6 +223,7 @@ export function LocalReport({ id }: { id: string }) {
               : `Aline couldn't follow the ${unseen}. Tapping ${unseen === "ball and bat" ? "them" : "it"} in a few pictures, about 30 seconds, can confirm the shot.`
             : null
         }
+        notes={state.remote ? null : <ShotNotes shot={state.stored} onChange={(patch) => setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, ...patch } } : s))} />}
         actions={
           state.remote ? null : (
             <>

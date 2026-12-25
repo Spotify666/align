@@ -1,0 +1,26 @@
+// A saved shot in a few words, the same on every list: its name, and the one thing worth
+// knowing about it (what to fix, or the answer when nothing needs fixing).
+
+import { plainSummary, readingLevel } from "@/engine/summary";
+import type { TargetShot } from "@/engine/types";
+import { plainWords } from "./display-text";
+import type { LocalProfile, StoredAnalysis } from "./store";
+
+export const SHOT_NAME: Record<TargetShot, string> = { front_foot_defence: "Front-foot defence", back_foot_defence: "Back-foot defence" };
+export const shotOf = (a: Pick<StoredAnalysis, "payload">): TargetShot => a.payload.requested_shot ?? "front_foot_defence";
+
+/** The name the batter gave it, if they gave one: a shot starts out named after the defence it was checked as. */
+export const ownTitle = (a: Pick<StoredAnalysis, "title">): string | null => (!a.title || Object.values(SHOT_NAME).includes(a.title) ? null : a.title);
+
+const summaryOf = (a: StoredAnalysis, profile: LocalProfile) =>
+  plainSummary(a.payload, { level: readingLevel(profile.ageBand, a.session?.level ?? profile.level), mediaKind: a.payload.mode === "posture_screen" ? "photo" : "video", unchosen: a.session?.intended === null });
+
+/** What to fix, or the answer when there is nothing to fix. */
+export function shotWords(a: StoredAnalysis, profile: LocalProfile): string {
+  const sum = summaryOf(a, profile);
+  const fix = sum.lines.find((l) => l.kind === "fix")?.text;
+  if (fix) return plainWords(fix);
+  // Not confirmed: why, rather than the headline again.
+  const why = a.payload.analysis_status === "valid" ? null : sum.lines.find((l) => l.kind === "info")?.text;
+  return plainWords(why ?? sum.verdict);
+}

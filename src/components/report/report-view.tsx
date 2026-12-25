@@ -17,6 +17,7 @@ import { plainSummary, readingLevel, type AnalysisLevel, type ReadingLevel } fro
 import type { AnalysisPayload, CaptureObservation, TargetShot } from "@/engine/types";
 import { timeEnd, timeStart } from "@/lib/capture/timing";
 import { forDisplay } from "@/lib/display-text";
+import { SHOT_NAME } from "@/lib/shot-words";
 import { loadProfile, type StoredAnalysis } from "@/lib/store";
 import { Camera, Chevron, Download } from "../icons";
 import { hasLesson } from "../lesson/lesson";
@@ -41,6 +42,8 @@ interface Props {
   narrative?: Report;
   /** Where the report was opened from. */
   back: { href: string; label: string };
+  /** The batter's own name and notes for it: the last row. */
+  notes?: ReactNode;
   /** Keeping and deleting it, at the end of the page. */
   actions?: ReactNode;
   /** A line under the buttons: what one of them is for. */
@@ -70,12 +73,11 @@ interface Props {
 }
 
 const noSubscribe = () => () => {};
-const SHOT_NAME: Record<TargetShot, string> = { front_foot_defence: "front-foot defence", back_foot_defence: "back-foot defence" };
 
 type SectionId = "model" | "evidence" | "training" | "comparison" | "progress" | "technical";
 
 export function ReportView({
-  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, actions, notice, markHref, angleLink, otherAngle, session, title, analysisId, onAnalyseAs, unchosen, printHref, modelCheck, modelRow,
+  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, notes, actions, notice, markHref, angleLink, otherAngle, session, title, analysisId, onAnalyseAs, unchosen, printHref, modelCheck, modelRow,
 }: Props) {
   // The stored result's own sentences, in a reader's words (lib/display-text.ts).
   const p = useMemo(() => forDisplay(stored), [stored]);
@@ -233,7 +235,7 @@ export function ReportView({
                 }
               }}
             >
-              {switching ? "Checking…" : `Check as ${SHOT_NAME[switchTo]}`}
+              {switching ? "Checking…" : `Check as ${SHOT_NAME[switchTo].toLowerCase()}`}
             </button>
           ) : p.demo ? (
             <Link href="/check" className="btn btn-primary btn-lg">Check your shot</Link>
@@ -293,6 +295,7 @@ export function ReportView({
             </section>
           );
         })}
+        {notes && <div className="border-b border-line">{notes}</div>}
       </div>
 
       {actions && <div className="mt-8 flex flex-wrap items-center gap-3">{actions}</div>}

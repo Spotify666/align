@@ -6,20 +6,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Chevron } from "@/components/icons";
-import { plainSummary, readingLevel } from "@/engine/summary";
-import { forDisplay } from "@/lib/display-text";
+import { shotWords } from "@/lib/shot-words";
 import { listAnalyses, loadProfile, type StoredAnalysis } from "@/lib/store";
 
 /** The last shot in a few words: what to fix, or the answer when there is nothing to fix. */
-function lastWords(a: StoredAnalysis): string {
-  const profile = loadProfile();
-  const sum = plainSummary(forDisplay(a.payload), {
-    level: readingLevel(profile.ageBand, a.session?.level ?? profile.level),
-    unchosen: a.session?.intended === null,
-  });
-  const fix = sum.lines.find((l) => l.kind === "fix")?.text;
-  return fix ? `Fix: ${fix}` : sum.verdict;
-}
+const lastWords = (a: StoredAnalysis) => shotWords(a, loadProfile());
 
 export function HomeNext() {
   // undefined while the device is being read; null when nothing has been checked yet.

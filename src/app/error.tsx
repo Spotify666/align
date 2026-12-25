@@ -9,13 +9,12 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
     console.error("[align:page-error]", error.digest ?? "", error.message);
   }, [error]);
   return (
-    <div className="mx-auto max-w-2xl px-4 py-16 space-y-4">
-      <p className="eyebrow">Something went wrong</p>
-      <h1 className="display text-4xl">This page didn&apos;t load.</h1>
-      <p className="text-fg-muted">Your saved shots are safe on this device. Try again.</p>
-      <div className="flex flex-wrap gap-3">
-        <button type="button" className="btn btn-primary" onClick={reset}>Try again</button>
-        <Link href="/home" className="btn btn-ghost">Go home</Link>
+    <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6 sm:py-20">
+      <h1 className="display text-[2.2rem] sm:text-5xl">This page didn&apos;t load</h1>
+      <p className="mt-4 text-lg text-fg-muted">Your saved shots are safe on this device.</p>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <button type="button" className="btn btn-primary btn-lg" onClick={reset}>Try again</button>
+        <Link href="/home" className="btn btn-ghost btn-lg">Go home</Link>
       </div>
     </div>
   );
