@@ -38,6 +38,7 @@ async function chrome() {
   return {
     name: `Chrome's engine ${browser.version()}`,
     go: (url) => page.goto(url),
+    front: () => page.bringToFront(),
     run: inPage(([fn, args]) => (0, eval)(`(${fn})`)(...args)),
     later: inPage(([fn, args]) => new Promise((done) => (0, eval)(`(${fn})`)(...args, done))),
     size: (width, height) => page.setViewportSize({ width, height }),
@@ -97,10 +98,13 @@ export async function launch(engine) {
     });
   }
   const at = `/session/${session.sessionId}`;
+  const own = await call("GET", `${at}/window`);
   const run = (fn, ...args) => call("POST", `${at}/execute/sync`, { script: `return (${fn}).apply(null, arguments)`, args });
   return {
     name: `${e.name} ${session.capabilities.browserVersion ?? ""}`.trim(),
     go: (url) => call("POST", `${at}/url`, { url }),
+    /** Back to the app's own tab: Firefox opens a downloaded PDF in a new one, and a page behind it is asleep. */
+    front: () => call("POST", `${at}/window`, { handle: own }),
     /** Runs a function in the page (or the frame chosen) and returns what it returns. */
     run,
     /** The same, for a function that takes a callback last. */

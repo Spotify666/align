@@ -155,6 +155,7 @@ async function check(engine) {
     if (only && !only.test(name)) return;
     const before = problems.length;
     try {
+      await b.front();
       await steps();
       await errors(name);
     } catch (e) {
