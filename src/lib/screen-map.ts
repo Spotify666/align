@@ -79,7 +79,7 @@ export const SCREENS: Screen[] = [
     id: "before", name: "First, the batter", route: "/check", href: "/check",
     says: "Asked once, at the first shot: which hand, and the age if they like. No sign-up.",
     options: [
-      ["Right-handed, Left-handed", "Decides which foot is the front one."],
+      ["Right-handed, Left-handed", "Tells Aline which foot is the front one."],
       ["Age", "Optional. It sets the pictures and the words, never the result."],
     ],
   },

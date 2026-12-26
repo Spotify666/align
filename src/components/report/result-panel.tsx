@@ -24,7 +24,7 @@ const pct = (x: number | null | undefined) => (x === null || x === undefined ? "
  * How sure each layer of the analysis is, kept apart: a clear recording doesn't make the shot
  * certain, and a certain shot doesn't make every measure certain. Also what was not claimed.
  */
-export function ResultPanel({ result: r, payload, obs }: { result: AnalysisResult; payload?: AnalysisPayload; obs?: CaptureObservation }) {
+export function ResultPanel({ result: r, payload, obs, said = null }: { result: AnalysisResult; payload?: AnalysisPayload; obs?: CaptureObservation; said?: "right" | "left" | null }) {
   // Would the answer be the same with contact a moment earlier or later? Worked out after the
   // page has drawn (two more runs of the analysis), so opening a report never waits on it.
   const [steady, setSteady] = useState<ContactSensitivity | null>(null);
@@ -42,9 +42,11 @@ export function ResultPanel({ result: r, payload, obs }: { result: AnalysisResul
   const found = r.events.filter((e) => e.state !== "missing");
   const shaky = found.filter((e) => e.stable === false || e.state === "inferred");
   const m = r.confidence.metrics;
+  // The clip decides which foot is the front one; where that isn't what the batter said, both are told.
+  const side = payload?.handedness && said && payload.handedness !== said ? ` It reads as a ${payload.handedness}-hander's shot and was measured so; you said ${said}-handed.` : "";
   const rows: Array<[string, string, string]> = [
     ["The recording", pct(r.confidence.capture), r.capture.timebase?.issues[0] ?? (r.capture.status === "pass" ? "Every check on it passed." : "See The recording, below.")],
-    ["The batter", pct(r.confidence.subject), `Followed in ${Math.round(r.subject.bodyCoverage * 100)}% of the pictures.${r.subject.viewNote ? ` ${r.subject.viewNote}` : ""}`],
+    ["The batter", pct(r.confidence.subject), `Followed in ${Math.round(r.subject.bodyCoverage * 100)}% of the pictures.${r.subject.viewNote ? ` ${r.subject.viewNote}` : ""}${side}`],
     ["The shot", pct(r.confidence.action), r.action.probability === null ? "No shot was named." : `${r.action.display ?? "A shot"}${r.action.basis === "body_only" ? ", from the body alone" : ""}. An early figure.`],
     [
       "Its moments",

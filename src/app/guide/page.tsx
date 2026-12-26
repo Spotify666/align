@@ -36,7 +36,7 @@ const QUESTIONS: Array<[string, string]> = [
   ["Which shots can Aline check?", "The front-foot and the back-foot defence. You don't have to say which one you played. Other shots are named where possible, and not graded yet."],
   ["Why does it say a different shot?", "The ball's length, the height of contact, the bat's angle or your feet pointed to another shot, such as a pull or a drive. Evidence in the report shows what decided it."],
   ["Why can't it tell which shot it was?", "Something needed to be sure was missing, usually the ball or the bat, which a phone can't always see. Mark them from the report, or film again with the tips it gives."],
-  ["I bat left-handed.", "Say so when Aline asks, or in your profile. Front and back are worked out from the side you bat, never by flipping the picture."],
+  ["I bat left-handed.", "Say so when Aline asks, or in your profile. Filmed from the side, Aline also sees which foot is nearer the bowler, and that one is the front foot. Your picture is never flipped."],
   ["Can I film from behind the bowler?", "Yes. Aline sees where the camera is. Some distances, the bounce, and bat and ball speed can't be measured from there. From the side gives the most complete report."],
   ["My clip is long, or has several people in it.", "That's fine. Aline finds each shot and follows the person holding the bat. If it picks the wrong one, press Change while it works."],
   ["Can I use photos?", "Yes, up to 12. A photo from the side at contact is checked for its position: feet, knees, head, hands. It can't show the timing, the ball or which shot it was, so it never gets a score."],

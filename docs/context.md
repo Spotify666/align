@@ -43,6 +43,9 @@ Done (docs/13, "Every age, and less of everything"):
   name and notes; every first page was held back half a second by a fade; a back-foot defence had no
   "your usual"; the second phone showed the check number too late to help; visits were said to be kept
   180 days and nothing removed them (now a daily job).
+- **The batting hand**: a report could say "left-handed" to someone who had just answered
+  "Right-handed" (the clip decides which foot is in front, and a tracker can swap left and right). It
+  no longer names a side the batter said it isn't; Technical details tells both. No measure changes.
 - **Security**: the live site ran a version of Next.js with known serious holes (found by `npm audit`
   while releasing, 2026-12-26). Updated to 16.4.6 with the other packages that needed it; the image
   service it was worst in is switched off, as no page uses it. `npm audit` is now part of every release.

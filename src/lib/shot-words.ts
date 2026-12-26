@@ -9,6 +9,16 @@ import type { LocalProfile, StoredAnalysis } from "./store";
 export const SHOT_NAME: Record<TargetShot, string> = { front_foot_defence: "Front-foot defence", back_foot_defence: "Back-foot defence" };
 export const shotOf = (a: Pick<StoredAnalysis, "payload">): TargetShot => a.payload.requested_shot ?? "front_foot_defence";
 
+type Side = LocalProfile["handedness"];
+/**
+ * Whether a report calls the batter left-handed. The analysis goes by what the clip shows (side-on,
+ * the front foot is the one nearer the bowler), which keeps front and back right even where the
+ * tracker has a batter's left and right the wrong way round. The word would then be wrong, so it is
+ * never said to someone who told Aline the opposite. `said`: their own answer; null when it isn't
+ * theirs to give (a sample, a player's shot read by their coach).
+ */
+export const calledLeft = (read: Side, said: Side | null): boolean => read === "left" && said !== "right";
+
 /** The name the batter gave it, if they gave one: a shot starts out named after the defence it was checked as. */
 export const ownTitle = (a: Pick<StoredAnalysis, "title">): string | null => (!a.title || Object.values(SHOT_NAME).includes(a.title) ? null : a.title);
 
