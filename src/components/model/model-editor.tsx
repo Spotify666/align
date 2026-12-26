@@ -2,30 +2,46 @@
 // The shot-model editor (/models/edit): place each joint for the moments that matter, read the
 // measures the pose gives as it changes, say why it is right, save it, and take it away as text.
 
-import { Hold } from "@/components/common/hold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  FEATURES, HANDLE_LABEL, MOMENTS, SEGMENT_LABEL, STRICTNESS,
+  HANDLE_LABEL, MOMENTS, SEGMENT_LABEL, STRICTNESS,
   dragHandle, ground, handlePoint, handlesOf, measuresOf, modelToText, pelvisOf, planesOf, segments, valueInWords, withSegments, withoutBat,
   type Handle, type MomentId, type Pose, type PoseModel, type Segments, type V3,
 } from "@/engine/pose-model";
 import { chooseModel, chosenModelId, saveModel, starterPose, withStarterBat } from "@/lib/pose-models";
 import { DeleteModel } from "./delete-model";
 import { figureFile, type TracedFigure, type TracedMoment } from "@/lib/traced-figure";
+import { SHOT_NAME } from "@/lib/shot-words";
 import { loadProfile } from "@/lib/store";
-import { Download } from "../icons";
+import { Fold } from "../common/fold";
+import { Hold } from "../common/hold";
+import { Pills } from "../common/pills";
+import { Chevron, Download } from "../icons";
 import { PoseCanvas, VIEWS, drawingPlane, type View } from "./pose-canvas";
 
-const SHOT_LABEL = { front_foot_defence: "Front-foot defence", back_foot_defence: "Back-foot defence" } as const;
+const PLACED_MOMENTS: ReadonlyArray<{ id: MomentId; label: string }> = [
+  { id: "contact", label: "Contact" },
+  { id: "foot_down", label: "Foot down" },
+  { id: "backlift", label: "Backlift" },
+];
 const AXIS = [
-  { i: 0, label: "Forward", says: "toward the bowler" },
-  { i: 1, label: "Up", says: "above the ground" },
-  { i: 2, label: "Across", says: "toward the off side" },
+  { i: 0, label: "Forward", says: "to the bowler" },
+  { i: 1, label: "Up", says: "off the ground" },
+  { i: 2, label: "Across", says: "to the off side" },
 ] as const;
 
 type ViewKey = "side" | "front" | "round";
+const VIEW_NAMES: ReadonlyArray<{ id: ViewKey; label: string }> = [
+  { id: "side", label: "Side" },
+  { id: "front", label: "Front" },
+  { id: "round", label: "3D" },
+];
+const FIGURES = [
+  { id: "mannequin", label: "Mannequin" },
+  { id: "traced", label: "Traced batter" },
+] as const;
 
 /** A length in the person's units: centimetres when their height is known, else a share of it. */
 function useUnits(heightCm: number | null) {
@@ -52,7 +68,7 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
   // What the joints sit on: a 3D mannequin (the owner's pick, 2026-11-17), or the traced batter's line art.
   const [figure, setFigure] = useState<"mannequin" | "traced">("mannequin");
   const [saved, setSaved] = useState(true);
-  const [text, setText] = useState<string | null>(null);
+  const [asText, setAsText] = useState(false);
   const [copied, setCopied] = useState(false);
   const [uses, setUses] = useState(() => chosenModelId() === initial.id);
   const undo = useRef<PoseModel["moments"][]>([]);
@@ -168,37 +184,38 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
     setSaved(true);
   };
   const strict = STRICTNESS.find((s) => s.angleDeg === model.tolerance.angleDeg && s.offset === model.tolerance.offset)?.id ?? null;
+  const text = asText ? modelToText(model) : null;
   const fileName = `${model.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "shot-model"}.json`;
 
+  const momentName = MOMENTS.find((m) => m.id === moment)!.label;
+  /** What the drawing is, said in words: only where it isn't plain from the picture. */
+  const drawn =
+    figure === "mannequin"
+      ? null
+      : drawing
+        ? borrowed
+          ? "Traced from a real back-foot defence: no front-foot one has been filmed from here yet."
+          : `Traced from a real batter's clip, filmed from ${shown === "side" ? "the side" : "the bowler's end"}.`
+        : model.battingSide === "left"
+          ? "Joints only: no left-hander has been filmed yet, and a right-hander is never turned round."
+          : has
+            ? "Joints only: this moment hasn't been traced from here yet."
+            : null;
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
-      <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-subtle">
-        <Link href="/models" className="inline-flex min-h-11 items-center hover:text-fg">Shot models</Link>
-        <span aria-hidden>/</span>
-        <span className="text-fg-muted">{model.name}</span>
-      </p>
+    <div className="mx-auto max-w-6xl px-4 pb-14 pt-2 sm:px-6 sm:pt-6">
+      <Link href="/models" className="-ml-1 inline-flex min-h-11 items-center gap-1 pr-2 text-fg-muted hover:text-fg">
+        <Chevron size={18} className="rotate-180" /> Shot models
+      </Link>
+      <h1 className="sr-only">Shot model: {model.name}</h1>
+      <label className="mt-1 block">
+        <span className="sr-only">Model name</span>
+        <input className="display min-h-12 w-full border-b border-line bg-transparent pb-1 text-3xl focus:border-brand sm:text-4xl" value={model.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} />
+      </label>
 
-      <header className="space-y-3">
-        <h1 className="sr-only">Shot model: {model.name}</h1>
-        <label className="block">
-          <span className="sr-only">Model name</span>
-          <input className="display min-h-11 w-full border-b border-line bg-transparent pb-1 text-3xl outline-none focus:border-brand sm:text-4xl" value={model.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} />
-        </label>
-        <p className="text-fg-muted">
-          {SHOT_LABEL[model.shot]}, {model.battingSide}-handed, placed from {model.angles === "both" ? "the side and the front" : model.angles === "side" ? "the side only" : "the front only"}.
-        </p>
-      </header>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_1fr]">
-        <section aria-label="The figure" className="min-w-0 space-y-3">
-          <div role="tablist" aria-label="Moment" className="flex flex-wrap gap-2">
-            {[...MOMENTS].reverse().map((m) => (
-              <button key={m.id} type="button" role="tab" aria-selected={moment === m.id} onClick={() => setMoment(m.id)}
-                className={`min-h-11 rounded-full border px-4 text-sm font-medium ${moment === m.id ? "border-brand bg-brand-soft text-fg" : "border-line-strong text-fg-muted"}`}>
-                {m.label}{model.moments[m.id] ? "" : " (not placed)"}
-              </button>
-            ))}
-          </div>
+      <div className="mt-6 grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,27rem)_1fr]">
+        <section aria-label="The figure" className="min-w-0 space-y-4">
+          <Pills label="Moment" labelHidden options={PLACED_MOMENTS} value={moment} onChange={setMoment} />
 
           <div className="panel overflow-hidden">
             {has ? (
@@ -216,43 +233,25 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
                 drawings={drawings}
                 figure={figure}
                 start={startPose}
-                label={`${MOMENTS.find((m) => m.id === moment)!.label}: the figure. Drag a joint to place it.`}
+                label={`${momentName}: the figure. Drag a joint to place it.`}
               />
             ) : (
-              <div className="space-y-3 p-5">
-                <p className="text-fg-muted">This moment isn&apos;t in your model yet. A model needs contact; the other moments are optional and are checked only when placed.</p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn btn-ghost" onClick={() => setPose(start(starterPose(model.shot, moment), moment))}>Start from the traced batter</button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setPose(model.moments.contact)}>Start from your contact pose</button>
+              <div className="space-y-4 p-5">
+                <p>Not in your model yet. Only contact has to be.</p>
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" className="btn btn-primary" onClick={() => setPose(start(starterPose(model.shot, moment), moment))}>Add it from a real batter</button>
+                  <button type="button" className="btn btn-ghost" onClick={() => setPose(model.moments.contact)}>Add it from your contact</button>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="radiogroup" aria-label="View" className="flex gap-2">
-              {(["side", "front", "round"] as const)
-                .filter((k) => (k === "round" ? model.angles === "both" : angles.includes(k)))
-                .map((k) => (
-                  <button key={k} type="button" role="radio" aria-checked={viewKey === k} onClick={() => pickView(k)}
-                    className={`min-h-11 rounded-full border px-4 text-sm ${viewKey === k ? "border-fg text-fg" : "border-line-strong text-fg-muted"}`}>
-                    {k === "side" ? "Side" : k === "front" ? "Front" : "3D"}
-                  </button>
-                ))}
+          {/* Undo beside the views where they fit in one row, under them where they don't. */}
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="min-w-0 flex-[1_1_17.2rem]">
+              <Pills label="View" labelHidden options={VIEW_NAMES.filter((v) => (v.id === "round" ? model.angles === "both" : angles.includes(v.id)))} value={viewKey} onChange={pickView} />
             </div>
-            <div role="radiogroup" aria-label="Figure" className="flex gap-2">
-              {(["mannequin", "traced"] as const).map((k) => (
-                <button key={k} type="button" role="radio" aria-checked={figure === k} onClick={() => setFigure(k)}
-                  className={`min-h-11 rounded-full border px-4 text-sm ${figure === k ? "border-fg text-fg" : "border-line-strong text-fg-muted"}`}>
-                  {k === "mannequin" ? "Mannequin" : "Traced batter"}
-                </button>
-              ))}
-            </div>
-            <button type="button" role="switch" aria-checked={hasBat} onClick={toggleBat}
-              className={`min-h-11 rounded-full border px-4 text-sm ${hasBat ? "border-fg text-fg" : "border-line-strong text-fg-muted"}`}>
-              {hasBat ? "Bat: on" : "Add a bat"}
-            </button>
-            <button type="button" className="btn btn-quiet ml-auto" disabled={!undoable}
+            <button type="button" className="btn btn-ghost" disabled={!undoable}
               onClick={() => {
                 const was = undo.current.pop();
                 setUndoable(undo.current.length);
@@ -261,20 +260,7 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
               Undo
             </button>
           </div>
-          <p className="text-sm text-fg-muted">
-            {figure === "mannequin"
-              ? "A mannequin built from your joints. Drag a joint and it follows."
-              : drawing
-              ? borrowed
-                ? "Traced from a real batter's back-foot defence, filmed from the bowler's end, and bent to your pose: there is no clip of a front-foot defence from there yet."
-                : `Traced from a real batter's clip, ${shown === "side" ? "side-on" : "from the bowler's end"}. It bends as you move the joints.`
-              : model.battingSide === "left"
-                ? "Joints only: a left-hander needs a left-hander's clip to be traced, never a mirrored one."
-                : has
-                  ? "Joints only: no clip of this moment from here has been traced yet."
-                  : ""}
-          </p>
-          <p className="text-sm text-fg-subtle">
+          <p className="text-fg-muted">
             <Hold
               more={
                 <>
@@ -284,183 +270,164 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
                       : `This model is placed from the ${model.angles} only, so it is checked only against clips filmed from there.`}{" "}
                     Bones keep their length. {moment !== "contact" && has ? "The dotted figure is your contact pose." : ""}
                   </p>
-                  {model.shot === "front_foot_defence" && (
-                    <p className="mt-2">The starting pose was filmed side-on by one camera, so how far each joint sits across (toward the off side) is that camera&apos;s estimate.</p>
-                  )}
-                  <p className="mt-2">
-                    The bat is optional. It stays in both hands: move a hand and the bat goes with it; drag its toe to set its angle. It is checked only on clips where the bat was tracked (marked, or found).
-                  </p>
+                  {hasBat && <p>The bat stays in both hands. Move a hand and the bat goes with it; drag its toe to set its angle. It is checked only on clips where the bat was followed.</p>}
+                  {model.shot === "front_foot_defence" && <p>The starting pose was filmed by one camera from the side, so how far each joint sits across the pitch is an estimate.</p>}
                 </>
               }
             >
-              {hasBat ? "Drag a joint, or the bat's toe" : "Drag a joint to place it"}
+              {hasBat ? "Drag a joint, or the end of the bat" : "Drag a joint to place it"}
             </Hold>
           </p>
-          {has && moment !== "contact" && (
-            <button type="button" className="btn btn-quiet"
-              onClick={() => {
-                remember(model.moments);
-                const rest = { ...model.moments };
-                delete rest[moment];
-                change({ moments: rest as PoseModel["moments"] });
-              }}>
-              Remove this moment
-            </button>
-          )}
+          {drawn && <p className="text-sm text-fg-subtle">{drawn}</p>}
         </section>
 
-        <div className="min-w-0 space-y-5">
-          {has && (
-            <section aria-labelledby="joint-h" className="panel p-5">
-              <h2 id="joint-h" className="font-semibold">Joint</h2>
-              <label className="mt-3 block text-sm">
-                <span className="sr-only">Which joint</span>
-                <select className="field" value={selected ?? ""} onChange={(e) => setSelected((e.target.value || null) as Handle | null)}>
-                  <option value="">Tap a joint, or choose one</option>
-                  {handlesOf(pose).map((h) => <option key={h} value={h}>{HANDLE_LABEL[h]}</option>)}
-                </select>
-              </label>
-              {point && (
-                <div className="mt-3 grid grid-cols-3 gap-3">
-                  {AXIS.filter((a) => (a.i === 0 ? model.angles !== "front" : a.i === 2 ? model.angles !== "side" : true)).map((a) => (
-                    <label key={a.label} className="text-sm">
-                      <span className="text-fg-muted">{a.label} ({units.unit === "cm" ? "cm" : "%"})</span>
-                      <input className="field num mt-1" type="number" inputMode="decimal" step={units.step} value={units.show(point[a.i])} onChange={(e) => nudge(a.i, Number(e.target.value))} />
-                      <span className="mt-1 block text-xs text-fg-subtle">{a.says}</span>
-                    </label>
-                  ))}
+        <div className="min-w-0">
+          <label className="block">
+            <span className="font-semibold">Why is this right?</span>
+            <textarea className="field mt-2 min-h-24" maxLength={2000} placeholder="In your own words" value={model.note} onChange={(e) => change({ note: e.target.value })} />
+          </label>
+
+          <label className="mt-5 flex cursor-pointer items-start gap-3">
+            <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-brand" checked={uses}
+              onChange={(e) => {
+                if (e.target.checked) saveModel(model);
+                chooseModel(e.target.checked ? model.id : null);
+                setUses(e.target.checked);
+                if (e.target.checked) setSaved(true);
+              }} />
+            <span>
+              <span className="font-medium">Check my shots against this</span>
+              <span className="block text-sm text-fg-muted">Once Aline confirms a {SHOT_NAME[model.shot].toLowerCase()}, its report uses this model.</span>
+            </span>
+          </label>
+
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+            <button type="button" className="btn btn-primary btn-lg" onClick={save} disabled={saved}>{saved ? "Saved" : "Save model"}</button>
+            <p className="text-fg-muted" role="status">{saved ? "Kept on this device" : "Not saved yet"}</p>
+          </div>
+
+          <div className="mt-8 border-t border-line">
+            <Fold as="h2" title="Figure and bat" hint={`${figure === "mannequin" ? "Built from your joints" : "A traced batter"}, ${hasBat ? "with a bat" : "no bat"}`}>
+              <div className="space-y-6">
+                <Pills label="Drawn as" options={FIGURES} value={figure} onChange={setFigure} />
+                <label className="flex min-h-12 cursor-pointer items-center gap-3">
+                  <input type="checkbox" className="h-6 w-6 shrink-0 accent-brand" checked={hasBat} onChange={toggleBat} />
+                  <span className="font-medium">Holding a bat</span>
+                </label>
+                <label className="block max-w-56">
+                  <span className="text-sm font-semibold">Their height</span> <span className="text-sm text-fg-subtle">(cm, optional)</span>
+                  <input className="field num mt-1.5" type="number" inputMode="numeric" min={90} max={230} value={model.heightCm ?? ""}
+                    onChange={(e) => change({ heightCm: e.target.value && Number(e.target.value) >= 90 && Number(e.target.value) <= 230 ? Number(e.target.value) : null })} />
+                </label>
+                <Numbers rows={(Object.keys(seg) as Array<keyof Segments>).map((k) => [SEGMENT_LABEL[k], units.cm ? `${units.show(seg[k])} cm` : `${Math.round(seg[k] * 1000) / 10}%`])} />
+                <div className="flex flex-wrap gap-3">
+                  {mine ? (
+                    <button type="button" className="btn btn-ghost"
+                      onClick={() => {
+                        remember(model.moments);
+                        const next = Object.fromEntries(Object.entries(model.moments).map(([id, p]) => [id, withSegments(p as Pose, mine)])) as PoseModel["moments"];
+                        change({ moments: next, heightCm: model.heightCm ?? profile?.heightCm ?? null });
+                      }}>
+                      Use my body measurements
+                    </button>
+                  ) : (
+                    <Link href="/profile" className="btn btn-ghost">Add my body measurements</Link>
+                  )}
+                  <button type="button" className="btn btn-ghost" onClick={() => setPose(start(ground(starterPose(model.shot, moment)), moment))}>Start this moment again</button>
+                  {has && moment !== "contact" && (
+                    <button type="button" className="btn btn-ghost"
+                      onClick={() => {
+                        remember(model.moments);
+                        const rest = { ...model.moments };
+                        delete rest[moment];
+                        change({ moments: rest as PoseModel["moments"] });
+                      }}>
+                      Leave this moment out
+                    </button>
+                  )}
                 </div>
-              )}
-              <p className="mt-3 text-xs text-fg-subtle">
-                Measured from the ground under where the hips began at contact{units.cm ? "" : ", as a share of the batter's height (add a height below for centimetres)"}. Typing a number moves the joint as far as its bones allow.
-              </p>
-            </section>
-          )}
-
-          <section aria-labelledby="measures-h" className="panel p-5">
-            <h2 id="measures-h" className="font-semibold">What this pose measures</h2>
-            <p className="mt-1 text-sm text-fg-muted">These are the numbers a clip is set against, at this moment. They change as you move a joint.</p>
-            {angles.map((plane) => (
-              <div key={plane} className="mt-4">
-                <h3 className="text-sm text-fg-subtle">{plane === "side" ? "From the side" : "From the bowler's end"}</h3>
-                <dl className="mt-1 divide-y divide-line">
-                  {measures.filter((m) => m.plane === plane).map((m) => (
-                    <div key={m.id} className="flex items-baseline justify-between gap-4 py-2 text-sm">
-                      <dt className="text-fg-muted">{m.label}</dt>
-                      <dd className="num shrink-0 font-medium">{m.value === null ? "–" : valueInWords(m, m.value, model.heightCm)}</dd>
-                    </div>
-                  ))}
-                </dl>
               </div>
-            ))}
-          </section>
+            </Fold>
 
-          <section aria-labelledby="why-h" className="panel p-5">
-            <h2 id="why-h" className="font-semibold">Why this is right</h2>
-            <label className="mt-2 block">
-              <span className="sr-only">Why this is right</span>
-              <textarea className="field min-h-28" maxLength={2000} placeholder="In your own words: what each part of the body is doing and why. Saved with the model and written into its text."
-                value={model.note} onChange={(e) => change({ note: e.target.value })} />
-            </label>
-          </section>
-
-          <section aria-labelledby="strict-h" className="panel p-5">
-            <h2 id="strict-h" className="font-semibold">How close a clip must be</h2>
-            <div role="radiogroup" aria-labelledby="strict-h" className="mt-3 flex flex-wrap gap-2">
-              {STRICTNESS.map((s) => (
-                <button key={s.id} type="button" role="radio" aria-checked={strict === s.id} onClick={() => change({ tolerance: { angleDeg: s.angleDeg, offset: s.offset } })}
-                  className={`min-h-11 rounded-full border px-4 text-sm ${strict === s.id ? "border-brand bg-brand-soft text-fg" : "border-line-strong text-fg-muted"}`}>
-                  {s.label}
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-sm text-fg-muted">
-              A check matches within {model.tolerance.angleDeg}° for an angle and {units.cm ? `${units.show(model.tolerance.offset)} cm` : `${Math.round(model.tolerance.offset * 100)}% of the batter's height`} for a distance. Your choice, saved with the model; any other value can be set in its text.
-            </p>
-          </section>
-
-          <details className="panel group">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-5 font-semibold">
-              <span>The figure&apos;s size</span>
-              <span className="text-fg-subtle" aria-hidden>+</span>
-            </summary>
-            <div className="space-y-3 border-t border-line p-5">
-              <label className="block max-w-[12rem] text-sm">
-                <span className="text-fg-muted">Batter&apos;s height (cm, optional)</span>
-                <input className="field num mt-1" type="number" inputMode="numeric" min={90} max={230} value={model.heightCm ?? ""} placeholder="Not given"
-                  onChange={(e) => change({ heightCm: e.target.value && Number(e.target.value) >= 90 && Number(e.target.value) <= 230 ? Number(e.target.value) : null })} />
-              </label>
-              <dl className="divide-y divide-line">
-                {(Object.keys(seg) as Array<keyof Segments>).map((k) => (
-                  <div key={k} className="flex items-baseline justify-between gap-4 py-2 text-sm">
-                    <dt className="text-fg-muted">{SEGMENT_LABEL[k]}</dt>
-                    <dd className="num font-medium">{units.cm ? `${units.show(seg[k])} cm` : `${Math.round(seg[k] * 1000) / 10}%`}</dd>
+            {has && (
+              <Fold as="h2" title="Type a joint's place" hint={selected ? HANDLE_LABEL[selected] : "Instead of dragging it"}>
+                <label className="block">
+                  <span className="text-sm font-semibold">Joint</span>
+                  <select className="field mt-1.5" value={selected ?? ""} onChange={(e) => setSelected((e.target.value || null) as Handle | null)}>
+                    <option value="">Choose one</option>
+                    {handlesOf(pose).map((h) => <option key={h} value={h}>{HANDLE_LABEL[h]}</option>)}
+                  </select>
+                </label>
+                {point && (
+                  <div className="mt-4 grid grid-cols-3 gap-3">
+                    {AXIS.filter((a) => (a.i === 0 ? model.angles !== "front" : a.i === 2 ? model.angles !== "side" : true)).map((a) => (
+                      <label key={a.label}>
+                        <span className="text-sm font-semibold">{a.label}</span>
+                        <input className="field num mt-1.5" type="number" inputMode="decimal" step={units.step} value={units.show(point[a.i])} onChange={(e) => nudge(a.i, Number(e.target.value))} />
+                        <span className="mt-1 block text-sm text-fg-subtle">{a.says}</span>
+                      </label>
+                    ))}
                   </div>
+                )}
+                <p className="mt-4 text-sm text-fg-muted">In {units.cm ? "centimetres" : "hundredths of their height"}, from the ground under the hips at contact. A joint moves only as far as its bones allow.</p>
+              </Fold>
+            )}
+
+            <Fold as="h2" title="What this pose measures" hint="The numbers a clip is set against">
+              <div className="space-y-6">
+                {angles.map((plane) => (
+                  <section key={plane}>
+                    <h3 className="mb-1 text-sm font-semibold">{plane === "side" ? "From the side" : "From the bowler's end"}</h3>
+                    <Numbers rows={measures.filter((m) => m.plane === plane).map((m) => [m.label, m.value === null ? "–" : valueInWords(m, m.value, model.heightCm)])} />
+                  </section>
                 ))}
-              </dl>
-              {mine ? (
-                <button type="button" className="btn btn-ghost"
-                  onClick={() => {
-                    remember(model.moments);
-                    const next = Object.fromEntries(Object.entries(model.moments).map(([id, p]) => [id, withSegments(p as Pose, mine)])) as PoseModel["moments"];
-                    change({ moments: next, heightCm: model.heightCm ?? profile?.heightCm ?? null });
-                  }}>
-                  Use my measurements from Profile
-                </button>
-              ) : (
-                <p className="text-sm text-fg-subtle">
-                  The figure has standard proportions. Give your arm and leg lengths in <Link href="/profile" className="inline-flex min-h-11 items-center underline underline-offset-4">Profile</Link> to give it yours.
-                </p>
-              )}
-              <button type="button" className="btn btn-quiet" onClick={() => setPose(start(ground(starterPose(model.shot, moment)), moment))}>Reset to the traced batter</button>
-            </div>
-          </details>
-
-          <section aria-label="Save and use" className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn btn-primary" onClick={save} disabled={saved}>{saved ? "Saved" : "Save model"}</button>
-              <button type="button" className="btn btn-ghost" onClick={() => { setText(modelToText(model)); setCopied(false); }}>Export as text</button>
-              <DeleteModel id={model.id} name={model.name} onDeleted={() => router.push("/models")} />
-            </div>
-            <label className="flex items-start gap-3 text-sm">
-              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand)]" checked={uses}
-                onChange={(e) => {
-                  if (e.target.checked) saveModel(model);
-                  chooseModel(e.target.checked ? model.id : null);
-                  setUses(e.target.checked);
-                  if (e.target.checked) setSaved(true);
-                }} />
-              <span>
-                <span className="font-medium">Check my shots against this model</span>
-                <span className="block text-fg-muted">Aline still decides which shot was played. When it confirms a {SHOT_LABEL[model.shot].toLowerCase()}, the report is set against this model instead of Aline&apos;s own ranges. Untick to go back.</span>
-              </span>
-            </label>
-            <p className="text-sm text-fg-subtle" role="status">{saved ? "Kept on this device." : "Not saved yet."}</p>
-          </section>
-
-          {text !== null && (
-            <section aria-labelledby="text-h" className="panel p-5">
-              <h2 id="text-h" className="font-semibold">This model as text</h2>
-              <p className="mt-1 text-sm text-fg-muted">Every joint at every moment, in body heights, with the measures and lengths they give. Paste it back under &quot;Import from text&quot; to rebuild the model anywhere.</p>
-              <textarea className="field num mt-3 h-64 text-xs" readOnly value={text} aria-label="The model as text" onFocus={(e) => e.currentTarget.select()} />
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="btn btn-ghost"
-                  onClick={async () => {
-                    await navigator.clipboard?.writeText(text).catch(() => null);
-                    setCopied(true);
-                  }}>
-                  {copied ? "Copied" : "Copy"}
-                </button>
-                <a className="btn btn-ghost" download={fileName} href={`data:application/json;charset=utf-8,${encodeURIComponent(text)}`}>
-                  <Download size={16} /> Download
-                </a>
-                <button type="button" className="btn btn-quiet" onClick={() => setText(null)}>Close</button>
               </div>
-              <p className="mt-2 text-xs text-fg-subtle">{FEATURES.length} measures are defined; a model placed from one angle carries that angle&apos;s only.</p>
-            </section>
-          )}
+            </Fold>
+
+            <Fold as="h2" title="How close a clip must be" hint={STRICTNESS.find((s) => s.id === strict)?.label ?? "Your own"}>
+              <Pills label="How close" labelHidden options={STRICTNESS} value={strict} onChange={(id) => { const s = STRICTNESS.find((x) => x.id === id)!; change({ tolerance: { angleDeg: s.angleDeg, offset: s.offset } }); }} />
+              <p className="mt-3 text-fg-muted">
+                A check matches within {model.tolerance.angleDeg}° for an angle, and {units.cm ? `${units.show(model.tolerance.offset)} cm` : `${Math.round(model.tolerance.offset * 100)}% of their height`} for a distance.
+              </p>
+            </Fold>
+
+            <Fold as="h2" title="As text" hint="To keep, send or open on another device" onToggle={(open) => { setAsText(open); setCopied(false); }}>
+              {text !== null && (
+                <>
+                  <textarea className="field num h-64" readOnly value={text} aria-label="The model as text" onFocus={(e) => e.currentTarget.select()} />
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <button type="button" className="btn btn-primary"
+                      onClick={async () => {
+                        const done = await navigator.clipboard?.writeText(text).then(() => true, () => false);
+                        setCopied(!!done);
+                      }}>
+                      {copied ? "Copied" : "Copy"}
+                    </button>
+                    <a className="btn btn-ghost" download={fileName} href={`data:application/json;charset=utf-8,${encodeURIComponent(text)}`}>
+                      <Download size={16} /> Download
+                    </a>
+                  </div>
+                </>
+              )}
+            </Fold>
+          </div>
+
+          <div className="mt-8">
+            <DeleteModel id={model.id} name={model.name} onDeleted={() => router.push("/models")} />
+          </div>
         </div>
       </div>
     </div>
   );
 }
+
+const Numbers = ({ rows }: { rows: Array<readonly [string, string]> }) => (
+  <dl className="divide-y divide-line border-y border-line">
+    {rows.map(([name, value]) => (
+      <div key={name} className="flex items-baseline justify-between gap-4 py-2.5">
+        <dt className="text-fg-muted">{name}</dt>
+        <dd className="num shrink-0 font-medium">{value}</dd>
+      </div>
+    ))}
+  </dl>
+);

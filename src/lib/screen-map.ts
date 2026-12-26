@@ -31,484 +31,453 @@ export interface Flow {
   note?: string;
 }
 
-const TEST_ACCOUNT = "Captured with a test account; the names are made up.";
+const MADE_UP = "Captured with a made-up account; the names are invented.";
+const GENERATED = "Captured with shots made by Aline's own generator.";
 
 export const SCREENS: Screen[] = [
-  // ---------- First visit ----------
+  // ---------- See what it is ----------
   {
-    id: "landing-1", name: "Landing", route: "/", href: "/",
-    says: "Says what Aline is in one line and shows a real batter, traced from a clip, playing the shot.",
+    id: "landing", name: "Landing", route: "/", href: "/",
+    says: "What Aline does in one line, over a real batter traced from a clip.",
     options: [
-      ["Check your shot", "The one main action. Opens the capture screen."],
-      ["See a sample result", "A full example report, without filming anything."],
-      ["Stance, Backlift, Stride, Contact", "Stops the traced batter on that moment."],
+      ["Check your shot", "The one main action."],
+      ["Backlift to Follow", "Stops the batter at that moment."],
     ],
   },
   {
-    id: "landing-2", name: "What comes back", route: "/", href: "/",
-    says: "A real result from the engine: the shot, what was good, what to fix, and the line as Aline read it.",
-    options: [
-      ["Open the full sample", "The whole report for this example."],
-      ["The line", "Head, front shoulder and front knee over the front foot, each against its range."],
-    ],
+    id: "landing-answer", name: "What you get back", route: "/", href: "/",
+    says: "A sample answer in full: what was good, the one fix, and a cue to remember. Then how it works, in three steps.",
+    options: [["See a sample result", "The whole report, for any age."]],
   },
   {
-    id: "landing-3", name: "Levels", route: "/#levels", href: "/#levels",
-    says: "Beginner, Amateur and Professional change the words and how much is shown, never the measurement.",
-    options: [
-      ["Three levels", "Chosen when you check a shot, or in your profile."],
-      ["For players, for coaches", "What each gets, and the way in to each."],
-    ],
-  },
-  {
-    id: "landing-4", name: "What is true today", route: "/", href: "/",
-    says: "Straight answers: what is graded, what stays on the phone, what works best, and what is still experimental.",
-    options: [
-      ["Graded, On your phone, Works best, Experimental", "Four plain statements, kept up to date."],
-      ["How the analysis works", "Opens the Science page."],
-    ],
-  },
-  {
-    id: "samples", name: "Sample reports", route: "/sample", href: "/sample",
-    says: "One example of every answer Aline can give, made by the engine from generated movement.",
-    options: [["A sample", "Opens that report. Every one is marked DEMO DATA."]],
+    id: "samples", name: "Sample results", route: "/sample", href: "/sample",
+    says: "One example of every answer Aline can give, on made-up batters.",
+    options: [["A sample", "Opens it as a report."]],
   },
 
   // ---------- Check a shot ----------
   {
     id: "home", name: "Home", route: "/home", href: "/home",
-    says: "Where the app starts: check a shot, see your last result and the one thing to work on.",
+    says: "Film a shot, or go back to the last one and the thing to work on.",
     options: [
-      ["Check your shot", "Opens the capture screen."],
-      ["Your last shot", "The last result in one sentence, what to work on next, and how many shots you have checked."],
-      ["How to film", "Opens the guide."],
-      ["What Aline reads", "A real front-foot defence played on Aline's figure, with the line it reads through head, shoulder, knee and toe."],
+      ["Check your shot", "Opens the check screen."],
+      ["Your last shot", "Its one fix, and the report a tap away."],
+      ["The line Aline reads", "A real defence, played slowly, with the line on it."],
+    ],
+    captured: GENERATED,
+  },
+  {
+    id: "check", name: "Check your shot", route: "/check", href: "/check",
+    says: "Two buttons. Everything else waits in three closed rows.",
+    options: [
+      ["Record a shot", "Opens the phone's camera."],
+      ["Upload a video", "One already on the phone or computer."],
+      ["Other ways", "Photos, a camera guide, or two angles of one ball."],
     ],
   },
   {
-    id: "check-1", name: "Check your shot", route: "/check", href: "/check",
-    says: "Choose how the report should talk to you. Nothing here is required.",
+    id: "before", name: "First, the batter", route: "/check", href: "/check",
+    says: "Asked once, at the first shot: which hand, and the age if they like. No sign-up.",
     options: [
-      ["Analysis level", "Beginner: plain words, no numbers. Amateur: cricket terms. Professional: every check with its value and target."],
-      ["Which shot?", "Aline tells by default. Naming a shot only records what you meant to play; it never changes the answer."],
-      ["Your age", "Optional. Used for wording only when no level is chosen."],
+      ["Right-handed, Left-handed", "Decides which foot is the front one."],
+      ["Age", "Optional. It sets the pictures and the words, never the result."],
     ],
   },
   {
-    id: "check-2", name: "Focus areas", route: "/check", href: "/check",
-    says: "Pick what you care about and those checks come first in your report.",
-    options: [
-      ["Eight areas", "Alignment, footwork, balance, bat path, hands, timing, outcome, a reference."],
-      ["Never hides a fault", "A serious finding outside your focus is still shown."],
-    ],
+    id: "film", name: "How to film", route: "/check, How to film", href: "/check",
+    says: "Where to stand, on a plan of the pitch drawn to scale.",
+    options: [["From the side, From the bowler's end", "The two places Aline reads from."]],
   },
   {
-    id: "check-3", name: "Ways in", route: "/check", href: "/check",
-    says: "Give Aline the shot: a video for the full analysis, or photos to check one position.",
-    options: [
-      ["Upload a video", "The full movement analysis, with timing."],
-      ["Per-frame form check", "Up to 12 photos. A photo can't show timing, the ball or which shot was played."],
-      ["Record a shot, Take a photo", "Opens the phone's own camera."],
-      ["Dual-angle capture", "Two videos of the same ball."],
-    ],
+    id: "lineup", name: "Line up the camera", route: "/check, Other ways", href: "/check",
+    says: "A frame for the batter, a line for the feet and a level, before recording. A guide, never a gate.",
+    options: [["Record now", "Opens the phone's own camera, which records better than a web page can."]],
+    captured: "The green picture is the browser's test camera, standing in for a phone's.",
   },
   {
-    id: "lineup", name: "Line up the camera", route: "/check, Line up the camera first", href: "/check",
-    says: "Puts the phone in the right place before recording. Guidance only: it never blocks you.",
-    options: [
-      ["Frame and foot line", "The whole batter inside the frame, the feet on the line."],
-      ["Checks", "Phone turned the right way, batter in view, a usable size, one person, the phone level."],
-      ["Record now", "Opens the phone's camera app, which records better than a web page can."],
-    ],
-    captured: "The green picture is the browser's test camera standing in for a phone's.",
-  },
-  {
-    id: "check-film", name: "How to film", route: "/check, How to film", href: "/check",
-    says: "A plan of the pitch, to scale, with the two places Aline reads from.",
-    options: [
-      ["From the side", "6 to 8 metres square of the crease, at hip height."],
-      ["From the bowler's end", "Straight behind the bowler's stumps."],
-    ],
+    id: "working", name: "Reading your shot", route: "/check", href: "/check",
+    says: "Each step as it happens, on the phone itself. The video goes nowhere.",
+    options: [["Change", "Puts right a step Aline read wrongly: the shot, the batter, the camera."]],
+    captured: "Captured while it read a drawn clip made for the tests.",
   },
   {
     id: "report-1", name: "The answer", route: "/report/…", href: "/sample/valid_ffd",
-    says: "The result first, in at most five plain sentences, with the camera angle beside it.",
+    says: "The answer first, in at most five plain lines, with the camera angle beside it.",
     options: [
-      ["The sentences", "What was good, what to fix, and one cue to remember."],
-      ["Five sections", "Evidence, Training, Comparison, Progress, Technical details: closed until you open one."],
-      ["PDF", "The report laid out for paper."],
-      ["Record again", "Check another attempt."],
+      ["Good, Fix, Remember", "What went well, the one thing to change, a cue to say to yourself."],
+      ["Check your shot, See the drill", "The next ball, or the practice for this one."],
+      ["Share, PDF", "A picture to send, or the report on paper."],
     ],
+    captured: GENERATED,
+  },
+
+  // ---------- For every age ----------
+  {
+    id: "child-answer", name: "Under 13: the answer", route: "/report/…", href: "/sample/valid_ffd",
+    says: "The same result in the plainest words, no numbers, and two rows instead of five.",
+    options: [["See your shot, Practise this", "The only two rows."]],
+    captured: GENERATED,
+  },
+  {
+    id: "child-shot", name: "Under 13: see your shot", route: "report, See your shot", href: "/sample/valid_ffd",
+    says: "The batter, one ring on the one thing to fix, and an arrow to where it should go. Nothing else.",
+    options: [
+      ["Play, Slow", "The shot, as slowly as you like."],
+      ["Backlift, Foot down, Contact", "The three moments."],
+    ],
+    captured: GENERATED,
+  },
+  {
+    id: "child-drill", name: "Under 13: practise this", route: "report, Practise this", href: "/sample/valid_ffd",
+    says: "How it looked beside how to try it, then one drill and when it is done.",
+    options: [["You, Try this", "Two pictures of the same moment."]],
+    captured: GENERATED,
+  },
+  {
+    id: "teen-shot", name: "13 to 18", route: "report, Evidence", href: "/sample/valid_ffd",
+    says: "The same picture with the line on it: head, front shoulder, front knee and front foot.",
+    options: [["What to draw", "The line, or the bat's path, on or off."]],
+    captured: GENERATED,
+  },
+  {
+    id: "child-progress", name: "Under 13: progress", route: "/progress", href: "/progress",
+    says: "A tick or a mark for each shot, instead of charts.",
+    options: [["See that shot", "Opens the last one's report."]],
+    captured: GENERATED,
   },
 
   // ---------- Read the report ----------
   {
     id: "report-evidence", name: "Evidence", route: "report, Evidence", href: "/sample/valid_ffd",
-    says: "Why Aline said what it said: the strongest point, the one fix, and the frames themselves.",
+    says: "The clip, played slowly, with what Aline saw drawn on it.",
     options: [
-      ["Your checks", "The checks for your level and focus areas."],
-      ["The line", "Head, shoulder and knee over the front foot until contact."],
-      ["Evidence viewer", "The tracked body frame by frame. Parts the camera didn't see are not drawn."],
+      ["The shot, 3D, Compare", "The same moment, turned round, or beside another shot."],
+      ["What to draw", "The line, the tracked points, the bat's path, the balance."],
+      ["Your checks", "Each check in words, with its number for adults."],
     ],
+    captured: GENERATED,
   },
   {
     id: "report-training", name: "Training", route: "report, Training", href: "/sample/valid_ffd",
-    says: "Turns the result into practice: a short lesson drawn from your own tracked points, then a drill ladder.",
-    options: [
-      ["The lesson", "One chapter per finding. Dotted where the tracker was unsure."],
-      ["Drill ladder", "Shadow, then a dropped ball, then throw-downs, then machine or live, each with a pass condition."],
-    ],
+    says: "Why it matters, how to try it, and the drill to start with.",
+    options: [["Every step to match speed", "Shadow, tee, throw-downs, then live, each with when it is done."]],
+    captured: GENERATED,
   },
   {
     id: "report-comparison", name: "Comparison", route: "report, Comparison", href: "/sample/valid_ffd",
-    says: "How close this shot is to a reference, only when the two can fairly be compared.",
+    says: "This shot beside the textbook, your own shots and other batters, when they can fairly be compared.",
     options: [
-      ["Movement similarity", "A score by part of the body: the line, timing, footwork, balance, hands and bat."],
-      ["Not comparable", "Says why (another shot, another camera position, too few measures) and what would make it so."],
-      ["Where it comes from", "Every reference says whose it is: yours, generated, research, or licensed."],
+      ["Side by side", "The same three moments of both."],
+      ["What can't be compared", "Listed, with why and what would change it."],
     ],
+    captured: GENERATED,
   },
   {
     id: "report-progress", name: "Progress", route: "report, Progress", href: "/sample/valid_ffd",
-    says: "This shot against your own usual, measure by measure, with what changed first.",
-    options: [["Your usual", "The middle of your earlier shots filmed the same way."]],
+    says: "What moved from your own usual, first, and what stayed the same.",
+    options: [["Progress over time", "Every shot, on one page."]],
+    captured: GENERATED,
   },
   {
     id: "report-technical", name: "Technical details", route: "report, Technical details", href: "/sample/valid_ffd",
     says: "Everything behind the answer, for a coach or anyone who wants to check it.",
     options: [
-      ["How sure each part is", "The recording, the tracking, the shot, the moments, the measures."],
-      ["Every measure", "Its value, its range, where the range comes from, and the frame it was read on."],
-      ["Limits and versions", "What isn't claimed, and which build made the result."],
+      ["How sure each part is", "The recording, the batter, the shot, the measures."],
+      ["Every measure", "Its value, its range, and where the range comes from."],
     ],
+    captured: GENERATED,
+  },
+  {
+    id: "share", name: "Share", route: "report, Share", href: null,
+    says: "The answer as one picture, drawn from the tracked points. Never the photo, the video or a name.",
+    options: [
+      ["Send it", "Opens the phone's own share sheet."],
+      ["Save the picture, Copy the words", "Where there is no share sheet."],
+    ],
+    captured: GENERATED,
   },
   {
     id: "print-1", name: "On paper", route: "/report/…/print", href: "/sample/valid_ffd/print",
-    says: "The report as a page to print or save as a PDF, readable without colour.",
-    options: [
-      ["Save as PDF or print", "Uses the phone's own print screen."],
-      ["Three moments", "Backlift, foot down and contact, with a ring on the part to fix."],
-    ],
+    says: "The report laid out for paper: one page for a child, up to three for an adult.",
+    options: [["Download PDF, Print", "Readable without colour."]],
+    captured: GENERATED,
   },
 
   // ---------- Other answers ----------
   {
     id: "sample-ffd_as_bfd", name: "The other defence", route: "/report/…", href: "/sample/ffd_as_bfd",
-    says: "Asked as one defence and played as the other: Aline says so and offers that analysis on the same clip.",
-    options: [["Check it as the other defence", "Runs the other analysis without filming again."]],
+    says: "Asked as one defence and played as the other: Aline says so and offers that check on the same clip.",
+    options: [["Check as front-foot defence", "On your own clip, without filming again."]],
   },
   {
     id: "sample-pull", name: "Another shot", route: "/report/…", href: "/sample/pull",
     says: "A shot Aline doesn't grade yet is named where it can be, and never passed as a defence.",
-    options: [["Record again", "Film a defence to get a graded result."]],
+    options: [["Check your shot", "Film a defence to get a full answer."]],
   },
   {
     id: "sample-occluded", name: "Can't tell", route: "/report/…", href: "/sample/occluded",
-    says: "When the recording doesn't show enough, Aline says so, with each reason and what to change.",
-    options: [["The reasons", "For example: the moment of contact was hidden, or two people were in the picture."]],
+    says: "When the clip doesn't show enough, Aline says so, and what to change.",
+    options: [["How to film", "The two places that work."]],
   },
   {
     id: "sample-photo", name: "A photo", route: "/report/…", href: "/sample/photo",
     says: "A photo is checked as one position: how many checks are right, and what to move.",
-    options: [["Send a video", "To check timing and the whole shot."]],
+    options: [["Next", "A video, to check the timing and the whole shot."]],
   },
   {
-    id: "sample-capture_failed", name: "Couldn't analyse", route: "/report/…", href: "/sample/capture_failed",
-    says: "The recording itself failed a check (too short, too dark, the batter too small), with the fix.",
-    options: [["Capture checks", "Each check, what it read, and one thing to change."]],
+    id: "sample-capture_failed", name: "Couldn't be read", route: "/report/…", href: "/sample/capture_failed",
+    says: "The recording itself was too short, too dark or too far away: which, and the one thing to change.",
+    options: [["The recording", "Each check, and what it found."]],
   },
 
   // ---------- Two angles ----------
   {
-    id: "dual-1", name: "Dual-angle capture", route: "/check, Dual-angle capture", href: "/check",
-    says: "One ball filmed side-on and from the bowler's end, for the fullest picture.",
-    options: [["The steps", "Put one phone at each place, record the same ball, add both clips."]],
-  },
-  {
-    id: "dual-2", name: "Two slots", route: "/check, Dual-angle capture", href: "/check",
-    says: "A slot for each angle. Aline checks they show the same ball before putting them together.",
+    id: "dual", name: "Two angles of one ball", route: "/check, Other ways", href: "/check",
+    says: "A slot for the side video and one for the front. Aline makes sure they show the same ball.",
     options: [
-      ["Choose", "Add the clip for that position."],
-      ["Record here", "Opens the line-up screen for that position."],
-      ["Check both videos", "Analyses each, then compares the sound or the movement."],
+      ["Choose, Record here", "Add a clip, or film it now."],
+      ["Pair two phones", "When both phones have Aline."],
     ],
   },
   {
-    id: "pair-1", name: "Pair two phones", route: "/check/pair", href: "/check/pair",
-    says: "Two phones start recording at the same moment. Only signals and results travel, never video.",
+    id: "pair-1", name: "Two phones, one ball", route: "/check/pair", href: "/check/pair",
+    says: "Where each phone stands, and a code to join them.",
     options: [
-      ["This phone films", "Side-on, or from the bowler's end."],
-      ["Start a pairing", "Shows a six-letter code."],
-      ["Join", "The second phone types the code."],
+      ["Get a code", "On the first phone."],
+      ["Join", "On the second, with that code."],
     ],
   },
   {
-    id: "pair-2", name: "Paired", route: "/check/pair", href: null,
-    says: "Both phones show the same check number, agree on the time, and count down together.",
-    options: [
-      ["Check number", "The same two digits on both phones, or a stranger joined."],
-      ["Start together", "Five seconds to \"Record now\" on both."],
-      ["Check each clip", "The second phone sends its result to the first."],
-    ],
+    id: "pair-2", name: "Is it the right phone?", route: "/check/pair", href: null,
+    says: "Both phones show the same two digits before anything is shared.",
+    options: [["Yes, join them", "Only after the numbers match."]],
+    captured: "Two browser tabs standing in for two phones.",
+  },
+  {
+    id: "pair-3", name: "Record together", route: "/check/pair", href: null,
+    says: "Both phones count down and say \"Record now\" at the same moment.",
+    options: [["Check this phone's clip", "Each phone reads its own; only results pass between them."]],
     captured: "Two browser tabs standing in for two phones.",
   },
   {
     id: "angles", name: "Both angles", route: "/angles", href: null,
-    says: "The combined answer when it is the same ball from two places; otherwise two reports and the reason.",
-    options: [["Each check", "What each angle was able to measure."]],
-    captured: "Shown without a pair on the device: the page says where to open one from.",
+    says: "One answer from both, each check read by the angle that sees it best.",
+    options: [["Each check", "And which angle read it."]],
+    captured: "One generated ball, seen by two cameras.",
   },
 
   // ---------- Keep improving ----------
   {
-    id: "sessions", name: "Sessions", route: "/sessions", href: "/sessions",
-    says: "Every shot you checked, kept on this phone.",
+    id: "sessions", name: "Your shots", route: "/sessions", href: "/sessions",
+    says: "Every shot you checked, by day, with the one thing each was about.",
     options: [
-      ["Front-foot, Back-foot", "Which shot's list."],
-      ["Search and filter", "By title, note, tag or result."],
-      ["A session", "Opens its report. Add notes and tags; choose it for your baseline."],
+      ["Find a shot, All results", "Search and filter."],
+      ["A shot", "Opens its report."],
     ],
+    captured: GENERATED,
   },
   {
-    id: "progress-1", name: "Progress", route: "/progress", href: "/progress",
-    says: "How many shots were confirmed, and how each result fell.",
-    options: [["Show demo athlete", "A made-up history, to see what yours will look like."]],
+    id: "progress", name: "Progress", route: "/progress", href: "/progress",
+    says: "What to work on first, each with a chart: where you were, where to be, and your usual.",
+    options: [["A point", "That day's shot."]],
+    captured: GENERATED,
   },
   {
-    id: "progress-2", name: "Over time", route: "/progress", href: "/progress",
-    says: "One chart per measure, against its coaching range and your own baseline.",
-    options: [["A point", "The value on that day."]],
-  },
-  {
-    id: "profile-1", name: "Profile", route: "/profile", href: "/profile",
-    says: "Your batting side and height. Left-handers are named by their own sides, never mirrored.",
+    id: "profile", name: "Profile", route: "/profile", href: "/profile",
+    says: "How you bat, your age and how much detail you want. All of it can be left alone.",
     options: [
-      ["Batting hand", "Right- or left-handed."],
-      ["Height", "Scales distances when the stumps aren't marked."],
-    ],
-  },
-  {
-    id: "profile-2", name: "Level and baseline", route: "/profile", href: "/profile",
-    says: "How reports talk to you, optional body measurements, and your personal baseline.",
-    options: [
-      ["Analysis level", "The same choice as on the capture screen."],
-      ["Body measurements", "Optional, kept on the phone, not used in the analysis yet."],
-      ["Personal baseline", "Built from six or more of your confirmed defences."],
+      ["How much detail?", "Beginner, Amateur or Professional changes the words, never the measuring."],
+      ["Your data", "Download it or delete it."],
     ],
   },
 
   // ---------- Coach ----------
   {
-    id: "coach-out", name: "Coach workspace", route: "/coach", href: "/coach",
-    says: "Signed out, the page explains the three steps and asks the coach to sign in.",
-    options: [["Sign in", "With a link sent by email."]],
+    id: "coach-out", name: "For coaches", route: "/coach", href: "/coach",
+    says: "What a coach gets, in three steps, before signing in.",
+    options: [["Sign in", "With a link sent by email. No password."]],
   },
   {
-    id: "profile-3", name: "Link a coach", route: "/profile", href: "/profile",
-    says: "The player signs in, chooses what to share, and enters the coach's invite code.",
+    id: "profile-coach", name: "Link a coach", route: "/profile", href: "/profile",
+    says: "The player types the coach's code. That is their yes to sharing; it can be taken back.",
     options: [
-      ["Consents", "Saving to the account and sharing with a coach are separate switches."],
-      ["Under 18", "A parent or guardian must have agreed before a coach can be linked."],
+      ["What you share", "Each part is a separate switch."],
+      ["Under 18", "A parent or guardian must have agreed first."],
     ],
+    captured: MADE_UP,
   },
   {
-    id: "coach-1", name: "Review queue", route: "/coach", href: null,
-    says: "Players' shared shots: not yet reviewed first, then the least clear recordings.",
-    options: [
-      ["Everyone, or a squad", "Filters the queue."],
-      ["A shot", "Opens it to review."],
-    ],
-    captured: TEST_ACCOUNT,
+    id: "coach-1", name: "Your players", route: "/coach", href: null,
+    says: "The shots waiting for the coach, the hardest to read first.",
+    options: [["A shot", "Opens where it is, ready to answer."]],
+    captured: MADE_UP,
   },
   {
-    id: "coach-2", name: "The coach's view", route: "/coach", href: null,
-    says: "The coach's own view sits beside Aline's result and never changes it.",
+    id: "coach-2", name: "Answer a shot", route: "/coach", href: null,
+    says: "The coach's own view, words and a drill. Aline's result is never changed.",
     options: [
-      ["I agree, I disagree, Not sure", "The coach's view of Aline's result."],
-      ["Main thing to work on, notes", "What the player will read."],
-      ["Assign", "A drill and a date to check again."],
+      ["Do you agree with Aline?", "Yes, No or Not sure."],
+      ["A drill, Check again by", "What to practise, and when to film again."],
     ],
-    captured: TEST_ACCOUNT,
+    captured: MADE_UP,
   },
   {
-    id: "coach-3", name: "Squads and history", route: "/coach", href: null,
-    says: "Group players, invite new ones, and keep a record of everything done.",
+    id: "coach-3", name: "Squads", route: "/coach", href: null,
+    says: "Players in groups, to look at one at a time.",
     options: [
-      ["Create invite code", "Works once and lasts 14 days."],
-      ["History", "Every action, as the player sees it too."],
-      ["Export", "Assessments and assignments as a CSV file."],
+      ["Invite a player", "A code that works once and lasts 14 days."],
+      ["History", "What the coach did, as the players see it too."],
     ],
-    captured: TEST_ACCOUNT,
+    captured: MADE_UP,
   },
   {
     id: "feedback", name: "From your coach", route: "/report/…", href: null,
-    says: "The player sees the coach's view under Aline's unchanged result, labelled as the coach's.",
-    options: [["Mark done", "The only thing a player can change on an assignment."]],
-    captured: TEST_ACCOUNT,
+    says: "On the player's report: the coach's words and the drill, marked as the coach's.",
+    options: [["Mark done", "Tells the coach the drill is finished."]],
+    captured: MADE_UP,
   },
 
   // ---------- References ----------
   {
     id: "library", name: "Reference library", route: "/library", href: "/library",
-    says: "What a shot can be compared with, and where each reference comes from.",
+    says: "What a shot can be set beside, and where each one comes from.",
     options: [
-      ["Yours", "Your usual, once three shots were filmed the same way."],
-      ["Made by Aline and from research", "Generated textbook defences, and a research line whose licence isn't confirmed."],
-      ["Licensed references", "A coach's model or a player who signed. None yet."],
+      ["Yours", "Your usual, after three shots filmed the same way."],
+      ["Built in", "Generated textbook defences, and a research line whose licence isn't confirmed."],
     ],
   },
   {
     id: "manage", name: "Record a permission", route: "/library/manage", href: null,
-    says: "An admin records a player's permission before their reference can appear to anyone.",
+    says: "An admin records a player's signed permission before their numbers can appear to anyone.",
     options: [
-      ["What, where, until", "Numbers or pictures; in the app or the PDF; an end date or none."],
-      ["Signed agreement", "Unsigned, it is shown to no one."],
-      ["Withdraw", "Hides the reference for everyone at once."],
+      ["The agreement", "Not signed: kept, and shown to no one."],
+      ["Withdraw", "Hides it for everyone at once."],
     ],
-    captured: "Captured with a test admin account; the player's name is made up.",
+    captured: "Captured with a made-up admin account; the player's name is invented.",
   },
 
   // ---------- Your own model ----------
   {
     id: "models", name: "Shot models", route: "/models", href: "/models",
-    says: "Your own picture of a correct shot, joint by joint: start one, read one back from text, choose one to be checked against.",
+    says: "Your own picture of a correct shot, kept on this device.",
     options: [
-      ["New model", "The shot, the batting side, and which angles you will place it from."],
-      ["Import from text", "Rebuilds a model from what Export gave."],
-      ["Use for my checks", "New reports are set against this model instead of Aline's own ranges."],
+      ["New model", "Starts from a real batter's position."],
+      ["From text", "Rebuilds one from its text."],
     ],
   },
   {
     id: "model-edit", name: "Place the joints", route: "/models/edit", href: null,
-    says: "Drag each joint on a 3D mannequin built from them, or on a real batter traced from a clip. Bones keep their length; the orange line stands over the front toe.",
+    says: "Drag a joint and the batter follows; bones keep their length, and the hands stay on the bat.",
     options: [
-      ["Contact, Foot down, Top of the backlift", "The moments a model can hold. Contact is always there."],
-      ["Side, Front, 3D", "From the side a joint moves along the pitch and up; from the front, across and up; 3D turns the figure."],
-      ["Mannequin, Traced batter", "What the joints sit on: a 3D mannequin built from them, or a real batter's line art."],
-      ["Add a bat", "Optional. The bat stays in both hands; drag its toe to set its angle. Checked only on clips where the bat was tracked."],
-      ["Undo", "Steps back one move."],
-    ],
-  },
-  {
-    id: "model-measures", name: "What the pose measures", route: "/models/edit", href: null,
-    says: "Every number a clip will be set against, changing as a joint moves, and each joint's exact place.",
-    options: [
-      ["Joint", "Choose a joint and type where it is, in centimetres when the height is given."],
-      ["Why this is right", "Your own words, saved with the model."],
-      ["How close a clip must be", "Tight, Normal or Loose: your setting, not Aline's."],
+      ["Contact, Foot down, Backlift", "The moments a model can hold."],
+      ["Side, Front, 3D", "Where you look from."],
+      ["Undo", "One step back."],
     ],
   },
   {
     id: "model-text", name: "As text", route: "/models/edit", href: null,
-    says: "The whole model as text: every joint at every moment, the lengths and the measures.",
-    options: [
-      ["Copy, Download", "Take it anywhere; paste it back to rebuild the model."],
-      ["Check my shots against this model", "Aline still decides which shot was played."],
-    ],
+    says: "Every joint at every moment, to keep, send or open on another device.",
+    options: [["Copy, Download", "Paste it back with From text."]],
   },
   {
-    id: "report-model", name: "Set against your model", route: "/report/…", href: null,
-    says: "A confirmed shot is read against your model: how many checks match, and the biggest differences in words.",
-    options: [
-      ["This shot is checked against", "Your model, or back to Aline's own ranges, for any saved shot."],
-      ["Each check against your model", "You, your model, and the reading, moment by moment."],
-      ["Not applied", "Another shot, the other batting side or another camera position: the report says which."],
-    ],
-    captured: "Captured on a saved clip with a model made for the capture.",
+    id: "report-model", name: "Set against your model", route: "report, Your own model", href: null,
+    says: "A confirmed shot beside your model: how many checks match, and the differences in words.",
+    options: [["Check this shot against", "Your model, or Aline's own ranges again."]],
+    captured: GENERATED,
+  },
+  {
+    id: "motion", name: "Shots in motion", route: "/models/motion", href: "/models/motion",
+    says: "Whole shots to slow down and look at from every side.",
+    options: [["Seen from", "Side, bowler's end, or turned round where the recording saw depth."]],
   },
 
   // ---------- Understand and trust ----------
   {
     id: "menu", name: "Menu", route: "every page", href: "/home",
-    says: "The bottom bar holds the five places used most; the menu holds the rest.",
-    options: [
-      ["Home, Sessions, Check, Progress, Profile", "The bottom bar."],
-      ["Appearance", "Dark by default; Light for sunshine and print."],
-    ],
+    says: "Five places in the bar at the bottom; the rest here, in plain words.",
+    options: [["Dark, Daylight", "Daylight is for sunshine."]],
   },
   {
-    id: "guide-1", name: "How it works", route: "/guide", href: "/guide",
-    says: "How to film, upload and read a report, with phone settings for slow motion.",
-    options: [
-      ["Start now", "Opens the capture screen."],
-      ["The steps", "Prepare, film, upload, read and train."],
-    ],
+    id: "guide", name: "How to film", route: "/guide", href: "/guide",
+    says: "Where to stand, what to avoid, and a coach's video of each defence.",
+    options: [["From the side, From the bowler's end", "The plan for each."]],
   },
   {
-    id: "science-1", name: "Science", route: "/science", href: "/science",
-    says: "How a result is produced, every measure and range, and what is not yet proven.",
-    options: [
-      ["The decision order", "Recording first, then the shot, then the grade."],
-      ["Which measures a recording can give", "By camera position and what was in the picture."],
-    ],
+    id: "science", name: "How it's measured", route: "/science", href: "/science",
+    says: "The line on a made-up example, the order things are decided in, and what isn't proven yet.",
+    options: [["Every measure, Every limit", "In full, for anyone who wants to check."]],
   },
   {
     id: "privacy", name: "Privacy", route: "/privacy", href: "/privacy",
-    says: "What is kept and where. The video never leaves the phone.",
-    options: [["Open data controls", "Export, delete, and every consent."]],
+    says: "What is kept and where, one row for each thing. The video never leaves the device.",
+    options: [["A row", "Opens on the detail."]],
   },
   {
     id: "signin", name: "Sign in", route: "/signin", href: "/signin",
-    says: "Only needed to save reports to an account or share with a coach.",
-    options: [["Email me a sign-in link", "No password."]],
+    says: "Only for keeping reports in an account or sharing with a coach.",
+    options: [["Email me a link", "No password."]],
   },
 ];
 
 export const FLOWS: Flow[] = [
   {
-    id: "first-visit", name: "See what it is", who: "Anyone, before they try it",
-    goal: "Knows what Aline does, has seen a real result, and knows what is and isn't proven.",
-    steps: ["landing-1", "landing-2", "landing-3", "landing-4", "samples"],
+    id: "first-visit", name: "See what it is", who: "Anyone",
+    goal: "Has seen a real answer before filming anything.",
+    steps: ["landing", "landing-answer", "samples"],
   },
   {
-    id: "check", name: "Check a shot", who: "A batter",
-    goal: "A result for one shot, from a clip on the phone, with nothing uploaded.",
-    steps: ["home", "check-1", "check-2", "check-3", "lineup", "check-film", "report-1"],
-    note: "Between the clip and the answer the phone checks the recording, finds the body frame by frame, names the shot, then measures it. If the recording can't be read, it says why.",
+    id: "check", name: "Check a shot", who: "A batter, or whoever holds the phone",
+    goal: "One shot, one answer, nothing uploaded.",
+    steps: ["home", "check", "before", "film", "lineup", "working", "report-1"],
+  },
+  {
+    id: "ages", name: "The same shot at every age", who: "Under 13, 13 to 18, adults",
+    goal: "The result never changes; the pictures and the words do.",
+    steps: ["child-answer", "child-shot", "child-drill", "child-progress", "teen-shot", "report-evidence"],
   },
   {
     id: "report", name: "Read the report", who: "The batter, a parent, a coach",
-    goal: "Knows the one thing to work on, has seen the evidence, and has a drill.",
-    steps: ["report-1", "report-evidence", "report-training", "report-comparison", "report-progress", "report-technical", "print-1"],
+    goal: "Knows the one thing to work on, has seen why, and has a drill.",
+    steps: ["report-1", "report-evidence", "report-training", "report-comparison", "report-progress", "report-technical", "share", "print-1"],
   },
   {
-    id: "answers", name: "When it isn't a graded defence", who: "The batter",
+    id: "answers", name: "When it isn't a clear defence", who: "The batter",
     goal: "An honest answer and what to do next, never a confident wrong one.",
     steps: ["sample-ffd_as_bfd", "sample-pull", "sample-occluded", "sample-photo", "sample-capture_failed"],
   },
   {
     id: "two-angles", name: "Two angles of one ball", who: "A batter with a helper or a second phone",
-    goal: "The same ball read from the side and from the bowler's end, put together only when it is the same ball.",
-    steps: ["dual-1", "dual-2", "pair-1", "pair-2", "angles"],
+    goal: "The side and the front, put together only when it is the same ball.",
+    steps: ["dual", "pair-1", "pair-2", "pair-3", "angles"],
     note: "Not yet tried on two real phones over the live connection.",
   },
   {
     id: "improve", name: "Keep improving", who: "The batter",
-    goal: "Every shot kept, the change over time visible, and reports worded for them.",
-    steps: ["sessions", "progress-1", "progress-2", "profile-1", "profile-2"],
+    goal: "Every shot kept, and the change plain to see.",
+    steps: ["sessions", "progress", "profile"],
   },
   {
     id: "coach", name: "Work with a coach", who: "A coach and their players",
-    goal: "The coach's view and a drill reach the player, and Aline's result is never changed.",
-    steps: ["coach-out", "profile-3", "coach-1", "coach-2", "coach-3", "feedback"],
+    goal: "The coach's words and a drill reach the player. Aline's result is never changed.",
+    steps: ["coach-out", "profile-coach", "coach-1", "coach-2", "coach-3", "feedback"],
     note: "A coach sees only players who linked them and agreed to share; under 18, only after a parent agreed.",
   },
   {
-    id: "references", name: "Compare with a reference", who: "The batter; admins for licences",
-    goal: "A fair comparison, with every reference saying where it comes from.",
+    id: "references", name: "Compare with a reference", who: "The batter; admins for permissions",
+    goal: "A fair comparison, and every reference says where it comes from.",
     steps: ["report-comparison", "library", "manage"],
     note: "No licensed player is in the library yet.",
   },
   {
     id: "own-model", name: "Make your own model", who: "A coach, or a batter with their own picture of the shot",
-    goal: "A saved model of a correct shot, as text too, and reports set against it when you choose.",
-    steps: ["models", "model-edit", "model-measures", "model-text", "report-model"],
-    note: "Aline still decides which shot was played. A model is applied only to a clip confirmed as its shot, for the batting side and camera position it was made for.",
+    goal: "Your own correct shot, and your clips set against it when you choose.",
+    steps: ["models", "model-edit", "model-text", "report-model", "motion"],
+    note: "Aline still decides which shot was played.",
   },
   {
     id: "trust", name: "Understand and trust it", who: "Everyone",
     goal: "Can find how it works, what is proven, and what happens to their data.",
-    steps: ["menu", "guide-1", "science-1", "privacy", "signin"],
+    steps: ["menu", "guide", "science", "privacy", "signin"],
   },
 ];
 

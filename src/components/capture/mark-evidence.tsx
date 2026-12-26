@@ -1,25 +1,31 @@
 "use client";
+// Marking the ball, the bat and the stumps by hand, when Aline couldn't follow them by itself. One
+// thing at a time, on the clip's own pictures. A finger hides a cricket ball, so while it is down a
+// round glass above it shows what is under it, larger; lifting it marks the place.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { seek } from "@/lib/capture/pose";
-import type { Marks, TrackingResult } from "@/lib/capture/build-observation";
-import { BONES } from "@/lib/viz";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { J } from "@/engine/types";
+import type { Marks, TrackingResult } from "@/lib/capture/build-observation";
+import { seek } from "@/lib/capture/pose";
+import { drawPart } from "@/lib/viz";
+import { Scrub } from "../common/scrub";
 import { MarkHint } from "../guide/mark-illustrations";
+import { Chevron } from "../icons";
 
-// Camera position and bowler side are chosen before tracking, so marking starts at the stumps.
 type Step = "stumps" | "bounce" | "contact" | "after" | "bat" | "done";
 const ORDER: Step[] = ["stumps", "bounce", "contact", "after", "bat", "done"];
 
-const SHORT: Record<Exclude<Step, "done">, string> = { stumps: "Stumps", bounce: "Bounce", contact: "Contact", after: "Ball after", bat: "Bat" };
-
-const COPY: Record<Exclude<Step, "done">, { title: string; body: string; skip: string }> = {
-  stumps: { title: "Mark the stumps", body: "Tap the base of the batter's stumps, then the top. This gives the pitch scale.", skip: "Stumps not visible" },
-  bounce: { title: "Find the bounce", body: "Scrub to the frame where the ball hits the pitch, then tap the ball.", skip: "Bounce not visible" },
-  contact: { title: "Find contact", body: "Scrub to where bat meets ball, then tap the ball.", skip: "Can't see contact" },
-  after: { title: "Ball just after contact", body: "We jumped a few frames ahead. Tap the ball: this measures how dead the bat was.", skip: "Ball not visible" },
-  bat: { title: "Mark the bat", body: "On each suggested frame, tap the top hand on the handle, then the toe of the bat.", skip: "Bat not visible" },
+const COPY: Record<Exclude<Step, "done">, { title: string; body: string; then?: string; skip: string }> = {
+  stumps: { title: "Tap the stumps", body: "The bottom of the batter's stumps first.", then: "Now the top of them.", skip: "I can't see the stumps" },
+  bounce: { title: "Tap the ball as it bounces", body: "Move to the picture where it hits the pitch.", skip: "I can't see the bounce" },
+  contact: { title: "Tap the ball on the bat", body: "Move to the picture where they meet.", skip: "I can't see them meet" },
+  after: { title: "Tap the ball just after", body: "A few pictures on. It shows how softly you played it.", skip: "I can't see the ball" },
+  bat: { title: "Tap both ends of the bat", body: "The top hand on the handle first.", then: "Now the toe of the bat.", skip: "I can't see the bat" },
 };
+const CHALK = "#f4f1e8";
+const ORANGE = "#ff6a00";
+/** The glass above the finger: its size, how far above, and how much larger it shows (pixels). */
+const GLASS = { r: 54, above: 88, larger: 2.4 } as const;
 
 export function MarkEvidence({
   video,
@@ -41,7 +47,11 @@ export function MarkEvidence({
   const [step, setStep] = useState<Step>("stumps");
   const [frame, setFrame] = useState(Math.round(n / 2));
   const [pending, setPending] = useState<[number, number] | null>(null);
-  const [zoom, setZoom] = useState(true);
+  /** Close to the batter, except for the bounce, which is well in front of them; or as picked. */
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const near = picked ?? step !== "bounce";
+  /** Where the finger, or the keyboard's pointer, is on the canvas. */
+  const [aim, setAim] = useState<{ x: number; y: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const aspect = tracking.width / tracking.height;
 
@@ -61,16 +71,23 @@ export function MarkEvidence({
   }, [tracking, marks.contact, n]);
   const batIndex = marks.bat.length;
 
+  // The part of the picture shown (in shares of it), always the same shape on the screen, so the
+  // controls stay under the thumb from step to step.
+  const shape = aspect < 1 ? 0.8 : 1;
   const view = useMemo(() => {
-    if (!zoom) return { x: 0, y: 0, w: 1, h: 1 };
-    let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
-    for (const fr of tracking.body) for (const p of fr) if (p && p[2] > 0.5) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-    if (x1 <= x0) return { x: 0, y: 0, w: 1, h: 1 };
-    const s = Math.min(1, Math.max((y1 - y0) * 1.6, (x1 - x0) * 1.6));
-    const cx = (x0 + x1) / 2;
-    const cy = (y0 + y1) / 2;
-    return { x: Math.max(0, Math.min(1 - s, cx - s / 2)), y: Math.max(0, Math.min(1 - s, cy - s / 2)), w: s, h: s };
-  }, [zoom, tracking.body]);
+    const part = (cx: number, cy: number, h: number) => {
+      const w = (h * shape) / aspect;
+      // Kept inside the picture where it fits; past its edges there is nothing to show.
+      const from = (c: number, size: number) => (size >= 1 ? (1 - size) / 2 : Math.max(0, Math.min(1 - size, c - size / 2)));
+      return { x: from(cx, w), y: from(cy, h), w, h };
+    };
+    const whole = part(0.5, 0.5, Math.max(1, aspect / shape));
+    if (!near) return whole;
+    let [x0, x1, y0, y1] = [1, 0, 1, 0];
+    for (const p of tracking.body.flat()) if (p && p[2] > 0.5) [x0, x1, y0, y1] = [Math.min(x0, p[0]), Math.max(x1, p[0]), Math.min(y0, p[1]), Math.max(y1, p[1])];
+    if (x1 <= x0) return whole;
+    return part((x0 + x1) / 2, (y0 + y1) / 2, Math.min(whole.h, 1.6 * Math.max(y1 - y0, ((x1 - x0) * aspect) / shape)));
+  }, [near, tracking.body, aspect, shape]);
 
   const draw = useCallback(() => {
     const c = canvas.current;
@@ -84,46 +101,60 @@ export function MarkEvidence({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const X = (x: number) => ((x - view.x) / view.w) * W;
     const Y = (y: number) => ((y - view.y) / view.h) * H;
-    if (video.readyState >= 2) ctx.drawImage(video, view.x * video.videoWidth, view.y * video.videoHeight, view.w * video.videoWidth, view.h * video.videoHeight, 0, 0, W, H);
-    const fr = tracking.body[frame] ?? [];
-    ctx.strokeStyle = "rgba(94,214,230,0.8)";
-    ctx.lineWidth = 2;
-    for (const [a, b] of BONES) {
-      const pa = fr[J[a]];
-      const pb = fr[J[b]];
-      if (!pa || !pb || pa[2] < 0.5 || pb[2] < 0.5) continue;
-      ctx.beginPath();
-      ctx.moveTo(X(pa[0]), Y(pa[1]));
-      ctx.lineTo(X(pb[0]), Y(pb[1]));
-      ctx.stroke();
-    }
-    const dot = (p: [number, number], color: string, label?: string) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(X(p[0]), Y(p[1]), 6, 0, Math.PI * 2);
-      ctx.fill();
-      if (label) {
-        ctx.font = "600 12px system-ui";
-        ctx.fillText(label, X(p[0]) + 9, Y(p[1]) - 8);
+    const picture = (x: number, y: number, w: number, h: number) => drawPart(ctx, { image: video, w: video.videoWidth, h: video.videoHeight }, view, { x, y, w, h });
+    if (video.readyState >= 2) picture(0, 0, W, H);
+    const ring = (p: [number, number], color: string) => {
+      for (const [stroke, width] of [["rgba(5,5,5,0.6)", 6], [color, 3]] as const) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.arc(X(p[0]), Y(p[1]), 11, 0, Math.PI * 2);
+        ctx.stroke();
       }
     };
-    if (marks.stumpsBase) dot(marks.stumpsBase, "#e9e3d3", "base");
-    if (marks.stumpsTop) dot(marks.stumpsTop, "#e9e3d3", "top");
+    for (const p of [marks.stumpsBase, marks.stumpsTop]) if (p) ring(p, step === "stumps" ? ORANGE : CHALK);
     for (const k of ["bounce", "contact", "after"] as const) {
       const mk = k === "after" ? marks.ballAfter : marks[k];
-      if (mk && mk.frame === frame) dot(mk.at, "#e2463a", k);
+      if (mk && mk.frame === frame) ring(mk.at, step === k ? ORANGE : CHALK);
     }
     for (const b of marks.bat)
       if (b.frame === frame) {
-        ctx.strokeStyle = "#d7a62a";
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = step === "bat" ? ORANGE : CHALK;
+        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(X(b.handle[0]), Y(b.handle[1]));
         ctx.lineTo(X(b.toe[0]), Y(b.toe[1]));
         ctx.stroke();
       }
-    if (pending) dot(pending, "#d7a62a", "hands");
-  }, [video, view, tracking.body, frame, marks, pending]);
+    if (pending) ring(pending, ORANGE);
+    if (!aim) return;
+    // The glass: above the finger, or below it near the top of the picture.
+    const at = { x: Math.max(GLASS.r + 4, Math.min(W - GLASS.r - 4, aim.x)), y: aim.y + (aim.y > GLASS.above + GLASS.r ? -1 : 1) * GLASS.above };
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, GLASS.r, 0, Math.PI * 2);
+    ctx.fillStyle = "#000";
+    ctx.fill();
+    ctx.clip();
+    if (video.readyState >= 2) {
+      const k = GLASS.larger;
+      picture(at.x - aim.x * k, at.y - aim.y * k, W * k, H * k);
+    }
+    ctx.strokeStyle = CHALK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      ctx.moveTo(at.x + dx * 7, at.y + dy * 7);
+      ctx.lineTo(at.x + dx * GLASS.r, at.y + dy * GLASS.r);
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, GLASS.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }, [video, view, frame, marks, pending, step, aim]);
 
   useEffect(() => {
     let alive = true;
@@ -137,14 +168,20 @@ export function MarkEvidence({
   const goTo = (target: Step, m: Marks = marks) => {
     if (target === "after" && m.contact) setFrame(Math.min(n - 1, m.contact.frame + Math.max(2, Math.round(tracking.fps * 0.05))));
     if (target === "bat") setFrame(batFrames[Math.min(m.bat.length, batFrames.length - 1)] ?? 0);
+    setPicked(null);
     setStep(target);
     if (target === "done") onDone(m);
   };
   const next = (m: Marks = marks) => goTo(ORDER[ORDER.indexOf(step) + 1] ?? "done", m);
 
-  const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const under = (e: PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const p: [number, number] = [view.x + ((e.clientX - r.left) / r.width) * view.w, view.y + ((e.clientY - r.top) / r.height) * view.h];
+    return { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) };
+  };
+  const mark = ({ x, y }: { x: number; y: number }) => {
+    const c = canvas.current!;
+    const inside = (v: number) => Math.max(0, Math.min(1, v));
+    const p: [number, number] = [inside(view.x + (x / c.clientWidth) * view.w), inside(view.y + (y / c.clientHeight) * view.h)];
     if (step === "stumps") {
       if (!marks.stumpsBase) onChange({ ...marks, stumpsBase: p });
       else {
@@ -169,68 +206,105 @@ export function MarkEvidence({
     }
   };
 
+  /** The arrow keys move the glass, Enter marks what is under it. */
+  const onKey = (e: KeyboardEvent<HTMLCanvasElement>) => {
+    const c = e.currentTarget;
+    const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const from = aim ?? { x: c.clientWidth / 2, y: c.clientHeight / 2 };
+    if (by) {
+      const far = e.shiftKey ? 20 : 3;
+      setAim({ x: Math.max(0, Math.min(c.clientWidth, from.x + by[0]! * far)), y: Math.max(0, Math.min(c.clientHeight, from.y + by[1]! * far)) });
+    } else if (e.key === "Enter" && aim) {
+      mark(aim);
+      setAim(null);
+    } else return;
+    e.preventDefault();
+  };
+
   if (step === "done") return null;
   const copy = COPY[step];
-  const tappable = true;
-  const ready =
-    (step === "bounce" && marks.bounce) || (step === "contact" && marks.contact) || (step === "after" && marks.ballAfter);
-
+  const Hint = MarkHint[step];
+  const half = step === "stumps" ? !!marks.stumpsBase : step === "bat" && !!pending;
+  const ready = (step === "bounce" && marks.bounce) || (step === "contact" && marks.contact) || (step === "after" && marks.ballAfter) || (step === "bat" && marks.bat.length > 0);
+  const undo = () => {
+    if (step === "stumps") onChange({ ...marks, stumpsBase: null, stumpsTop: null });
+    else if (step !== "bat") onChange({ ...marks, [step === "after" ? "ballAfter" : step]: null });
+    else if (pending) setPending(null);
+    else {
+      const last = marks.bat[marks.bat.length - 1]!;
+      onChange({ ...marks, bat: marks.bat.slice(0, -1) });
+      setFrame(last.frame);
+    }
+  };
+  const round = "grid h-12 w-12 shrink-0 place-items-center rounded-full text-fg-muted hover:text-fg";
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <ol className="flex flex-wrap items-center gap-1 text-xs" aria-label="What to mark">
-          {ORDER.filter((s): s is Exclude<Step, "done"> => s !== "done").map((s, i) => (
-            <li key={s} className="flex items-center gap-1" aria-current={s === step ? "step" : undefined}>
-              {i > 0 && <span aria-hidden className="text-fg-subtle">›</span>}
-              <span className={s === step ? "font-semibold text-fg" : ORDER.indexOf(s) < ORDER.indexOf(step) ? "text-brand" : "text-fg-subtle"}>{SHORT[s]}</span>
-            </li>
-          ))}
-        </ol>
-        <button className="chip border-line text-fg-muted min-h-9" onClick={() => setZoom((z) => !z)} aria-pressed={zoom}>
-          {zoom ? "Batter view" : "Full frame"}
-        </button>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-[1fr_11rem] sm:items-center">
-        <div>
-          <h2 className="display text-3xl">{copy.title}{step === "bat" && ` · ${Math.min(batIndex + 1, batFrames.length)} of ${batFrames.length}`}</h2>
-          <p className="mt-2 text-fg-muted">{step === "bat" && pending ? "Now tap the toe of the bat." : copy.body}</p>
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm text-fg-muted">
+            Step {ORDER.indexOf(step) + 1} of {ORDER.length - 1}
+            {step === "bat" && `, picture ${Math.min(batIndex + 1, batFrames.length)} of ${batFrames.length}`}
+          </p>
+          <h1 className="display mt-1 text-3xl sm:text-4xl">{copy.title}</h1>
+          <p className="mt-2 text-fg-muted" aria-live="polite">{half && copy.then ? copy.then : copy.body}</p>
         </div>
-        <div className="max-w-[11rem]" aria-hidden>{MarkHint[step]()}</div>
+        <div className="w-28 shrink-0 overflow-hidden rounded-2xl" aria-hidden>
+          <Hint />
+        </div>
       </div>
 
-      <div className="relative w-full overflow-hidden rounded-xl border border-line bg-sunken" style={{ aspectRatio: zoom ? "1" : `${aspect}` }}>
+      <div className="stage stage-fit" style={{ "--ar": shape } as CSSProperties}>
         <canvas
           ref={canvas}
-          onPointerUp={tappable ? onTap : undefined}
-          className={`absolute inset-0 h-full w-full ${tappable ? "cursor-crosshair touch-none" : ""}`}
-          aria-label={`Frame ${frame + 1}. ${tappable ? "Tap to mark." : ""}`}
+          tabIndex={0}
+          role="application"
+          aria-label={`The clip, picture ${frame + 1} of ${n}. ${copy.title}: press and lift, or move with the arrow keys and press Enter.`}
+          className="absolute inset-0 h-full w-full cursor-crosshair touch-none"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setAim(under(e));
+          }}
+          onPointerMove={(e) => aim && e.buttons > 0 && setAim(under(e))}
+          onPointerUp={(e) => {
+            if (aim) mark(under(e));
+            setAim(null);
+          }}
+          onPointerCancel={() => setAim(null)}
+          onKeyDown={onKey}
+          onBlur={() => setAim(null)}
         />
       </div>
 
       {step !== "stumps" && (
-        <div className="flex items-center gap-2">
-          <button className="chip border-line min-h-11 px-3" onClick={() => setFrame((f) => Math.max(0, f - 1))} aria-label="Previous frame">−1</button>
-          <input type="range" min={0} max={n - 1} value={frame} onChange={(e) => setFrame(Number(e.target.value))} className="flex-1 h-11 accent-[var(--color-brand)]" aria-label="Choose frame" />
-          <button className="chip border-line min-h-11 px-3" onClick={() => setFrame((f) => Math.min(n - 1, f + 1))} aria-label="Next frame">+1</button>
+        <div className="flex items-center gap-1">
+          <button type="button" className={round} onClick={() => setFrame((f) => Math.max(0, f - 1))} aria-label="Back one picture">
+            <Chevron size={22} className="rotate-180" />
+          </button>
+          <Scrub className="min-w-0 flex-1" max={n - 1} value={frame} onPick={setFrame} aria-label="Choose the picture" aria-valuetext={`Picture ${frame + 1} of ${n}`} />
+          <button type="button" className={round} onClick={() => setFrame((f) => Math.min(n - 1, f + 1))} aria-label="On one picture">
+            <Chevron size={22} />
+          </button>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {ready && <button className="btn btn-primary" onClick={() => next()}>Confirm and continue</button>}
-        {step === "stumps" && marks.stumpsBase && !marks.stumpsTop && <span className="text-sm text-brand self-center">Base marked. Now tap the top.</span>}
-        {copy.skip && (
-          <button
-            className="btn btn-ghost"
-            onClick={() => {
-              const m = step === "stumps" ? { ...marks, stumpsBase: null, stumpsTop: null } : marks;
-              if (step === "stumps") onChange(m);
-              if (step === "bat") setPending(null);
-              next(m);
-            }}
-          >
-            {step === "bat" && marks.bat.length ? "Finish bat marking" : copy.skip}
+      <div className="flex flex-wrap items-center gap-2">
+        {ready && !pending && (
+          <button type="button" className="btn btn-primary" onClick={() => next()}>
+            {step === "bat" ? "Done" : "Next"}
           </button>
         )}
+        {half || ready ? (
+          <button type="button" className="btn btn-ghost" onClick={undo}>
+            Undo
+          </button>
+        ) : (
+          <button type="button" className="btn btn-ghost" onClick={() => next()}>
+            {copy.skip}
+          </button>
+        )}
+        <button type="button" className={`pill ml-auto ${near ? "" : "pill-on"}`} onClick={() => setPicked(!near)} aria-pressed={!near}>
+          Whole picture
+        </button>
       </div>
     </div>
   );

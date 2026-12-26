@@ -8,7 +8,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { signatureOf, type ShotSignature } from "@/engine/signature";
 import { addReference, isSiteAdmin, listManagedReferences, withdrawReference, type ManagedReference } from "@/lib/cloud";
+import { ownTitle, SHOT_NAME, shotOf } from "@/lib/shot-words";
 import { listAnalyses, type StoredAnalysis } from "@/lib/store";
+import { AskFirst } from "../common/ask-first";
+import { Pills } from "../common/pills";
+import { Chevron } from "../icons";
 
 type Use = "compare" | "show_numbers" | "show_pictures" | "pdf";
 const USES: Array<{ id: Use; group: "What" | "Where"; label: string; note?: string }> = [
@@ -18,7 +22,20 @@ const USES: Array<{ id: Use; group: "What" | "Where"; label: string; note?: stri
   { id: "pdf", group: "Where", label: "In the PDF" },
 ];
 
-const VIEW = (s: ShotSignature) => (s.axis === "sideways" ? "from either end" : s.axis === "forward" ? "side-on" : "camera position not known");
+const KINDS = [
+  { id: "licensed_athlete", label: "A player" },
+  { id: "coach_model", label: "A coach's model" },
+] as const;
+const HANDS = [
+  { id: "right", label: "Right-handed" },
+  { id: "left", label: "Left-handed" },
+] as const;
+const SIGNED = [
+  { id: "no", label: "Not signed yet" },
+  { id: "yes", label: "Signed" },
+] as const;
+
+const VIEW = (s: ShotSignature) => (s.axis === "sideways" ? "from either end" : s.axis === "forward" ? "from the side" : "camera position not known");
 
 export function ManageReferences() {
   const [admin, setAdmin] = useState<boolean | null>(null);
@@ -52,22 +69,20 @@ export function ManageReferences() {
   if (!admin)
     return (
       <Shell>
-        <p className="text-fg-muted">Only a site admin can record a player&apos;s permission. Sign in with the admin account.</p>
-        <Link href="/signin?next=/library/manage" className="btn btn-primary">Sign in</Link>
+        <p>Only a site admin can do this. Sign in with the admin account.</p>
+        <Link href="/signin?next=/library/manage" className="btn btn-primary btn-lg mt-6">Sign in</Link>
       </Shell>
     );
 
   return (
     <Shell>
       <NewReferenceForm shots={shots} onSaved={reload} />
-      <section aria-labelledby="recorded-h" className="space-y-3">
-        <h2 id="recorded-h" className="text-xl font-semibold">Recorded</h2>
-        {rows === null ? (
-          <p className="text-sm text-fg-subtle">Loading…</p>
-        ) : rows.length === 0 ? (
-          <p className="text-sm text-fg-muted">None yet.</p>
+      <section aria-labelledby="recorded-h" className="mt-14">
+        <h2 id="recorded-h" className="display text-2xl sm:text-3xl">Recorded</h2>
+        {rows === null || rows.length === 0 ? (
+          <p className="mt-2 text-fg-muted">{rows === null ? "Reading them…" : "None yet."}</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="mt-4 divide-y divide-line border-y border-line">
             {rows.map((r) => (
               <RecordedRow key={r.id} r={r} onChange={reload} />
             ))}
@@ -80,12 +95,12 @@ export function ManageReferences() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-2xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
-      <header className="space-y-2">
-        <Link href="/library" className="inline-flex min-h-11 items-center text-sm text-fg-subtle hover:text-fg">Reference library</Link>
-        <h1 className="display text-4xl">Record a permission</h1>
-        <p className="text-fg-muted">A player appears in the library only with their written permission: what may be used, where, and until when.</p>
-      </header>
+    <div className="mx-auto max-w-2xl px-4 pb-14 pt-2 sm:px-6 sm:pt-6">
+      <Link href="/library" className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
+        <Chevron size={18} className="rotate-180" /> Reference library
+      </Link>
+      <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">Record a permission</h1>
+      <p className="mb-8 mt-2 text-lg leading-snug text-fg-muted">A player appears in the library only once their agreement is signed.</p>
       {children}
     </div>
   );
@@ -130,7 +145,7 @@ function NewReferenceForm({ shots, onSaved }: { shots: Array<{ a: StoredAnalysis
 
   return (
     <form
-      className="panel space-y-5 p-5"
+      className="space-y-7"
       aria-labelledby="new-h"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -162,31 +177,19 @@ function NewReferenceForm({ shots, onSaved }: { shots: Array<{ a: StoredAnalysis
         }
       }}
     >
-      <h2 id="new-h" className="text-xl font-semibold">A new reference</h2>
+      <h2 id="new-h" className="sr-only">A new reference</h2>
 
       <Field label="Player's name" id="ref-name">
-        <input id="ref-name" className="field w-full" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <input id="ref-name" className="field w-full" maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Who they are" id="ref-kind">
-          <select id="ref-kind" className="field w-full" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-            <option value="licensed_athlete">A player</option>
-            <option value="coach_model">A coach&apos;s model</option>
-          </select>
-        </Field>
-        <Field label="Batting hand" id="ref-hand">
-          <select id="ref-hand" className="field w-full" value={hand} onChange={(e) => setHand(e.target.value as typeof hand)}>
-            <option value="right">Right-handed</option>
-            <option value="left">Left-handed</option>
-          </select>
-        </Field>
-      </div>
-      <Field label="The shot" id="ref-shot" note="Analyse the clip the player gave you in Aline on this device; its numbers are what is shared, never the video.">
+      <Pills label="Who they are" options={KINDS} value={kind} onChange={setKind} />
+      <Pills label="Batting hand" options={HANDS} value={hand} onChange={setHand} />
+      <Field label="The shot" id="ref-shot" note="Check their clip in Aline on this device first. Its numbers are shared, never the video.">
         <select id="ref-shot" className="field w-full" value={shotId} onChange={(e) => setShotId(e.target.value)}>
           <option value="">Choose a confirmed front-foot defence</option>
           {shots.map(({ a, sig }) => (
             <option key={a.id} value={a.id}>
-              {a.title || "Shot"} · {new Date(a.recordedAt).toLocaleDateString()} · {VIEW(sig)}
+              {ownTitle(a) ?? SHOT_NAME[shotOf(a)]}, {new Date(a.recordedAt).toLocaleDateString()}, {VIEW(sig)}
             </option>
           ))}
         </select>
@@ -196,110 +199,93 @@ function NewReferenceForm({ shots, onSaved }: { shots: Array<{ a: StoredAnalysis
       </Field>
 
       {(["What", "Where"] as const).map((g) => (
-        <fieldset key={g} className="space-y-2">
-          <legend className="text-sm font-medium">{g === "What" ? "What may be used" : "Where"}</legend>
+        <fieldset key={g}>
+          <legend className="mb-1 text-sm font-semibold">{g === "What" ? "What may be used" : "Where"}</legend>
           {USES.filter((u) => u.group === g).map((u) => (
-            <label key={u.id} className="flex min-h-11 items-start gap-3 text-sm">
-              <input type="checkbox" className="mt-1 h-5 w-5" checked={uses.has(u.id)} onChange={() => toggle(u.id)} />
-              <span>
-                {u.label}
-                {u.note && <span className="block text-xs text-fg-subtle">{u.note}</span>}
-              </span>
-            </label>
+            <Tick key={u.id} on={uses.has(u.id)} onChange={() => toggle(u.id)} label={u.label} note={u.note} />
           ))}
         </fieldset>
       ))}
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">How long</legend>
-        <label className="flex min-h-11 items-center gap-3 text-sm">
-          <input type="checkbox" className="h-5 w-5" checked={endless} onChange={(e) => setEndless(e.target.checked)} />
-          No end date
-        </label>
-        {!endless && (
-          <label className="block text-sm">
-            <span className="text-fg-muted">Until</span>
-            <input type="date" className="field mt-1 w-full" value={until} onChange={(e) => setUntil(e.target.value)} />
-          </label>
-        )}
-      </fieldset>
+      <div>
+        <Field label="Until" id="ref-until">
+          <input id="ref-until" type="date" className="field w-full" disabled={endless} value={endless ? "" : until} onChange={(e) => setUntil(e.target.value)} />
+        </Field>
+        <Tick on={endless} onChange={() => setEndless(!endless)} label="No end date" />
+      </div>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">The permission</legend>
-        <label className="flex min-h-11 items-center gap-3 text-sm">
-          <input type="radio" name="signed" className="h-5 w-5" checked={!signed} onChange={() => setSigned(false)} />
-          Asked, not signed yet (saved, shown to no one)
-        </label>
-        <label className="flex min-h-11 items-center gap-3 text-sm">
-          <input type="radio" name="signed" className="h-5 w-5" checked={signed} onChange={() => setSigned(true)} />
-          Signed
-        </label>
-        {signed && (
-          <Field label="The signed agreement" id="ref-licence" note="Its date and reference, so it can be found again.">
-            <input id="ref-licence" className="field w-full" maxLength={120} value={licence} onChange={(e) => setLicence(e.target.value)} />
-          </Field>
-        )}
-      </fieldset>
-
-      {problem && <p className="text-sm text-fg-muted">{problem}</p>}
-      <button className="btn btn-primary" disabled={busy || !!problem}>
-        {busy ? "Saving…" : signed ? "Add to the library" : "Save, waiting for signature"}
-      </button>
-      {msg && (
-        <p role="status" className={`text-sm ${msg.ok ? "text-ok" : "text-bad"}`}>
-          {msg.text}
-        </p>
+      <Pills label="The agreement" options={SIGNED} value={signed ? "yes" : "no"} onChange={(v) => setSigned(v === "yes")} />
+      {signed && (
+        <Field label="The signed agreement" id="ref-licence" note="Its date and reference, so it can be found again.">
+          <input id="ref-licence" className="field w-full" maxLength={120} value={licence} onChange={(e) => setLicence(e.target.value)} />
+        </Field>
       )}
+
+      <div>
+        <button className="btn btn-primary btn-lg w-full sm:w-auto" disabled={busy || !!problem}>
+          {busy ? "Saving…" : signed ? "Add to the library" : "Save until it is signed"}
+        </button>
+        <p role="status" className={`mt-3 ${msg ? (msg.ok ? "text-ok" : "text-bad") : "text-fg-muted"}`}>{msg?.text ?? problem}</p>
+      </div>
     </form>
+  );
+}
+
+function Tick({ on, onChange, label, note }: { on: boolean; onChange: () => void; label: string; note?: string }) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-start gap-3 py-2.5">
+      <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]" checked={on} onChange={onChange} />
+      <span>
+        {label}
+        {note && <span className="block text-sm text-fg-muted">{note}</span>}
+      </span>
+    </label>
   );
 }
 
 function Field({ label, id, note, children }: { label: string; id: string; note?: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
       {children}
-      {note && <p className="text-xs text-fg-subtle">{note}</p>}
+      {note && <p className="mt-1.5 text-sm text-fg-muted">{note}</p>}
     </div>
   );
 }
 
-const USE_WORDS: Record<string, string> = { compare: "comparisons", show_numbers: "numbers", show_pictures: "pictures", pdf: "PDF" };
+const USE_WORDS: Record<string, string> = { compare: "comparisons", show_numbers: "numbers", show_pictures: "pictures", pdf: "the PDF" };
 
 function RecordedRow({ r, onChange }: { r: ManagedReference; onChange: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const expired = !!r.rights_expires_at && new Date(r.rights_expires_at) < new Date();
-  const state = r.rights_status === "revoked" ? "Withdrawn" : r.rights_status === "pending" ? "Waiting for signature" : expired ? "Ended" : "In the library";
+  // Read once, when the row appears.
+  const [expired] = useState(() => !!r.rights_expires_at && new Date(r.rights_expires_at) < new Date());
+  const state = r.rights_status === "revoked" ? "Withdrawn" : r.rights_status === "pending" ? "Not signed yet" : expired ? "Ended" : "In the library";
   return (
-    <li className="panel space-y-1 p-4 text-sm">
-      <p className="font-medium">
-        {r.reference_athletes?.display_name ?? "Reference"} <span className="ml-1 font-normal text-fg-muted">· {state}</span>
+    <li className="py-4">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <span className="font-semibold">{r.reference_athletes?.display_name ?? "Reference"}</span>
+        <span className="text-sm text-fg-muted">{state}</span>
       </p>
-      <p className="text-fg-muted">
-        {r.permitted_use.map((u) => USE_WORDS[u] ?? u).join(", ") || "nothing"} · {r.rights_expires_at ? `until ${new Date(r.rights_expires_at).toLocaleDateString()}` : "no end date"}
+      <p className="mt-1 text-fg-muted">
+        For {r.permitted_use.map((u) => USE_WORDS[u] ?? u).join(", ") || "nothing"}, {r.rights_expires_at ? `until ${new Date(r.rights_expires_at).toLocaleDateString()}` : "with no end date"}.
       </p>
-      <p className="text-xs text-fg-subtle">
+      <p className="text-sm text-fg-muted">
         {r.source}
-        {r.licence_ref ? ` · ${r.licence_ref}` : ""}
+        {r.licence_ref ? `. Agreement: ${r.licence_ref}` : ""}
       </p>
       {r.rights_status !== "revoked" && (
-        <button
-          type="button"
-          className="btn btn-ghost mt-2"
-          disabled={busy}
-          onClick={async () => {
-            if (!window.confirm("Withdraw this permission? The reference disappears for everyone at once.")) return;
-            setBusy(true);
-            try {
+        <div className="mt-3">
+          <AskFirst
+            label="Withdraw"
+            question="It disappears from the library for everyone at once."
+            yes="Withdraw it"
+            busy="Withdrawing…"
+            failed="It couldn't be withdrawn. Nothing has changed: check the connection and try again."
+            onYes={async () => {
               await withdrawReference(r.id);
               onChange();
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Withdraw
-        </button>
+            }}
+          />
+        </div>
       )}
     </li>
   );

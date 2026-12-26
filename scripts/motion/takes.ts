@@ -146,7 +146,7 @@ export function tracedTake(file: string, holdFile: string): Take {
   return {
     schema: TAKE_SCHEMA,
     id: "real-ffd-side",
-    label: "The owner's front-foot defence (side-on, traced)",
+    label: "A real front-foot defence, from the side",
     shot: "front_foot_defence",
     battingSide: "right",
     provenance: { source: "traced", clip: m.clip, note: "The owner's own clip (2026-11-17), one side-on camera; traced and smoothed by scripts/trace/rig.py. The arms, hands and bat are solved from the tracing's outlines (scripts/trace/hold.py): where they are in the picture was seen; their depth and the turn of the bat's face are worked out. Depth elsewhere is the pose model's estimate." },

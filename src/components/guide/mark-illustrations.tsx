@@ -1,77 +1,67 @@
-// Small diagrams that show exactly what to tap at each marking step.
-const S = "#5ed6e6";
-const G = "#d7a62a";
-const B = "#e2463a";
-const W = "#f3f2ee";
+// What to tap at each marking step: the thing itself, with an orange ring where the finger goes.
+// On the marking screen and in the guide.
 
-const Frame = ({ children, label }: { children: React.ReactNode; label: string }) => (
-  <svg viewBox="0 0 160 90" className="stage w-full rounded-xl" role="img" aria-label={label}>
-    <line x1="0" y1="78" x2="160" y2="78" stroke="#3a434c" strokeWidth="1" />
+import type { ReactNode } from "react";
+
+const CHALK = "#f4f1e8";
+const FAINT = "rgba(244,241,232,0.35)";
+const RING = "#ff6a00";
+const WILLOW = "#e7d1a2";
+const RUBBER = "#6b727b";
+const BALL = "#e0452f";
+
+const Frame = ({ children, label }: { children: ReactNode; label: string }) => (
+  <svg viewBox="0 0 120 80" className="stage block w-full" role="img" aria-label={label}>
+    <path d="M0 70H120" stroke={FAINT} strokeWidth="1" />
     {children}
   </svg>
 );
-
-const Batter = ({ x = 40, lunge = false }: { x?: number; lunge?: boolean }) => (
-  <g stroke={S} strokeWidth="2" fill="none" strokeLinecap="round">
-    <circle cx={x + (lunge ? 10 : 2)} cy="22" r="4" />
-    <path d={`M${x + (lunge ? 8 : 2)} 27 L${x + 2} 48`} />
-    <path d={lunge ? `M${x + 2} 48 L${x + 18} 62 L${x + 22} 77 M${x + 2} 48 L${x - 6} 77` : `M${x + 2} 48 L${x - 4} 77 M${x + 2} 48 L${x + 8} 77`} />
+const Tap = ({ x, y, r = 9 }: { x: number; y: number; r?: number }) => <circle cx={x} cy={y} r={r} fill="none" stroke={RING} strokeWidth="3" />;
+/** The bat at contact: handle leaning ahead, blade behind it. */
+const Bat = () => (
+  <g transform="translate(50 10) rotate(14)">
+    <path d="M0 0V24" stroke={RUBBER} strokeWidth="4" strokeLinecap="round" />
+    <path d="M-5.5 26Q-5.5 22 0 22T5.5 26V54Q5.5 58 0 58T-5.5 54Z" fill={WILLOW} />
   </g>
 );
 
 export const MarkHint = {
-  side: () => (
-    <Frame label="The bowler is at one end of the frame; the batter at the other.">
-      <Batter />
-      <path d="M150 50 l-14 -6 v12 z" fill={W} opacity="0.8" />
-      <text x="108" y="40" fontSize="8" fill={W}>bowler →</text>
-    </Frame>
-  ),
   stumps: () => (
-    <Frame label="Tap the base of the stumps, then the top.">
-      <rect x="20" y="52" width="4" height="26" fill={W} />
-      <circle cx="22" cy="78" r="4" fill="none" stroke={G} strokeWidth="2" />
-      <circle cx="22" cy="52" r="4" fill="none" stroke={G} strokeWidth="2" />
-      <text x="29" y="74" fontSize="7" fill={G}>1 base</text>
-      <text x="29" y="52" fontSize="7" fill={G}>2 top</text>
-      <Batter x={70} />
+    <Frame label="Tap the bottom of the stumps, then the top.">
+      {[53, 60, 67].map((x) => <path key={x} d={`M${x} 70V24`} stroke={CHALK} strokeWidth="4" strokeLinecap="round" />)}
+      <path d="M52 21H60M60.5 21H68" stroke={CHALK} strokeWidth="3" strokeLinecap="round" />
+      <Tap x={60} y={68} />
+      <Tap x={60} y={23} />
     </Frame>
   ),
   bounce: () => (
     <Frame label="Tap the ball where it hits the pitch.">
-      <Batter />
-      <path d="M150 30 Q120 45 104 77 Q90 60 64 58" stroke={B} strokeDasharray="2 3" fill="none" />
-      <circle cx="104" cy="76" r="3" fill={B} />
-      <circle cx="104" cy="76" r="7" fill="none" stroke={G} strokeWidth="2" />
-      <text x="96" y="66" fontSize="7" fill={G}>tap</text>
+      <path d="M112 12Q88 30 66 65" stroke={FAINT} strokeWidth="2" strokeDasharray="1 6" strokeLinecap="round" fill="none" />
+      <path d="M66 65Q46 42 18 34" stroke={FAINT} strokeWidth="2" strokeDasharray="1 6" strokeLinecap="round" fill="none" />
+      <circle cx="66" cy="65" r="5" fill={BALL} />
+      <Tap x={66} y={65} r={12} />
     </Frame>
   ),
   contact: () => (
     <Frame label="Tap the ball as it meets the bat.">
-      <Batter lunge />
-      <path d="M56 40 L60 70" stroke={G} strokeWidth="3" strokeLinecap="round" />
-      <circle cx="62" cy="66" r="3" fill={B} />
-      <circle cx="62" cy="66" r="7" fill="none" stroke={W} strokeWidth="1.5" />
-      <text x="72" y="68" fontSize="7" fill={W}>tap the ball</text>
+      <Bat />
+      <circle cx="51" cy="54" r="5" fill={BALL} />
+      <Tap x={51} y={54} r={12} />
     </Frame>
   ),
   after: () => (
-    <Frame label="Tap the ball a moment after contact.">
-      <Batter lunge />
-      <path d="M56 40 L60 70" stroke={G} strokeWidth="3" strokeLinecap="round" />
-      <circle cx="74" cy="74" r="3" fill={B} />
-      <circle cx="74" cy="74" r="7" fill="none" stroke={W} strokeWidth="1.5" />
-      <text x="84" y="72" fontSize="7" fill={W}>ball after</text>
+    <Frame label="Tap the ball a moment after it leaves the bat.">
+      <Bat />
+      <path d="M56 57Q68 60 78 64" stroke={FAINT} strokeWidth="2" strokeDasharray="1 6" strokeLinecap="round" fill="none" />
+      <circle cx="82" cy="65" r="5" fill={BALL} />
+      <Tap x={82} y={65} r={12} />
     </Frame>
   ),
   bat: () => (
     <Frame label="Tap the top hand on the handle, then the toe of the bat.">
-      <Batter lunge />
-      <path d="M54 36 L62 72" stroke={G} strokeWidth="3" strokeLinecap="round" />
-      <circle cx="54" cy="36" r="5" fill="none" stroke={W} strokeWidth="1.5" />
-      <circle cx="62" cy="72" r="5" fill="none" stroke={W} strokeWidth="1.5" />
-      <text x="62" y="34" fontSize="7" fill={W}>1 hands</text>
-      <text x="70" y="74" fontSize="7" fill={W}>2 toe</text>
+      <Bat />
+      <Tap x={49} y={14} />
+      <Tap x={36} y={65} />
     </Frame>
   ),
 };

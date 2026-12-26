@@ -98,7 +98,8 @@ describe("visitors page: plain names", () => {
     const { pageName, tapName, readResult } = await import("@/components/visitors");
     expect(pageName("/")).toBe("Opening page");
     expect(pageName("/report/3f2a-uuid")).toBe("A report");
-    expect(pageName("/angles?a=1&b=2")).toBe("Two-angle report");
+    expect(pageName("/angles?a=1&b=2")).toBe("Both angles");
+    expect(pageName("/sessions")).toBe("Your shots");
     expect(pageName("/somewhere-new")).toBe("/somewhere-new");
     expect(tapName("Choose a video Slow motion is best")).toBe("Choose a video");
     expect(tapName("Front video Choose Filmed from the bowler's end…")).toBe("Front video");

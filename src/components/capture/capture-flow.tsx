@@ -2,11 +2,12 @@
 
 import { chosenModelId } from "@/lib/pose-models";
 import { CricketLoader } from "./cricket-loader";
-import { TwoVideoPicker, TwoVideoStrip, VIDEO_ACCEPT, type TwoSlots } from "./two-videos";
+import { Fold } from "@/components/common/fold";
+import { AddScreen } from "./add-screen";
+import { TwoVideoStrip, type TwoSlots } from "./two-videos";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { analyze } from "@/engine/analyze";
 import { analyzeUnchosen } from "@/engine/identify";
 import { assessCapture } from "@/engine/quality";
@@ -47,12 +48,11 @@ import { LumaTrack } from "@/lib/capture/picture-cuts";
 import { CameraMotion } from "@/lib/capture/camera-motion";
 import { playFrames } from "@/lib/capture/frames";
 import { openDecoded, type DecodedVideo } from "@/lib/capture/decoder";
-import type { AnyCanvas } from "@/lib/capture/canvas";
+import { graphics, type AnyCanvas } from "@/lib/capture/canvas";
 import { canvasBlob, loadPhotos, type PhotoLoad } from "@/lib/capture/photos";
 import { feetHandedness, gripHandedness } from "@/lib/capture/grip";
 import { buildObservation, EMPTY_MARKS, type Marks, type TrackingResult } from "@/lib/capture/build-observation";
-import { AnalysisOptions } from "./analysis-options";
-import { getAnalysis, getTracks, loadProfile, saveAnalysis, saveProfile, updateAnalysis, type LocalProfile } from "@/lib/store";
+import { checkedAgain, getAnalysis, getTracks, loadProfile, saveAnalysis, saveProfile, updateAnalysis, type LocalProfile } from "@/lib/store";
 import { angleFamily, otherAngleView, type AngleFamily } from "@/engine/angles";
 import { handsHeight, sameBall, sameBallTwoVideos, shotTime, type Movement } from "@/engine/same-ball";
 import { soundEnvelope } from "@/lib/capture/audio";
@@ -60,18 +60,16 @@ import { holdUpdates } from "@/lib/fresh";
 import { decodeTracks } from "@/engine/tracks-codec";
 import { isSessionUrl, sessionCapture, sessionMedia } from "@/lib/session-media";
 import { CaptureChecklist } from "../report/panels";
-import { PitchGuide } from "./pitch-guide";
-import { CameraLineUp } from "./camera-line-up";
-import { ShotChooser } from "./shot-chooser";
 import { MarkEvidence } from "./mark-evidence";
 import { MomentPicker } from "./moment-picker";
 import { BatterPicker } from "./batter-picker";
 import { ViewPicker } from "./view-picker";
-import { Camera, Check, Chevron, Upload, Record as RecordIcon, Target } from "../icons";
+import { Check } from "../icons";
 import { timeEnd, timeFlush, timeStart } from "@/lib/capture/timing";
 import {
   GATE_SAMPLES,
   MAX_AUTO_TRIES,
+  NO_GRAPHICS,
   SHOT_TITLE,
   VIDEO_EXT,
   WINDOW_SEC,
@@ -84,6 +82,7 @@ import {
   loaded,
   noPerson,
   pictureAreaOf,
+  plainFailure,
   rank,
   resultWords,
   shotNote,
@@ -155,7 +154,6 @@ export function CaptureFlow() {
   const [profile, setProfile] = useState<LocalProfile>(() => loadProfile());
   const [tier] = useState<Tier>("quick");
   const [guardianOk, setGuardianOk] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [slow, setSlowState] = useState(1);
@@ -179,9 +177,7 @@ export function CaptureFlow() {
   const [photoAspect, setPhotoAspect] = useState<number | null>(null);
   const [stages, setStages] = useState<Partial<Record<StageKey, StageState>>>({});
   const [notes, setNotes] = useState<Partial<Record<StageKey, string>>>({});
-  const [error, setError] = useState<{ title: string; body: string } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [lineUp, setLineUp] = useState(false);
+  const [error, setError] = useState<{ title: string; body: string; again?: () => void } | null>(null);
   const [remark, setRemark] = useState<{ id: string; title: string; createdAt: string; recordedAt: string } | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
@@ -242,21 +238,19 @@ export function CaptureFlow() {
     abort.current?.abort();
     run.current++;
   }, []);
-  // Fetch the on-device models while the athlete is still choosing a clip: from their first tap
-  // or key on this page (the file picker takes seconds to choose in), not on arrival, so a slow
-  // phone isn't busy compiling models before anything can be pressed (docs/13, Batch 8).
+  // Fetch the on-device models while the athlete is choosing a clip: from the moment a picker or
+  // the phone's camera opens (choosing or filming takes longer than the download). Not on arrival,
+  // so a slow phone isn't busy before anything can be pressed (docs/13, Batch 8), and not on any
+  // other touch: it is 20 MB, which someone only reading or scrolling here shouldn't pay for.
   useEffect(() => {
-    let done = false;
-    const start = () => {
-      if (done) return;
-      done = true;
+    const start = (e: Event) => {
+      if (e.type === "click" && !(e.target instanceof HTMLInputElement && e.target.type === "file")) return;
+      off();
       warmUp();
       visionPool()?.warm();
-      off();
     };
-    const events = ["pointerdown", "keydown", "touchstart"] as const;
-    const off = () => events.forEach((e) => window.removeEventListener(e, start, true));
-    events.forEach((e) => window.addEventListener(e, start, { capture: true, passive: true }));
+    const off = () => (["click", "drop"] as const).forEach((e) => window.removeEventListener(e, start, true));
+    (["click", "drop"] as const).forEach((e) => window.addEventListener(e, start, true));
     return off;
   }, []);
 
@@ -347,15 +341,13 @@ export function CaptureFlow() {
       setView(cap.view);
       setBowlerSide(cap.bowlerSide);
       job.current.target = cap.target ?? "front_foot_defence";
-      job.current.unchosen = false;
+      job.current.unchosen = cap.unchosen ?? false;
       setShotState(cap.target ?? "front_foot_defence");
       setRemark({ id, title: cap.title, createdAt: cap.createdAt, recordedAt: cap.recordedAt });
       setPhase("mark");
     })();
   }, []);
 
-  const minor = profile.ageBand === "u13" || profile.ageBand === "13_15" || profile.ageBand === "16_18";
-  const consented = profile.consentProcessing && (!minor || guardianOk);
   const aspect = meta ? meta.width / meta.height : 16 / 9;
   const realFps = meta?.containerFps ? meta.containerFps * slow : null;
   const stageList = photoMode ? PHOTO_STAGES : VIDEO_STAGES;
@@ -365,10 +357,11 @@ export function CaptureFlow() {
     want === "front_on" ? "Not the front angle" : "Not the side angle",
     `This video is filmed ${got === "side_on" ? "from the side" : got === "front_on" ? "from the front" : got === "behind" ? "from behind" : "at an angle"}, so it isn't used. Choose a video of the same ball filmed from the ${want === "front_on" ? "front (the bowler's end)" : "side"}.`,
   ];
-  const fail = (title: string, body: string) => {
+  /** `again`: the device gave up, not the recording, so the same one can be tried once more. */
+  const fail = (title: string, body: string, again?: () => void) => {
     logVisit("failed", title);
     run.current++;
-    setError({ title, body });
+    setError({ title, body, again });
     setPhase("error");
   };
   const stage = (k: StageKey, st: StageState, note?: string) => {
@@ -426,10 +419,10 @@ export function CaptureFlow() {
   // ---------- Video: read → scan → shot ----------
   async function startVideo(f: File) {
     resetClip();
+    if (graphics() === "none") return fail(NO_GRAPHICS.title, NO_GRAPHICS.body);
     const id = ++run.current;
     const alive = () => id === run.current;
     setPhotoMode(false);
-    setFile(f);
     fileRef.current = f;
     const u = URL.createObjectURL(f);
     setUrl(u);
@@ -472,10 +465,10 @@ export function CaptureFlow() {
     stage(
       "read",
       "done",
-      `${m.width}×${m.height} · ${fps ? `${Math.round(fps)} fps` : "frame rate unknown"} · ${m.durationSec.toFixed(1)} s${area ? " · picture inside black bars" : ""}`,
+      `${m.durationSec < 10 ? m.durationSec.toFixed(1) : Math.round(m.durationSec)} seconds of video${area ? ", inside black bars" : ""}`,
     );
 
-    stage("shot", "active", "Getting the on-device analyser ready (first time only)…");
+    stage("shot", "active", "Getting ready (the first time takes longer)…");
     try {
       abort.current = new AbortController();
       const signal = abort.current.signal;
@@ -519,7 +512,7 @@ export function CaptureFlow() {
       stage("shot", "done", shotNote(res, best));
       await fromBatter(id);
     } catch (e) {
-      if (alive()) fail("Couldn't scan this clip", e instanceof Error ? e.message : "The on-device vision model failed to load. Check your connection and try again.");
+      if (alive()) fail(...plainFailure("Couldn't read this clip", e), () => void startVideo(f));
     }
   }
 
@@ -609,7 +602,7 @@ export function CaptureFlow() {
           const w = j.scan.windows[next]!;
           j.tried.push(next);
           chooseWin({ start: w.start, end: w.end, peak: w.peak }, next);
-          stage("shot", "done", `${shotNote(j.scan, next)} · the first one wasn't clear enough`);
+          stage("shot", "done", `${shotNote(j.scan, next)}: the first one wasn't clear enough`);
           resetStages("batter");
           return fromBatter(id);
         }
@@ -625,10 +618,10 @@ export function CaptureFlow() {
         return;
       }
       const warns = q.checks.filter((c) => c.status === "warn").length;
-      stage("check", "done", q.status === "pass" ? "Recording looks good" : `Usable · ${warns} ${warns === 1 ? "note" : "notes"} in the report`);
+      stage("check", "done", q.status === "pass" ? "Recording looks good" : `Good enough, with ${warns} ${warns === 1 ? "note" : "notes"} in the report`);
       await track(id);
     } catch (e) {
-      if (alive()) fail("Couldn't check this clip", e instanceof Error ? e.message : "The quality check failed on this device.");
+      if (alive()) fail(...plainFailure("Couldn't read this clip", e), () => void startVideo(fileRef.current!));
     }
   }
 
@@ -932,7 +925,7 @@ export function CaptureFlow() {
         times.splice(s1);
         times.splice(0, s0);
         seen = out.body.filter((b) => bodyBox(b)).length;
-        note = " · camera cut skipped";
+        note = ". A camera cut was skipped";
         out.trimmed = true;
       }
       // Camera position and batting hand from every tracked frame of the batter, not the two
@@ -972,21 +965,21 @@ export function CaptureFlow() {
       mediaTimesRef.current = times;
       setMediaTimes(times);
       setTracking(out);
-      stage("track", "done", `${out.body.length} frames · body found in ${Math.round((seen / Math.max(1, out.body.length)) * 100)}%${note}`);
+      stage("track", "done", `Followed through ${Math.round((seen / Math.max(1, out.body.length)) * 100)}% of the shot${note}`);
       const fm = { ...EMPTY_MARKS, view: j.view, bowlerSide: j.bowlerSide };
       setMarks(fm);
       await finish(fm, out);
     } catch (e) {
-      if (alive()) fail("Tracking stopped", e instanceof Error ? e.message : "Tracking failed on this device. Close other apps and try again.");
+      if (alive()) fail(...plainFailure("Couldn't follow the batter", e), () => void startVideo(fileRef.current!));
     }
   }
 
   // ---------- Photos: read → batter → report ----------
   async function startPhotos(files: File[]) {
     resetClip();
+    if (graphics() === "none") return fail(NO_GRAPHICS.title, NO_GRAPHICS.body);
     const id = ++run.current;
     setPhotoMode(true);
-    setFile(files[0] ?? null);
     fileRef.current = files[0] ?? null;
     setUrl(null);
     urlRef.current = null;
@@ -1006,7 +999,7 @@ export function CaptureFlow() {
           res.failed.map((f) => `${f.name}: ${f.reason}`).join("\n") || "No photo could be decoded.",
         );
       }
-      stage("read", "done", `${res.items.length} ${res.items.length === 1 ? "photo" : "photos"}${res.failed.length ? ` · ${res.failed.length} skipped` : ""}`);
+      stage("read", "done", `${res.items.length} ${res.items.length === 1 ? "photo" : "photos"}${res.failed.length ? `, ${res.failed.length} skipped` : ""}`);
       const found = res.items.filter((i) => i.frame).length;
       if (!found) {
         // Say what was seen: no person at all, or a person whose joints couldn't be placed.
@@ -1022,7 +1015,7 @@ export function CaptureFlow() {
       stage("batter", "done", found === res.items.length ? "Found in every photo" : `Found in ${found} of ${res.items.length}`);
       await continuePhotos(res);
     } catch (e) {
-      if (id === run.current) fail("Couldn't read the photos", e instanceof Error ? e.message : "The on-device vision model failed to load. Check your connection and try again.");
+      if (id === run.current) fail(...plainFailure("Couldn't read the photos", e), () => void startPhotos(files));
     }
   }
 
@@ -1088,10 +1081,13 @@ export function CaptureFlow() {
     stage("report", "active", "Checking each part of the shot");
     timeStart("report");
     try {
-      const id = remark?.id ?? reportId();
-      const unchosen = job.current.unchosen && !remark;
+      // Checked again with the ball and bat marked, a shot stays the same report, unless its first
+      // result is already in the batter's account.
+      const was = remark ? await getAnalysis(remark.id) : undefined;
+      const id = remark && !was?.cloud ? remark.id : reportId();
+      const unchosen = job.current.unchosen;
       const raw = buildObservation({ id, tracking: tr, marks: finalMarks, tier, handedness: tr.handedness ?? profile.handedness, heightCm: profile.heightCm, target: job.current.target });
-      const createdAt = remark?.createdAt ?? new Date().toISOString();
+      const createdAt = remark?.id === id ? remark.createdAt : new Date().toISOString();
       // Left unsaid, the shot is told by Aline: the front-foot analysis, or the back-foot one
       // when the first result itself points there (the report's own hand-off, done for the batter).
       const told = unchosen ? analyzeUnchosen(quantise(raw), { analysisId: id, createdAt }) : null;
@@ -1111,7 +1107,7 @@ export function CaptureFlow() {
           const w = j.scan.windows[next]!;
           j.tried.push(next);
           chooseWin({ start: w.start, end: w.end, peak: w.peak }, next);
-          stage("shot", "done", `${shotNote(j.scan, next)} · the last one wasn't clear enough`);
+          stage("shot", "done", `${shotNote(j.scan, next)}: the last one wasn't clear enough`);
           resetStages("batter");
           return fromBatter(run.current);
         }
@@ -1171,10 +1167,12 @@ export function CaptureFlow() {
       const target: TargetShot = payload.requested_shot ?? "front_foot_defence";
       const title = remark?.title ?? (tr.kind === "photo" ? (tr.body.length > 1 ? `${tr.body.length} photos` : (name ?? "Photo")) : (name ?? SHOT_TITLE[target]));
       const recordedAt = remark?.recordedAt ?? (f?.lastModified ? new Date(f.lastModified).toISOString() : createdAt);
-      await saveAnalysis({ id, createdAt, recordedAt, payload, title, notes: "", tags: [], representative: false, cloud: null, session: { level: profile.level, focusAreas: profile.focusAreas, intended: unchosen ? null : target, modelId: chosenModelId() } }, gz, keyframes);
+      const kept = checkedAgain(was, { id, createdAt, recordedAt, payload, title, notes: "", tags: [], representative: false, cloud: null, session: { level: profile.level, focusAreas: profile.focusAreas, intended: unchosen ? null : target, modelId: chosenModelId() } });
+      await saveAnalysis(kept, gz, keyframes);
+      if (was?.otherAngle && was.id !== id) await updateAnalysis(was.otherAngle, { otherAngle: id });
       if (clipUrl && tr.kind === "video") {
         sessionMedia.set(id, { url: clipUrl, mediaTimes: mediaTimesRef.current });
-        sessionCapture.set(id, { tracking: tr, view: finalMarks.view === "front_on" || finalMarks.view === "behind" ? finalMarks.view : "side_on", bowlerSide: finalMarks.bowlerSide, title, createdAt, recordedAt, target });
+        sessionCapture.set(id, { tracking: tr, view: finalMarks.view === "front_on" || finalMarks.view === "behind" ? finalMarks.view : "side_on", bowlerSide: finalMarks.bowlerSide, title: kept.title, createdAt, recordedAt, target, unchosen });
       }
       stage("report", "done", firstOfTwo && twoRef.current?.second ? "Saved. Now the second video" : "Opening it now");
       timeEnd("report");
@@ -1210,7 +1208,7 @@ export function CaptureFlow() {
       }
       router.push(`/report/${id}`);
     } catch (e) {
-      fail("Analysis failed", e instanceof Error ? e.message : "Something went wrong while preparing the report.");
+      fail(...plainFailure("Couldn't finish the report", e));
     }
   }
 
@@ -1252,237 +1250,64 @@ export function CaptureFlow() {
     else void fromCheck(id);
   };
 
+  // Each step opens at its top, whatever the one before was scrolled to, and a screen reader starts there.
+  const stepBox = useRef<HTMLDivElement>(null);
+  const shown = useRef(phase);
+  useEffect(() => {
+    if (shown.current === phase) return;
+    shown.current = phase;
+    window.scrollTo(0, 0);
+    stepBox.current?.focus({ preventScroll: true });
+  }, [phase]);
+
   // ---------- UI ----------
   return (
     <>
       {/* Rendered but invisible: browsers only report displayed frames for a video that is laid out. */}
       <video ref={bindVideo} muted playsInline preload="auto" aria-hidden className="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0" />
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 py-6 sm:py-10">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={phase}
-            className="space-y-6"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-          >
+      <div className={`mx-auto px-4 py-6 sm:px-6 sm:py-10 ${phase === "add" || phase === "working" ? "max-w-xl" : "max-w-3xl"}`}>
+        <div key={phase} data-step={phase} ref={stepBox} tabIndex={-1} className="page-in space-y-6 outline-none">
             {phase === "add" && (
-              <>
-                <div>
-                  <p className="eyebrow">{chosen ? SHOT_TITLE[shot] : "Front-foot or back-foot defence"}</p>
-                  <h1 className="display mt-2 text-[2.4rem] sm:text-5xl">Check your shot</h1>
-                  <p className="mt-2 text-fg-muted">A video, or photos. From the side is best.</p>
-                </div>
-                <AnalysisOptions
-                  profile={profile}
-                  onChange={(next) => {
-                    setProfile(next);
-                    saveProfile(next);
-                  }}
-                />
-                {paired && (
-                  <p className="rounded-xl border border-line-strong px-4 py-3 text-sm">
-                    <span className="font-semibold">This ball already has both angles.</span>{" "}
-                    <Link href={`/angles?a=${paired.a}&b=${paired.b}`} className="underline underline-offset-4">See both angles together</Link>
-                  </p>
-                )}
-                {pair && !twoPair && (
-                  <p className="rounded-xl border border-line-strong px-4 py-3 text-sm">
-                    <span className="font-semibold">Other angle for “{pair.title}”.</span> Choose a video of the same ball, filmed from the {pair.family === "side" ? "front (the bowler's end)" : "side"}. Aline checks the angle itself.
-                  </p>
-                )}
-
-                <ShotChooser value={chosen ? shot : null} onChange={setShot} />
-
-                <label className="flex items-center justify-between gap-4">
-                  <span>
-                    <span className="block text-sm font-semibold">Your age</span>
-                    <span className="block text-xs text-fg-subtle">So the feedback uses words that suit you</span>
-                  </span>
-                  <select
-                    className="field !w-auto shrink-0"
-                    value={profile.ageBand ?? ""}
-                    onChange={(e) => {
-                      const p = { ...profile, ageBand: (e.target.value || null) as typeof profile.ageBand };
-                      setProfile(p);
-                      saveProfile(p);
-                    }}
-                  >
-                    <option value="">Prefer not to say</option>
-                    <option value="u13">Under 13</option>
-                    <option value="13_15">13–15</option>
-                    <option value="16_18">16–18</option>
-                    <option value="adult">Adult</option>
-                    <option value="masters">Masters</option>
-                  </select>
-                </label>
-
-                <div className="card p-4 space-y-3">
-                  <label className="flex items-start gap-3 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand)]"
-                      checked={profile.consentProcessing}
-                      onChange={(e) => {
-                        const p = { ...profile, consentProcessing: e.target.checked };
-                        setProfile(p);
-                        saveProfile(p);
-                      }}
-                    />
-                    <span>
-                      Analyse my movement on this device. <span className="text-fg-muted">The video stays on your phone.</span>{" "}
-                      <Link href="/privacy" className="underline">Privacy</Link>
-                    </span>
-                  </label>
-                  {minor && (
-                    <label className="flex items-start gap-3 text-sm">
-                      <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand)]" checked={guardianOk} onChange={(e) => setGuardianOk(e.target.checked)} />
-                      <span>I am under 18 and a parent or guardian has agreed to this.</span>
-                    </label>
-                  )}
-                </div>
-
-                <div
-                  className={`grid grid-cols-2 gap-3 rounded-2xl lg:grid-cols-4 ${dragging ? "outline-2 outline-dashed outline-brand outline-offset-4" : ""} ${consented ? "" : "opacity-50"}`}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (consented) setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragging(false);
-                    if (!consented) return;
-                    // Two videos dropped together go into the two angle slots, to be seen before they start.
-                    const dropped = Array.from(e.dataTransfer.files);
-                    const vids = dropped.filter((f) => f.type.startsWith("video/") || VIDEO_EXT.test(f.name));
-                    if (vids.length === 2 && !pair && !paired) {
-                      setSlots({ side: vids[0]!, front: vids[1]! });
-                      setTwoOpen(true);
-                      return;
-                    }
-                    onFiles(dropped);
-                  }}
-                  aria-disabled={!consented}
-                >
-                  <label className={`card card-hover p-5 flex flex-col items-center gap-2 text-center ${consented ? "cursor-pointer" : "pointer-events-none"}`}>
-                    <Upload size={26} className="text-brand" />
-                    <span className="font-semibold">Upload a video</span>
-                    <span className="text-xs text-fg-subtle">Movement analysis · 1 video</span>
-                    <input type="file" disabled={!consented} accept={VIDEO_ACCEPT} className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
-                  </label>
-                  <label className={`card card-hover p-5 flex flex-col items-center gap-2 text-center ${consented ? "cursor-pointer" : "pointer-events-none"}`}>
-                    <Target size={26} className="text-data" />
-                    <span className="font-semibold">Per-frame form check</span>
-                    <span className="text-xs text-fg-subtle">Photos, up to 12 · position only</span>
-                    <input type="file" disabled={!consented} accept="image/*,.heic,.heif" multiple className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
-                  </label>
-                  <label className={`card card-hover p-5 flex flex-col items-center gap-2 text-center ${consented ? "cursor-pointer" : "pointer-events-none"}`}>
-                    <RecordIcon size={26} className="text-bad" />
-                    <span className="font-semibold">Record a shot</span>
-                    <span className="text-xs text-fg-subtle">Opens your camera</span>
-                    <input type="file" disabled={!consented} accept="video/*" capture="environment" className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
-                  </label>
-                  <label className={`card card-hover p-5 flex flex-col items-center gap-2 text-center ${consented ? "cursor-pointer" : "pointer-events-none"}`}>
-                    <Camera size={26} className="text-data" />
-                    <span className="font-semibold">Take a photo</span>
-                    <span className="text-xs text-fg-subtle">Opens your camera</span>
-                    <input type="file" disabled={!consented} accept="image/*" capture="environment" className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  disabled={!consented}
-                  onClick={() => setLineUp(true)}
-                  className={`card card-hover flex w-full items-center gap-3 p-4 text-left ${consented ? "" : "pointer-events-none opacity-50"}`}
-                >
-                  <Camera size={22} className="shrink-0 text-brand" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">Line up the camera first</span>
-                    <span className="block text-sm text-fg-muted">See the picture with guides and a level, then record. Nothing is saved until you record.</span>
-                  </span>
-                  <Chevron size={18} className="shrink-0 text-fg-muted" />
-                </button>
-                {lineUp && <CameraLineUp onClose={() => setLineUp(false)} onFiles={(f) => onFiles(f)} />}
-                {twoPair && pair ? (
-                  <TwoVideoPicker
-                    slots={slots}
-                    onChange={setSlots}
-                    onStart={(f) => onFiles(f)}
-                    onClose={() => setTwoOpen(false)}
-                    disabled={!consented}
-                    done={{ slot: pair.family === "side" ? "side" : "front", file: twoFiles?.[0] ?? null, title: pair.title }}
-                    onStartOne={startSecondOfTwo}
-                    onStartAgain={() => {
-                      endTwoPair();
-                      setTwoOpen(true);
-                    }}
-                  />
-                ) : null}
-                {!pair && !paired &&
-                  (twoOpen ? (
-                    <TwoVideoPicker slots={slots} onChange={setSlots} onStart={(f) => onFiles(f)} onClose={() => setTwoOpen(false)} disabled={!consented} />
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!consented}
-                      onClick={() => setTwoOpen(true)}
-                      className={`card card-hover flex w-full items-center gap-3 p-4 text-left ${consented ? "" : "pointer-events-none opacity-50"}`}
-                    >
-                      <span className="flex shrink-0 gap-1" aria-hidden>
-                        <Upload size={22} className="text-brand" />
-                        <Upload size={22} className="text-brand" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">Dual-angle capture</span>
-                        <span className="block text-sm text-fg-muted">2 videos of the same ball, filmed from the side and the front at the same time</span>
-                      </span>
-                      <Chevron size={18} className="shrink-0 text-fg-muted" />
-                    </button>
-                  ))}
-                {!consented && <p className="text-sm text-fg-muted">Tick the box above to add a video or photos.</p>}
-
-                <details className="card p-4 group">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold">
-                    How to film
-                    <Chevron size={18} className="transition-transform group-open:rotate-90" />
-                  </summary>
-                  <div className="mt-4 space-y-4">
-                    <PitchGuide />
-                    <ul className="grid gap-2 text-sm">
-                      {[
-                        "From the side, level with your hips, 6–8 m away",
-                        "Phone kept still",
-                        "Whole body and bat in the picture",
-                        "Slow motion if your phone has it",
-                      ].map((t) => (
-                        <li key={t} className="flex gap-2"><Check size={16} className="text-brand mt-0.5 shrink-0" /> {t}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </details>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-fg-subtle">
-                  <span>
-                    Batting {profile.handedness}-handed{profile.heightCm ? `, ${profile.heightCm} cm` : ""} · <Link href="/profile" className="inline-flex min-h-11 items-center underline">change</Link>
-                  </span>
-                </div>
-              </>
+              <AddScreen
+                profile={profile}
+                onProfile={(next) => {
+                  setProfile(next);
+                  saveProfile(next);
+                }}
+                guardianOk={guardianOk}
+                onGuardian={() => setGuardianOk(true)}
+                shot={chosen ? shot : null}
+                onShot={setShot}
+                pair={pair}
+                paired={paired}
+                two={{
+                  open: twoOpen,
+                  onOpen: setTwoOpen,
+                  slots,
+                  onSlots: setSlots,
+                  first: twoFiles?.[0] ?? null,
+                  again: twoPair,
+                  onSecond: startSecondOfTwo,
+                  onStartAgain: () => {
+                    endTwoPair();
+                    setTwoOpen(true);
+                  },
+                }}
+                onFiles={onFiles}
+              />
             )}
 
             {phase === "working" && (
               <>
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="eyebrow">{twoStep ? `Video ${twoStep} of 2` : "Analysing"}{file ? ` · ${file.name}` : ""}</p>
-                    <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">{stages.report === "done" ? "Opening your report…" : stages.report === "active" ? "Building your report…" : "Working on it…"}</h1>
-                    <p className="mt-2 text-fg-muted">Everything runs on this device. Keep this screen open.</p>
+                    <h1 className="display text-[2.2rem] sm:text-5xl">{stages.report === "done" ? "Opening your report…" : stages.report === "active" ? "Building your report…" : "Reading your shot…"}</h1>
+                    <p className="mt-2 text-lg leading-snug text-fg-muted">{twoStep ? `Video ${twoStep} of 2. ` : ""}Keep this screen open.</p>
                   </div>
                   <CricketLoader />
                 </div>
                 {twoStep && twoFiles && <TwoVideoStrip run={{ files: twoFiles, step: twoStep, firstAngle: twoStep === 2 ? (pair?.family ?? null) : null }} />}
-                <ol className="card divide-y divide-line" aria-label="Analysis progress">
+                <ol className="panel divide-y divide-line overflow-hidden" aria-label="Analysis progress">
                   {stageList.map(([k, label]) => {
                     const st = stages[k] ?? "waiting";
                     const change =
@@ -1504,7 +1329,7 @@ export function CaptureFlow() {
                           <div className="flex items-baseline justify-between gap-3">
                             <span className={`transition-colors duration-300 ${st === "waiting" ? "text-fg-subtle" : "font-medium"}`}>{label}</span>
                             {change && (
-                              <button onClick={change} className="shrink-0 text-sm font-medium text-brand hover:underline">
+                              <button onClick={change} aria-label={`Change: ${label}`} className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-medium text-fg underline underline-offset-4">
                                 Change
                               </button>
                             )}
@@ -1528,7 +1353,7 @@ export function CaptureFlow() {
                     resume("check");
                   }} />
                 )}
-                <button className="btn btn-quiet" onClick={() => { resetClip(); setPhase("add"); }}>Cancel</button>
+                <button className="btn btn-quiet w-full" onClick={() => { resetClip(); setPhase("add"); }}>Cancel</button>
               </>
             )}
 
@@ -1584,7 +1409,7 @@ export function CaptureFlow() {
                         const o = it.options[batter] ?? it.options[0]!;
                         Object.assign(it, { frame: o.frame, batter: o.box, ambiguous: false });
                         setPhase("working");
-                        void continuePhotos(pick.res).catch((e) => fail("Analysis failed", e instanceof Error ? e.message : "Something went wrong while preparing the report."));
+                        void continuePhotos(pick.res).catch((e) => fail(...plainFailure("Couldn't finish the report", e)));
                         return;
                       }
                       resume("camera");
@@ -1622,9 +1447,8 @@ export function CaptureFlow() {
             {phase === "blocked" && gate && meta && win && (
               <>
                 <div>
-                  <p className="eyebrow">Recording check{twoStep ? ` · Video ${twoStep} of 2${file ? ` · ${file.name}` : ""}` : ""}</p>
-                  <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">We can&apos;t analyse this clip yet</h1>
-                  <p className="mt-2 text-fg-muted">
+                  <h1 className="display text-[2.2rem] sm:text-5xl">{twoStep ? `Video ${twoStep} can't be read yet` : "We can't read this clip yet"}</h1>
+                  <p className="mt-2 text-lg leading-snug text-fg-muted">
                     {/* No person in any frame: "move the camera back" would be the wrong advice. */}
                     {noPerson(gate.checks)
                       ? "We couldn't see a batter in any frame. Film the whole batter, head to feet."
@@ -1632,23 +1456,29 @@ export function CaptureFlow() {
                     Nothing has been processed or saved.
                   </p>
                 </div>
-                <dl className="grid grid-cols-3 gap-3 text-sm">
-                  <div className="card p-3"><dt className="text-fg-subtle">Frame rate</dt><dd className="num text-lg">{realFps ? `${Math.round(realFps)} fps` : "unknown"}</dd></div>
-                  <div className="card p-3"><dt className="text-fg-subtle">Resolution</dt><dd className="num text-lg">{meta.width}×{meta.height}</dd></div>
-                  <div className="card p-3"><dt className="text-fg-subtle">Shot</dt><dd className="num text-lg">{meta.durationSec < 10 ? `${win.start.toFixed(1)} s` : fmtTime(win.start)}</dd><dd className="text-xs text-fg-subtle">of {meta.durationSec < 10 ? `${meta.durationSec.toFixed(1)} s` : fmtTime(meta.durationSec)}</dd></div>
-                </dl>
-                <div className="card px-4"><CaptureChecklist checks={noPerson(gate.checks) ? unseenChecks(gate.checks) : gate.checks} /></div>
-                <div className="flex flex-wrap gap-3">
-                  {scan && scan.windows.length > 1 && <button className="btn btn-primary" onClick={() => openChange("shot")}>Pick the shot myself</button>}
-                  {cands.length > 1 && <button className="btn btn-ghost" onClick={() => openChange("batter")}>Pick the batter</button>}
-                  <button className="btn btn-ghost" onClick={() => openChange("view")}>Change camera position</button>
-                  <button className="btn btn-quiet" onClick={() => { resetClip(); setPhase("add"); }}>Use another file</button>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  {scan && scan.windows.length > 1 && <button className="btn btn-primary btn-lg" onClick={() => openChange("shot")}>Pick the shot myself</button>}
+                  <button className={`btn btn-lg ${scan && scan.windows.length > 1 ? "btn-ghost" : "btn-primary"}`} onClick={() => { resetClip(); setPhase("add"); }}>Use another video</button>
                 </div>
-                {(meta.containerFps ?? 0) <= 60 && <SlowExport slow={slow} onChange={(s) => {
-                  setSlow(s);
-                  chooseWin({ ...win, end: Math.min(meta.durationSec, win.start + WINDOW_SEC * s) }, pick);
-                  resume("check");
-                }} />}
+                <div className="border-t border-line">
+                  <Fold title="What was checked" hint={checked(noPerson(gate.checks) ? unseenChecks(gate.checks) : gate.checks)}>
+                    <CaptureChecklist checks={noPerson(gate.checks) ? unseenChecks(gate.checks) : gate.checks} />
+                    <p className="mt-3 text-sm text-fg-subtle">
+                      Your video: {meta.width} by {meta.height}, {realFps ? `${Math.round(realFps)} pictures a second` : "frame rate unknown"}, {meta.durationSec < 10 ? `${meta.durationSec.toFixed(1)} seconds` : fmtTime(meta.durationSec)} long. Shot found at {meta.durationSec < 10 ? `${win.start.toFixed(1)} seconds` : fmtTime(win.start)}.
+                    </p>
+                  </Fold>
+                  <Fold title="Put something right" hint="If Aline read the wrong person or camera position">
+                    <div className="flex flex-wrap gap-3">
+                      {cands.length > 1 && <button className="btn btn-ghost" onClick={() => openChange("batter")}>Pick the batter</button>}
+                      <button className="btn btn-ghost" onClick={() => openChange("view")}>Change camera position</button>
+                    </div>
+                  </Fold>
+                  {(meta.containerFps ?? 0) <= 60 && <SlowExport slow={slow} onChange={(s) => {
+                    setSlow(s);
+                    chooseWin({ ...win, end: Math.min(meta.durationSec, win.start + WINDOW_SEC * s) }, pick);
+                    resume("check");
+                  }} />}
+                </div>
               </>
             )}
 
@@ -1658,16 +1488,16 @@ export function CaptureFlow() {
 
             {phase === "error" && error && (
               <>
-                <h1 className="display text-4xl">{error.title}</h1>
-                <p className="whitespace-pre-line text-fg-muted">{error.body}</p>
-                <div className="flex flex-wrap gap-3">
-                  <button className="btn btn-primary" onClick={() => { resetClip(); setPhase("add"); }}>Try another file</button>
-                  {pair ? <Link className="btn btn-ghost" href={`/report/${pair.id}`}>Back to the report</Link> : <Link className="btn btn-ghost" href="/guide">Recording tips</Link>}
+                <h1 className="display text-[2.2rem] sm:text-5xl">{error.title}</h1>
+                <p className="whitespace-pre-line text-lg leading-snug text-fg-muted">{error.body}</p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  {error.again && <button className="btn btn-primary btn-lg" onClick={error.again}>Try again</button>}
+                  <button className={`btn btn-lg ${error.again ? "btn-ghost" : "btn-primary"}`} onClick={() => { resetClip(); setPhase("add"); }}>Try another file</button>
+                  {pair ? <Link className="btn btn-ghost btn-lg" href={`/report/${pair.id}`}>Back to the report</Link> : <Link className="btn btn-ghost btn-lg" href="/guide">How to film</Link>}
                 </div>
               </>
             )}
-          </motion.div>
-        </AnimatePresence>
+        </div>
       </div>
     </>
   );
@@ -1689,15 +1519,24 @@ function StageIcon({ state }: { state: StageState }) {
   return <span className="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-line-strong" aria-label="waiting" />;
 }
 
+/** How many of the recording checks need putting right, in words. */
+const checked = (checks: CaptureQuality["checks"]) => {
+  const bad = checks.filter((c) => c.status === "fail").length;
+  return bad ? `${bad} of ${checks.length} to put right` : `${checks.length} checks`;
+};
+
+/** Asked quietly: only a clip saved as slow motion plays its time stretched. */
 function SlowExport({ slow, onChange }: { slow: number; onChange: (s: number) => void }) {
   return (
-    <label className="block text-sm">
-      <span className="text-fg-muted">Was this clip saved as a slowed-down video (slow motion baked in)?</span>
-      <select className="field mt-1" value={slow} onChange={(e) => onChange(Number(e.target.value))}>
-        <option value={1}>No, it plays at real speed</option>
-        <option value={4}>Yes, 4× slowed (120 fps slow-mo)</option>
-        <option value={8}>Yes, 8× slowed (240 fps slow-mo)</option>
-      </select>
-    </label>
+    <Fold title="Filmed in slow motion?" hint={slow === 1 ? "Playing at real speed" : `Saved ${slow} times slower`}>
+      <label className="block text-sm">
+        <span className="text-fg-muted">Choose this if the video plays slowly on your phone too.</span>
+        <select className="field mt-2" value={slow} onChange={(e) => onChange(Number(e.target.value))}>
+          <option value={1}>No, it plays at real speed</option>
+          <option value={4}>Yes, 4 times slower (120 a second)</option>
+          <option value={8}>Yes, 8 times slower (240 a second)</option>
+        </select>
+      </label>
+    </Fold>
   );
 }

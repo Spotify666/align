@@ -99,7 +99,8 @@ function frontFoot(c: CaptureConditions): Availability[] {
     if (a.state !== "graded" || !along(c.view)) return a;
     // Along the pitch: forward distances and in-line angles rest on a 3D estimate.
     if (FRONTAL_WITHHELD.includes(d.id)) return { ...a, state: "not_available" as const, why: "Filmed along the pitch this runs toward the camera: needs a side-on camera." };
-    if (FRONTAL_UNGRADED.includes(d.id) && d.range) return { ...a, state: "shown" as const, why: "From along the pitch it comes from a 3D estimate: shown, not graded." };
+    if (FRONTAL_UNGRADED.includes(d.id) && d.range)
+      return { ...a, state: "shown" as const, why: d.id === "bat_angle_contact" ? "From along the pitch only the bat's sideways tilt can be seen: shown, not graded." : "From along the pitch it comes from a 3D estimate: shown, not graded." };
     if (d.requires.includes("body") && !ALIGNMENT_IDS.includes(d.id)) return { ...a, state: "shown" as const, why: "From along the pitch it comes from a 3D estimate." };
     return a;
   });

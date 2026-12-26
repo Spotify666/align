@@ -11,7 +11,7 @@
 import type { ObjectDetector as OD, PoseLandmarker as PL, PoseLandmarkerResult } from "@mediapipe/tasks-vision";
 import { J, JOINTS, type CameraPoint, type ImgPoint } from "@/engine/types";
 import { timeAdd } from "./timing";
-import { makeCanvas, sizeOf, type AnyCanvas, type FrameSource } from "./canvas";
+import { makeCanvas, modelCanvas, sizeOf, type AnyCanvas, type FrameSource } from "./canvas";
 
 // MediaPipe's 33-landmark indices for the joints the engine uses.
 const MP_INDEX: Record<(typeof JOINTS)[number], number> = {
@@ -68,6 +68,7 @@ let imagePose: Promise<PL> | null = null;
 let detector: Promise<OD> | null = null;
 
 const poseOptions = (mode: "VIDEO" | "IMAGE", delegate: "GPU" | "CPU") => ({
+  ...modelCanvas(),
   baseOptions: { modelAssetPath: "/models/pose_landmarker_full.task", delegate },
   runningMode: mode,
   numPoses: 2,
@@ -263,6 +264,7 @@ export function loadScanPose(): Promise<PL> {
       return withDelegate(
         (d) =>
           PoseLandmarker.createFromOptions(f, {
+            ...modelCanvas(),
             baseOptions: { modelAssetPath: "/models/pose_landmarker_lite.task", delegate: d },
             runningMode: "IMAGE",
             numPoses: 1,
@@ -291,6 +293,7 @@ export function loadPersonDetector(): Promise<OD> {
       const [{ ObjectDetector }, f] = await Promise.all([vision(), loadFiles()]);
       return withDelegate((d) =>
         ObjectDetector.createFromOptions(f, {
+          ...modelCanvas(),
           baseOptions: { modelAssetPath: "/models/efficientdet_lite0.tflite", delegate: d },
           runningMode: "IMAGE",
           // Bats are found weakly (COCO has no cricket bat), so they only hint which person bats.

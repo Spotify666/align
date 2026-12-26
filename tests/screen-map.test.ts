@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DESIGN_PDF, FLOWS, SCREENS, screenById, screenImage } from "@/lib/screen-map";
@@ -29,6 +29,20 @@ describe("screen map", () => {
     }
   });
 
+  it("names only buttons and titles the app really has", () => {
+    // Every page and component as it is written, apart from this map and the document made from it.
+    const files = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}/${f.name}`) : [`${dir}/${f.name}`]));
+    const app = files("src")
+      .filter((f) => /\.tsx?$/.test(f) && !/screen-map|app\/design\//.test(f))
+      .map((f) => readFileSync(join(root, f), "utf8").replace(/&apos;/g, "'"))
+      .join("\n");
+    // Said of a thing rather than read off it.
+    const described = ["A sample", "A shot", "A point", "A row", "What can't be compared", "Check as front-foot defence"];
+    for (const s of SCREENS)
+      for (const [label] of s.options)
+        if (!described.includes(label)) for (const part of label.split(/, | to /)) expect(app.includes(part), `${s.id}: "${part}" is written nowhere in the app`).toBe(true);
+  });
+
   it("every screen has its picture, as a JPEG of the stated size", () => {
     for (const s of SCREENS) {
       const file = pub(screenImage(s.id));
@@ -53,6 +67,11 @@ describe("screen map", () => {
     }
   });
 
+  it("keeps no picture of a screen that is no longer on the map", () => {
+    const ids = new Set(SCREENS.map((s) => s.id));
+    for (const f of readdirSync(pub("/design/screens"))) expect(ids.has(f.replace(/\.jpg$/, "")), f).toBe(true);
+  });
+
   it("the document to download is there and is a PDF", () => {
     const file = pub(DESIGN_PDF);
     expect(existsSync(file)).toBe(true);
@@ -62,7 +81,7 @@ describe("screen map", () => {
 
   it("never shows a screen as needing nothing when it needed a test account", () => {
     // A picture made with a made-up account or a stand-in device says so.
-    for (const id of ["coach-1", "coach-2", "coach-3", "feedback", "manage", "pair-2", "lineup", "report-model"]) {
+    for (const id of ["coach-1", "coach-2", "coach-3", "feedback", "profile-coach", "manage", "pair-2", "pair-3", "angles", "lineup", "working", "report-model", "child-shot", "sessions", "progress"]) {
       expect(screenById(id)?.captured, id).toBeTruthy();
     }
   });

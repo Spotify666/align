@@ -14,14 +14,14 @@ export function DeleteModel({ id, name, onDeleted }: { id: string; name: string;
 
   if (!asking)
     return (
-      <button type="button" className="btn btn-quiet" onClick={() => setAsking(true)}>
+      <button type="button" className="btn btn-ghost" onClick={() => setAsking(true)}>
         <Trash size={16} /> Delete
       </button>
     );
 
   return (
     <form
-      className="flex basis-full flex-wrap items-end gap-2"
+      className="flex basis-full flex-wrap items-end gap-3"
       aria-label={`Delete ${name}`}
       onSubmit={(e) => {
         e.preventDefault();
@@ -30,14 +30,14 @@ export function DeleteModel({ id, name, onDeleted }: { id: string; name: string;
         onDeleted();
       }}
     >
-      <label htmlFor={field} className="block text-sm">
-        <span className="text-fg-muted">Passcode to delete &ldquo;{name}&rdquo;</span>
-        <input id={field} type="password" inputMode="numeric" autoComplete="off" autoFocus className="field mt-1 w-32"
+      <label htmlFor={field} className="block">
+        <span className="block text-sm font-semibold">Passcode to delete &ldquo;{name}&rdquo;</span>
+        <input id={field} type="password" inputMode="numeric" autoComplete="off" autoFocus className="field mt-1.5 !w-32"
           value={code} onChange={(e) => { setCode(e.target.value); setWrong(false); }} />
       </label>
-      <button className="btn btn-ghost" disabled={!code}>Delete</button>
-      <button type="button" className="btn btn-quiet" onClick={() => { setAsking(false); setCode(""); setWrong(false); }}>Cancel</button>
-      {wrong && <p role="alert" className="basis-full text-sm text-bad">Wrong passcode. Nothing was deleted.</p>}
+      <button className="btn btn-primary" disabled={!code}>Delete it</button>
+      <button type="button" className="btn btn-ghost" onClick={() => { setAsking(false); setCode(""); setWrong(false); }}>Keep it</button>
+      {wrong && <p role="alert" className="basis-full text-bad">Wrong passcode. Nothing was deleted.</p>}
     </form>
   );
 }

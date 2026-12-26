@@ -1,34 +1,39 @@
 "use client";
 
 import type { CameraView } from "@/engine/types";
+import { Pills } from "../common/pills";
 
 type Choice = Extract<CameraView, "side_on" | "front_on" | "behind">;
 
-const OPTIONS: Array<{ id: Choice; title: string; body: string; badge?: string }> = [
-  { id: "side_on", title: "Side-on", body: "From the side of the pitch, square to the batter.", badge: "Best" },
-  { id: "front_on", title: "From the bowler's end", body: "Looking down the pitch at the batter (front-on)." },
-  { id: "behind", title: "From behind the batter", body: "Behind the stumps or keeper, looking toward the bowler." },
+const OPTIONS: Array<{ id: Choice; title: string }> = [
+  { id: "side_on", title: "From the side" },
+  { id: "front_on", title: "From the bowler's end" },
+  { id: "behind", title: "From behind the batter" },
 ];
+/** Where the phone stands on the plan, and which way it looks (degrees). */
+const PHONE: Record<Choice, { x: number; y: number; turn: number }> = {
+  side_on: { x: 34, y: 60, turn: 0 },
+  front_on: { x: 106, y: 26, turn: -90 },
+  behind: { x: 4, y: 26, turn: 90 },
+};
 
-/** Top-down pitch sketch with the camera position. */
-function Diagram({ id }: { id: Choice }) {
-  const cam = id === "side_on" ? { x: 40, y: 50, r: 0 } : id === "front_on" ? { x: 108, y: 26, r: 90 } : { x: -28, y: 26, r: -90 };
+/** The pitch from above, with the phone and what it sees. */
+function Plan({ id }: { id: Choice }) {
+  const p = PHONE[id];
   return (
-    <svg viewBox="-40 0 160 64" className="h-14 w-full" aria-hidden>
-      <rect x="0" y="18" width="80" height="16" rx="2" fill="color-mix(in srgb, var(--color-ok) 18%, transparent)" stroke="var(--color-line-strong)" />
-      <line x1="6" y1="18" x2="6" y2="34" stroke="var(--color-fg-subtle)" strokeWidth="1.5" />
-      <line x1="74" y1="18" x2="74" y2="34" stroke="var(--color-fg-subtle)" strokeWidth="1.5" />
-      <circle cx="12" cy="26" r="3.2" fill="var(--color-data)" />
-      <text x="12" y="13" textAnchor="middle" fontSize="7" fill="var(--color-fg-subtle)">batter</text>
-      <text x="70" y="13" textAnchor="middle" fontSize="7" fill="var(--color-fg-subtle)">bowler</text>
-      <g transform={`translate(${cam.x} ${cam.y}) rotate(${cam.r})`}>
-        <rect x="-5" y="-3.5" width="10" height="7" rx="1.5" fill="var(--color-brand)" />
-        <path d="M0 -3.5 L-7 -15 L7 -15 Z" fill="color-mix(in srgb, var(--color-brand) 25%, transparent)" />
+    <svg viewBox="-4 6 118 62" className="h-16 w-28 shrink-0" aria-hidden>
+      <rect x="18" y="17" width="74" height="18" rx="1.5" fill="var(--tint)" stroke="var(--line-strong)" />
+      <path d="M23 22V30M87 22V30" stroke="var(--fg)" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="34" cy="26" r="4" fill="var(--fg)" />
+      <g transform={`translate(${p.x} ${p.y}) rotate(${p.turn})`}>
+        <path d="M-1 -5L-9 -22H9L1 -5Z" fill="var(--brand)" opacity="0.25" />
+        <rect x="-6" y="-4" width="12" height="8" rx="2" fill="var(--brand)" />
       </g>
     </svg>
   );
 }
 
+/** Where the clip was filmed from, when Aline couldn't tell or read it wrongly. */
 export function ViewPicker({
   view,
   bowlerSide,
@@ -37,7 +42,6 @@ export function ViewPicker({
   onBowlerSide,
   image,
   aspect,
-  compact = false,
 }: {
   view: Choice;
   bowlerSide: "left" | "right";
@@ -46,58 +50,47 @@ export function ViewPicker({
   onBowlerSide: (s: "left" | "right") => void;
   image?: string | null;
   aspect?: number;
-  compact?: boolean;
 }) {
   return (
-    <div className="space-y-5">
-      {!compact && (
-        <div>
-          <p className="eyebrow">Moment</p>
-          <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">Where was the phone?</h1>
-          <p className="mt-2 text-fg-muted">This sets which way is &ldquo;forward&rdquo;. {suggested ? "We've pre-selected our best guess. Check it." : ""}</p>
-        </div>
-      )}
+    <div className="space-y-6">
+      <div>
+        <h1 className="display text-[2.2rem] sm:text-5xl">Where was the phone?</h1>
+        <p className="mt-2 text-lg leading-snug text-fg-muted">It tells Aline which way is forward.</p>
+      </div>
       {image && aspect && (
         <div className="stage mx-auto overflow-hidden rounded-2xl" style={{ aspectRatio: `${aspect}`, maxHeight: "34vh", maxWidth: `calc(34vh * ${aspect})` }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image} alt="The batter at the start of the shot" className="h-full w-full object-contain" />
         </div>
       )}
-      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Camera position">
-        {OPTIONS.map((o) => (
-          <button
-            key={o.id}
-            role="radio"
-            aria-checked={view === o.id}
-            onClick={() => onView(o.id)}
-            className={`card p-3 text-left transition-colors ${view === o.id ? "border-brand ring-1 ring-brand/40" : "hover:border-line-strong"}`}
-          >
-            <Diagram id={o.id} />
-            <span className="mt-1 flex flex-wrap items-center gap-1.5">
-              <span className="font-semibold">{o.title}</span>
-              {o.badge && <span className="chip border-ok/50 text-ok !py-0 !text-[0.66rem]">{o.badge}</span>}
-              {suggested === o.id && <span className="chip border-data/50 text-data !py-0 !text-[0.66rem]">Our guess</span>}
-            </span>
-            <span className="mt-0.5 block text-xs text-fg-muted">{o.body}</span>
-          </button>
-        ))}
-      </div>
-      {view === "side_on" && (
-        <div>
-          <p className="text-sm font-medium">Which side of the picture is the bowler on?</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(["left", "right"] as const).map((s) => (
-              <button key={s} onClick={() => onBowlerSide(s)} aria-pressed={bowlerSide === s} className={`btn ${bowlerSide === s ? "btn-primary" : "btn-ghost"}`}>
-                {s === "left" ? "← Left" : "Right →"}
-              </button>
-            ))}
-          </div>
+      <fieldset>
+        <legend className="sr-only">Where the phone was</legend>
+        <div className="grid gap-2">
+          {OPTIONS.map((o) => (
+            <label key={o.id} className={`flex min-h-20 cursor-pointer items-center gap-4 rounded-2xl border px-4 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${view === o.id ? "border-fg" : "border-line hover:border-line-strong"}`}>
+              <input type="radio" name="camera-position" className="sr-only" checked={view === o.id} onChange={() => onView(o.id)} />
+              <Plan id={o.id} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{o.title}</span>
+                {suggested === o.id && <span className="block text-sm text-fg-muted">Aline&apos;s guess</span>}
+              </span>
+              <span aria-hidden className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${view === o.id ? "border-fg" : "border-line-strong"}`}>
+                {view === o.id && <span className="h-3 w-3 rounded-full bg-fg" />}
+              </span>
+            </label>
+          ))}
         </div>
-      )}
-      {view !== "side_on" && (
-        <p className="rounded-xl bg-tint p-3 text-sm text-fg-muted">
-          Filmed along the pitch, forward distances come from a 3D pose estimate, and bounce distance, bat speed and ball speed aren&apos;t measured. Side-on gives the most complete report.
-        </p>
+      </fieldset>
+      {view === "side_on" ? (
+        <Pills
+          label="Which side is the bowler on?"
+          options={[{ id: "left", label: "Left" }, { id: "right", label: "Right" }] as const}
+          value={bowlerSide}
+          onChange={onBowlerSide}
+          columns={2}
+        />
+      ) : (
+        <p className="text-sm text-fg-muted">Fewer things can be measured from here. The side gives the most complete report.</p>
       )}
     </div>
   );

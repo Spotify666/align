@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 
-// Dual-angle capture: one ball filmed by two phones at once. A short plan of the session (where
-// the phones go, what to do, how the videos get here), then the two videos, one slot at a time:
-// a side video and a front video, each shown
-// (its picture, name and length, with a tick) as soon as it is chosen, so the batter sees both
-// were taken before anything starts. Two videos at most, and said before anything is chosen:
-// each slot's picker takes exactly one video, so a third can't even be picked (no picker that
-// takes several at once, which phones also make easy to miss). Aline still reads each video's
-// angle itself and puts them right.
+// Two angles of one ball: filmed by two phones at once. Where the phones go, then the two
+// videos, one slot at a time: a side video and a front video, each shown (its picture, name and
+// length, with a tick) as soon as it is chosen, so the batter sees both were taken before
+// anything starts. Two videos at most, and said before anything is chosen: each slot's picker
+// takes exactly one video, so a third can't even be picked (no picker that takes several at once,
+// which phones also make easy to miss). Aline still reads each video's angle itself and puts
+// them right.
 
 import { useEffect, useState } from "react";
-import { Camera, Check, Upload } from "../icons";
+import { Fold } from "@/components/common/fold";
+import { Camera, Check, Chevron, Upload } from "../icons";
 import { CameraLineUp } from "./camera-line-up";
 import { DualPlan } from "./pitch-guide";
 
@@ -24,11 +24,11 @@ type Slot = keyof TwoSlots;
 const SLOT_NAME: Record<Slot, string> = { side: "Side video", front: "Front video" };
 const SLOT_HINT: Record<Slot, string> = { side: "Filmed from the side", front: "Filmed from the bowler's end" };
 
-/** The session, in order. Short on purpose: the plan below shows where the phones go. */
+/** The session, in order. Short on purpose: the plan shows where the phones go. */
 const SESSION_STEPS = [
-  "Put one phone side-on and one straight behind the bowler's stumps.",
-  "Start both recordings, then play one ball. Keep the sound on: Aline matches the two videos by your movement and the sound.",
-  "Share the other phone's video to this phone, then add both here.",
+  "Put one phone at the side and one straight behind the bowler's stumps.",
+  "Start both recordings with the sound on, then play one ball.",
+  "Send the other phone's video to this one, and add both here.",
 ];
 
 const isVideo = (f: File) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|3gp)$/i.test(f.name);
@@ -111,11 +111,11 @@ export function VideoThumb({ file, className = "" }: { file: File; className?: s
   return <img src={t.src} alt="" aria-hidden className={`pointer-events-none h-full w-full object-cover ${className}`} />;
 }
 
-function SlotCard({ slot, file, disabled, onPick }: { slot: Slot; file: File | null; disabled: boolean; onPick: (files: File[]) => void }) {
+function SlotCard({ slot, file, onPick }: { slot: Slot; file: File | null; onPick: (files: File[]) => void }) {
   const length = seconds(useThumb(file)?.duration ?? NaN);
   return (
     <label
-      className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2.5 transition-colors ${file ? "border-2 border-brand" : "border border-line-strong"} ${disabled ? "pointer-events-none" : "cursor-pointer hover:border-brand"}`}
+      className={`flex min-w-0 cursor-pointer flex-col gap-2 rounded-2xl border-2 p-2.5 transition-colors has-focus-visible:border-brand ${file ? "border-brand" : "border-line-strong hover:border-fg-muted"}`}
     >
       <span className="flex items-center justify-between gap-2 px-0.5">
         <span className="text-sm font-semibold">{SLOT_NAME[slot]}</span>
@@ -139,8 +139,8 @@ function SlotCard({ slot, file, disabled, onPick }: { slot: Slot; file: File | n
       {file ? (
         <span className="min-w-0 px-0.5 text-xs">
           <span className="block truncate font-medium">{file.name}</span>
-          <span className="text-fg-muted">
-            {length ? `${length} · ` : ""}
+          <span className="flex justify-between gap-2 text-fg-muted">
+            {length && <span>{length}</span>}
             <span className="underline underline-offset-2">Change</span>
           </span>
         </span>
@@ -149,7 +149,6 @@ function SlotCard({ slot, file, disabled, onPick }: { slot: Slot; file: File | n
       )}
       <input
         type="file"
-        disabled={disabled}
         accept={VIDEO_ACCEPT}
         className="sr-only"
         aria-label={`Choose the ${SLOT_NAME[slot].toLowerCase()}`}
@@ -190,7 +189,6 @@ export function TwoVideoPicker({
   onChange,
   onStart,
   onClose,
-  disabled,
   done,
   onStartOne,
   onStartAgain,
@@ -199,7 +197,6 @@ export function TwoVideoPicker({
   onChange: (s: TwoSlots) => void;
   onStart: (files: [File, File]) => void;
   onClose: () => void;
-  disabled: boolean;
   done?: { slot: Slot; file: File | null; title: string };
   onStartOne?: (f: File) => void;
   onStartAgain?: () => void;
@@ -218,20 +215,12 @@ export function TwoVideoPicker({
       setNote(null);
       setNext(video);
     };
-    const cards = [<DoneCard key="done" slot={done.slot} file={done.file} title={done.title} />, <SlotCard key="next" slot={other} file={next} disabled={disabled} onPick={pickNext} />];
+    const cards = [<DoneCard key="done" slot={done.slot} file={done.file} title={done.title} />, <SlotCard key="next" slot={other} file={next} onPick={pickNext} />];
     return (
-      <section aria-labelledby="two-h" className="card space-y-4 p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 id="two-h" className="text-lg font-semibold">Dual-angle capture</h2>
-            <p className="mt-1 text-sm text-fg-muted">2 videos only: the same ball, filmed at the same time, one from the side and one from the front.</p>
-          </div>
-          <button type="button" onClick={onStartAgain} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-fg-muted hover:text-fg hover:underline">
-            Start again
-          </button>
-        </div>
+      <section aria-labelledby="two-h" className="space-y-5">
+        <Head says="Two videos of the same ball, filmed at the same time." back="Start again" onBack={onStartAgain} />
         <div className="grid grid-cols-2 gap-3">{done.slot === "side" ? cards : [...cards].reverse()}</div>
-        <p className="text-sm" aria-live="polite">
+        <p aria-live="polite">
           {note ? (
             <span className="font-medium text-warn">{note}</span>
           ) : next ? (
@@ -240,7 +229,7 @@ export function TwoVideoPicker({
             <span className="text-fg-muted">{`${SLOT_NAME[done.slot]} checked. Now choose the ${other} video again.`}</span>
           )}
         </p>
-        <button type="button" className="btn btn-primary w-full" disabled={!next || disabled} onClick={() => next && onStartOne?.(next)}>
+        <button type="button" className="btn btn-primary btn-lg w-full" disabled={!next} onClick={() => next && onStartOne?.(next)}>
           Check the {other} video
         </button>
       </section>
@@ -257,34 +246,14 @@ export function TwoVideoPicker({
   const both = slots.side && slots.front;
   const missing = !slots.side && !slots.front ? null : !slots.side ? "side" : !slots.front ? "front" : null;
   return (
-    <section aria-labelledby="two-h" className="card space-y-4 p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 id="two-h" className="text-lg font-semibold">Dual-angle capture</h2>
-          <p className="mt-1 text-sm text-fg-muted">One ball, two phones filming at the same time: one from the side, one from the front.</p>
-        </div>
-        <button type="button" onClick={onClose} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-fg-muted hover:text-fg hover:underline">
-          Close
-        </button>
-      </div>
-      <ol className="grid gap-2 text-sm text-fg-muted">
-        {SESSION_STEPS.map((t, i) => (
-          <li key={t} className="flex gap-2.5">
-            <span className="num w-4 shrink-0 text-fg-subtle">{i + 1}</span>
-            <span>{t}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="rounded-xl border border-line-strong p-3 text-sm">
-        <span className="font-medium">Both phones have Aline?</span> Pair them instead: a countdown starts both together, and the other phone sends only its result, never its video.{" "}
-        <Link href="/check/pair" className="font-medium underline underline-offset-4">Pair two phones</Link>
-      </p>
+    <section aria-labelledby="two-h" className="space-y-5">
+      <Head says="Two phones film the same ball: one at the side, one in front." back="Back" onBack={onClose} />
       <DualPlan />
       <div className="grid grid-cols-2 gap-3">
         {(["side", "front"] as const).map((slot) => (
-          <div key={slot} className="flex min-w-0 flex-col gap-1.5">
-            <SlotCard slot={slot} file={slots[slot]} disabled={disabled} onPick={pick(slot)} />
-            <button type="button" disabled={disabled} onClick={() => setRecording(slot)} aria-label={`Record the ${slot} video with this phone`} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line-strong px-2 text-sm font-medium text-fg-muted hover:text-fg">
+          <div key={slot} className="flex min-w-0 flex-col gap-2">
+            <SlotCard slot={slot} file={slots[slot]} onPick={pick(slot)} />
+            <button type="button" onClick={() => setRecording(slot)} aria-label={`Record the ${slot} video with this phone`} className="pill gap-1.5 pointer-fine:hidden">
               <Camera size={16} />
               Record here
             </button>
@@ -298,7 +267,7 @@ export function TwoVideoPicker({
           onFiles={(files) => pick(recording)(Array.from(files ?? []))}
         />
       )}
-      <p className="text-sm" aria-live="polite">
+      <p aria-live="polite">
         {note ? (
           <span className="font-medium text-warn">{note}</span>
         ) : both ? (
@@ -309,11 +278,40 @@ export function TwoVideoPicker({
           </span>
         )}
       </p>
-      <button type="button" className="btn btn-primary w-full" disabled={!both || disabled} onClick={() => both && onStart([slots.side!, slots.front!])}>
+      <button type="button" className="btn btn-primary btn-lg w-full" disabled={!both} onClick={() => both && onStart([slots.side!, slots.front!])}>
         Check both videos
       </button>
-      <p className="text-xs text-fg-subtle">2 videos only, both of the same ball.</p>
+      <div className="border-t border-line">
+        <Fold title="How to do it" hint="Same ball, same time, sound on">
+          <ol className="grid list-decimal gap-2 pl-5 text-fg-muted">
+            {SESSION_STEPS.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ol>
+        </Fold>
+        <Link href="/check/pair" className="flex min-h-[4.25rem] items-center justify-between gap-4 border-b border-line py-3">
+          <span>
+            <span className="block font-semibold">Pair two phones</span>
+            <span className="mt-0.5 block text-sm text-fg-muted">Both have Aline? They count down and start together.</span>
+          </span>
+          <Chevron size={20} className="shrink-0 text-fg-subtle" />
+        </Link>
+      </div>
     </section>
+  );
+}
+
+/** The heading of both states, with the way back. */
+function Head({ says, back, onBack }: { says: string; back: string; onBack?: () => void }) {
+  return (
+    <div>
+      <button type="button" onClick={onBack} className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1 pr-3 font-medium text-fg-muted hover:text-fg">
+        <Chevron size={18} className="rotate-180" />
+        {back}
+      </button>
+      <h1 id="two-h" className="display text-[2.2rem] sm:text-5xl">Two angles, one ball</h1>
+      <p className="mt-2 text-lg leading-snug text-fg-muted">{says}</p>
+    </div>
   );
 }
 
@@ -340,7 +338,7 @@ export function TwoVideoStrip({ run }: { run: TwoRun }) {
             <span className="min-w-0 text-xs">
               <span className="block font-semibold">Video {n}</span>
               <span className="block truncate text-fg-muted">{f.name}</span>
-              <span className={`block ${state === "now" ? "font-medium" : "text-fg-subtle"}`}>{state === "now" ? "Checking now" : state === "done" ? `Done${angle ? ` · ${angle}` : ""}` : "Next"}</span>
+              <span className={`block ${state === "now" ? "font-medium" : "text-fg-subtle"}`}>{state === "now" ? "Checking now" : state === "done" ? `Done${angle ? `, ${angle}` : ""}` : "Next"}</span>
             </span>
           </li>
         );

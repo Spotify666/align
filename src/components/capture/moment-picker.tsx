@@ -2,8 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import type { ShotWindow } from "@/lib/capture/scan";
+import { Scrub } from "../common/scrub";
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** The start of the part that is checked moves in steps this long (seconds). */
+const STEP = 0.02;
 
 /**
  * Pick which shot to analyse when a clip holds several (practice sessions, highlights),
@@ -49,30 +52,26 @@ export function MomentPicker({
   }, [current.start, current.end]);
 
   const many = windows.length > 1;
+  const last = Math.max(0, duration - (current.end - current.start));
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <p className="eyebrow">Moment</p>
-        <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">{many ? `We found ${windows.length} shots` : "Is this the shot?"}</h1>
-        <p className="mt-2 text-fg-muted">
-          {many ? "Pick the one to analyse. You can analyse the others afterwards." : "We picked the part of the clip with the stroke. Check it plays the whole shot."}
-        </p>
+        <h1 className="display text-[2.2rem] sm:text-5xl">{many ? `We found ${windows.length} shots` : "Is this the shot?"}</h1>
+        <p className="mt-2 text-lg leading-snug text-fg-muted">{many ? "Pick one. You can check the others after." : "It should show the whole shot."}</p>
       </div>
 
       {many && (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Shots found in the clip">
+        <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4" aria-label="Shots found in the clip">
           {windows.map((w, i) => (
             <li key={w.start}>
-              <button
-                onClick={() => onSelect(i)}
-                aria-pressed={i === selected}
-                className={`group relative block w-full overflow-hidden rounded-xl border-2 text-left transition-colors ${i === selected ? "border-brand" : "border-transparent hover:border-line-strong"}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={w.thumb} alt="" className="aspect-[3/4] w-full bg-stage object-cover sm:aspect-video" />
-                <span className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/75 to-transparent px-2 pb-1.5 pt-4 text-[0.7rem] font-medium text-white">
-                  <span>Shot {i + 1}</span>
-                  <span className="num">{clock(w.peak)}</span>
+              <button type="button" onClick={() => onSelect(i)} aria-pressed={i === selected} className="group block w-full text-left">
+                <span className={`block overflow-hidden rounded-xl border-2 transition-colors ${i === selected ? "border-fg" : "border-transparent group-hover:border-line-strong"}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={w.thumb} alt="" className="aspect-[3/4] w-full bg-stage object-cover sm:aspect-video" />
+                </span>
+                <span className="mt-1.5 flex justify-between gap-2 text-sm">
+                  <span className={i === selected ? "font-medium" : "text-fg-muted"}>Shot {i + 1}</span>
+                  <span className="num text-fg-subtle">{clock(w.peak)}</span>
                 </span>
               </button>
             </li>
@@ -81,42 +80,30 @@ export function MomentPicker({
       )}
 
       <div className="stage relative overflow-hidden rounded-2xl">
-        <video ref={v} src={url} muted playsInline preload="auto" className="mx-auto max-h-[55vh] w-full object-contain" aria-label="Preview of the chosen shot, looping at half speed" />
-        <span className="absolute left-3 top-3 rounded-md bg-black/60 px-2 py-1 text-[0.7rem] font-medium text-white num">
-          {clock(current.start)} – {clock(current.end)} · ½ speed
-        </span>
+        <video ref={v} src={url} muted playsInline preload="auto" className="mx-auto max-h-[55vh] w-full object-contain" aria-label="The chosen shot, playing over and over at half speed" />
       </div>
 
       {duration > windowMedia + 0.2 && (
-        <label className="block">
-          <span className="flex items-center justify-between text-sm">
-            <span className="font-medium">Fine-tune the window</span>
-            <span className="text-xs text-fg-subtle">start just before the ball is bowled</span>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={Math.max(0, duration - (current.end - current.start))}
-            step={0.02}
-            value={current.start}
-            onChange={(e) => onAdjust(Number(e.target.value))}
-            className="mt-1 h-11 w-full accent-[var(--color-brand)]"
-            aria-label="Window start"
+        <div>
+          <p className="font-medium">Not quite the shot?</p>
+          <p className="text-sm text-fg-muted">Move the start to just before the ball is bowled.</p>
+          <Scrub
+            className="mt-2 w-full"
+            max={Math.round(last / STEP)}
+            value={Math.round(current.start / STEP)}
+            onPick={(at) => onAdjust(Math.min(last, at * STEP))}
+            aria-label="Where the shot starts"
+            aria-valuetext={`${current.start.toFixed(1)} seconds in`}
           />
-        </label>
+        </div>
       )}
 
-      {windows.length > 0 && windows.every((w) => w.verified === false) && (
-        <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm">
-          We couldn&apos;t find a batter from head to feet anywhere in this clip. You can still try: the quality check will say exactly what&apos;s missing.
-        </p>
-      )}
-
+      {windows.length > 0 && windows.every((w) => w.verified === false) && <p className="text-fg-muted">We couldn&apos;t see a whole batter, head to feet, in this clip. You can still try it.</p>}
       {(scannedTo < duration - 0.5 || cuts > 0) && (
-        <ul className="space-y-1 text-xs text-fg-subtle">
-          {scannedTo < duration - 0.5 && <li>Long clip: shots were searched in the first {Math.round(scannedTo / 60)} minutes. Use the slider for later moments.</li>}
-          {cuts > 0 && <li>Camera cuts found ({cuts}). Each window stays inside one camera shot; replays and close-ups are skipped.</li>}
-        </ul>
+        <p className="text-sm text-fg-subtle">
+          {scannedTo < duration - 0.5 && `Aline looked at the first ${Math.max(1, Math.round(scannedTo / 60))} minutes. Move the start for anything later. `}
+          {cuts > 0 && "Replays and close-ups are left out."}
+        </p>
       )}
     </div>
   );

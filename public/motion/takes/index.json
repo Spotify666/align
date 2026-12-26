@@ -1,7 +1,7 @@
 [
  {
   "id": "real-ffd-side",
-  "label": "The owner's front-foot defence (side-on, traced)",
+  "label": "A real front-foot defence, from the side",
   "shot": "front_foot_defence",
   "source": "traced",
   "battingSide": "right"

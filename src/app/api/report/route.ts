@@ -20,6 +20,11 @@ const limit = burstLimiter(6);
 const answers = new Map<string, unknown>();
 const ANSWERS_KEPT = 500;
 
+/** Whether a writer is switched on here, so the report only offers a rewrite where there is one. */
+export function GET() {
+  return NextResponse.json({ configured: !!anthropicProvider() }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } });
+}
+
 // Writes the report text. The model only explains the typed payload; any output
 // that fails the contract is discarded and the deterministic template is returned.
 export async function POST(req: NextRequest) {

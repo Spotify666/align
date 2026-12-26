@@ -2,17 +2,16 @@ import type { Metadata } from "next";
 import { MotionInspector } from "@/components/model/motion-inspector";
 
 export const metadata: Metadata = {
-  title: "Motion inspector",
-  description: "A development view of the shared motion fit: any take, paused or slowed, from any camera, with the elbows, wrists, grip and feet shown.",
+  title: "Shots in motion",
+  description: "Watch a cricket shot slowed down, moment by moment, from the side or the front.",
 };
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
-      <p className="chip text-xs">For development</p>
-      <h1 className="display mt-3 text-4xl sm:text-5xl">Motion inspector</h1>
-      <p className="mt-2 text-sm text-fg-muted">One rig for every shot. Pause, slow and turn it.</p>
-      <div className="mt-6">
+    <div className="mx-auto max-w-2xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
+      <h1 className="display text-[2.2rem] sm:text-5xl">Shots in motion</h1>
+      <p className="mt-3 text-lg text-fg-muted">Slow a shot down and look at it from every side.</p>
+      <div className="mt-7">
         <MotionInspector />
       </div>
     </div>

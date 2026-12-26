@@ -65,6 +65,9 @@ describe("which measures a set-up can give", () => {
     expect(at("front_foot_defence", "side_body", "bat_angle_contact")).toBe("not_available");
     expect(at("front_foot_defence", "side_full", "bat_angle_contact")).toBe("graded");
     expect(at("front_foot_defence", "end_body", "stride_length")).toBe("not_available");
+    // From along the pitch a bat's forward lean can't be seen, whether or not the bat is marked.
+    const marked = { ...SETUPS.find((s) => s.id === "end_body")!.conditions, bat: true };
+    expect(availability("front_foot_defence", marked).find((a) => a.id === "bat_angle_contact")!.state).toBe("shown");
     expect(at("front_foot_defence", "side_photo", "line_held")).toBe("not_available");
     expect(at("back_foot_defence", "end_body", "bfd_back_step")).toBe("not_available");
     expect(at("back_foot_defence", "side_body", "bfd_back_step")).toBe("graded");

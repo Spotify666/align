@@ -16,5 +16,7 @@ export interface SessionCapture {
   createdAt: string;
   recordedAt: string;
   target?: TargetShot;
+  /** The batter didn't say which shot it was: with the ball and bat marked, Aline still tells. */
+  unchosen?: boolean;
 }
 export const sessionCapture = new Map<string, SessionCapture>();

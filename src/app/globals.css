@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Side by side: a laptop, or a phone held sideways (too low for one thing under another). */
+@custom-variant wide {
+  @media (min-width: 64rem), (min-width: 40rem) and (max-height: 32rem) {
+    @slot;
+  }
+}
+@custom-variant low (@media (max-height: 32rem));
+
 /*
   Aline design tokens: two tones, flat. Black ink on sage-cream paper (#000 on #E3EADF) in
   the light theme; the same pair inverted in the dark theme. No gradients, no shadows, no
@@ -30,17 +38,13 @@
   --warn: #855000;
   --neutral: #4f524e;
   --data: #1d4fc4;
-  --band: var(--ink);
-  --band-fg: var(--paper);
-  --band-muted: rgb(227 234 223 / 0.72);
   --stage: #000000;
   /* Illustrations: the silhouette and its paper (also the accent for tiny highlights). */
   --ill-paper: #e3eadf;
   --ill-ink: #000000;
-  --ill-chalk: #000000;
-  --ill-accent: #ededed;
   --shadow-card: none;
   --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.3);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a7a74' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -65,9 +69,6 @@
     --warn: #f0b54a;
     --neutral: #a6ada3;
     --data: #74aaff;
-    --band: var(--ink);
-    --band-fg: var(--paper);
-    --band-muted: rgb(0 0 0 / 0.68);
     --stage: #000000;
     --shadow-card: none;
     --shadow-pop: 0 0 0 1px rgb(227 234 223 / 0.34);
@@ -95,9 +96,6 @@
   --warn: #f0b54a;
   --neutral: #a6ada3;
   --data: #74aaff;
-  --band: var(--ink);
-  --band-fg: var(--paper);
-  --band-muted: rgb(0 0 0 / 0.68);
   --stage: #000000;
   --shadow-card: none;
   --shadow-pop: 0 0 0 1px rgb(227 234 223 / 0.34);
@@ -118,7 +116,7 @@
   --sunken: rgb(244 241 232 / 0.04);
   --tint: rgb(244 241 232 / 0.07);
   --line: #2a2a28;
-  --line-strong: #4a4944;
+  --line-strong: #66645d;
   --fg: var(--ink);
   --fg-muted: #c9c5bb;
   --fg-subtle: #a9a59d;
@@ -131,16 +129,12 @@
   --warn: #e0b354;
   --neutral: #a9a59d;
   --data: #b9c6d6;
-  --band: #1a1a1a;
-  --band-fg: #f4f1e8;
-  --band-muted: #a9a59d;
   --stage: #000000;
   --ill-paper: #121212;
   --ill-ink: #f4f1e8;
-  --ill-chalk: #f4f1e8;
-  --ill-accent: #2a2a28;
   --shadow-card: none;
-  --shadow-pop: 0 0 0 1px #4a4944;
+  --shadow-pop: 0 0 0 1px #66645d;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9c5bb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 :root[data-ui="2"][data-theme="light"] {
@@ -151,7 +145,7 @@
   --sunken: rgb(5 5 5 / 0.04);
   --tint: rgb(5 5 5 / 0.06);
   --line: rgb(5 5 5 / 0.16);
-  --line-strong: rgb(5 5 5 / 0.36);
+  --line-strong: #8a8983;
   --fg-muted: #33322f;
   --fg-subtle: #55534e;
   --brand: #b54700;
@@ -163,17 +157,20 @@
   --warn: #855000;
   --neutral: #4f524e;
   --data: #3a5a80;
-  --band: #050505;
-  --band-fg: #f4f1e8;
-  --band-muted: #c9c5bb;
   --ill-paper: #f4f1e8;
   --ill-ink: #050505;
-  --ill-chalk: #050505;
-  --ill-accent: #dedacd;
-  --shadow-pop: 0 0 0 1px rgb(5 5 5 / 0.36);
+  --shadow-pop: 0 0 0 1px #8a8983;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2333322f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 
+/* Small text for every age: Tailwind's 12 and 14 px steps are 13 and 15 px here (2026-12-25). */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+}
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -193,9 +190,6 @@
   --color-warn: var(--warn);
   --color-neutral: var(--neutral);
   --color-data: var(--data);
-  --color-band: var(--band);
-  --color-band-fg: var(--band-fg);
-  --color-band-muted: var(--band-muted);
   --color-stage: var(--stage);
 
   --font-display: var(--font-archivo), var(--font-geist), system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -207,17 +201,22 @@
   html {
     background: var(--bg);
     -webkit-text-size-adjust: 100%;
-    scroll-behavior: smooth;
+    /* Windows and Linux: the room a scroll bar takes stays put, so nothing jumps sideways when a
+       sheet opens or a page is short. */
+    scrollbar-gutter: stable;
   }
   body {
     /* Notches and rounded corners in landscape and installed (standalone) mode. */
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
+    /* Clip, not hidden: hidden would make the body a scroller of its own whenever the page is held
+       still behind a sheet, and the header stuck to the top would jump away. */
     overflow-x: hidden;
+    overflow-x: clip;
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.55;
     letter-spacing: -0.006em;
     text-rendering: optimizeLegibility;
@@ -258,79 +257,84 @@
 }
 
 @layer components {
-  /* An illustrated lesson chapter: paper illustration framed in a card. */
-  .lesson-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: 20px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-  }
   .display {
     font-family: var(--font-display);
     font-weight: 600;
     letter-spacing: -0.035em;
     line-height: 1.04;
   }
-  .eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--fg-subtle);
-  }
-  .eyebrow::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 2px;
-    background: var(--brand);
-  }
   .num {
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.01em;
-  }
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: var(--shadow-card);
-  }
-  .card-hover {
-    transition:
-      transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
-      box-shadow 0.18s ease,
-      border-color 0.18s ease;
-  }
-  @media (hover: hover) {
-    .card-hover:hover {
-      border-color: var(--fg);
-    }
   }
   .stage {
     background: var(--stage);
     color: #f3f2ee;
   }
-  .tick-rule {
-    background-image: repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px 12px);
-    height: 6px;
+  /* A picture that keeps its own shape (--ar) and still leaves its controls on the screen, on a
+     phone held either way. */
+  .stage-fit {
+    position: relative;
+    margin-inline: auto;
+    width: min(100%, calc(62vh * var(--ar)));
+    width: min(100%, calc(62svh * var(--ar)));
+    aspect-ratio: var(--ar);
+    overflow: hidden;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+  }
+  /* The bar under a picture: the same on every browser, 48 px to a finger, one orange point. */
+  .scrub {
+    display: block;
+    width: 100%;
+    height: 48px;
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .scrub::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--line-strong);
+  }
+  .scrub::-moz-range-track {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--line-strong);
+  }
+  .scrub::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -9.5px;
+    border-radius: 50%;
+    border: 4px solid var(--bg);
+    background: var(--brand);
+  }
+  .scrub::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 4px solid var(--bg);
+    background: var(--brand);
   }
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-height: 44px;
-    padding: 0.6rem 1.1rem;
+    min-height: 48px;
+    padding: 0.65rem 1.1rem;
     border-radius: 12px;
     font-weight: 550;
-    font-size: 0.95rem;
+    font-size: 1rem;
     letter-spacing: -0.01em;
+    max-width: 100%;
+    text-align: center;
     white-space: nowrap;
     transition:
       background-color 0.15s ease,
@@ -343,6 +347,12 @@
   }
   .btn:active:not(:disabled) {
     transform: scale(0.98);
+  }
+  /* A phone whose owner set large text (the width is in their letters): a button's words may wrap. */
+  @media (max-width: 19em) {
+    .btn {
+      white-space: normal;
+    }
   }
   .btn-primary {
     background: var(--brand);
@@ -370,34 +380,27 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
+  /* The one thing to do on a screen. */
+  .btn-lg {
+    min-height: 56px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
     padding: 0.2rem 0.6rem;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 550;
     border: 1px solid var(--line-strong);
     background: var(--surface);
     white-space: nowrap;
   }
-  .demo-badge {
-    display: inline-flex;
-    align-items: center;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    letter-spacing: 0.08em;
-    padding: 0.15rem 0.5rem;
-    border: 1px dashed var(--warn);
-    color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 8%, transparent);
-    border-radius: 6px;
-    white-space: nowrap;
-  }
   .field {
     width: 100%;
-    min-height: 44px;
+    min-height: 48px;
     background: var(--surface);
     border: 1px solid var(--line-strong);
     border-radius: 12px;
@@ -407,26 +410,25 @@
       border-color 0.15s ease,
       box-shadow 0.15s ease;
   }
+  /* One dropdown everywhere: Safari and Firefox each draw their own. */
+  select.field {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.5rem;
+    background-image: var(--chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 1.1rem;
+    text-overflow: ellipsis;
+  }
   .field:focus {
     outline: none;
     border-color: var(--brand);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent);
   }
-  .band {
-    background: var(--band);
-    color: var(--band-fg);
-  }
-  .band .card {
-    background: color-mix(in srgb, var(--band-fg) 4%, var(--band));
-    border-color: color-mix(in srgb, var(--band-fg) 12%, transparent);
-    box-shadow: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {
@@ -607,52 +609,6 @@
   }
 }
 
-/* Illustration paper: flat sage-cream, no grain. */
-.paper-grain {
-  background-color: var(--ill-paper);
-}
-
-/* Landing page, in the two tones whatever the theme: sage-cream paper with black ink, and
-   its inverse (black paper, sage-cream ink) for the closing section. Flat, no light. */
-.landing-light {
-  --lp-fg: #000000;
-  --lp-muted: rgb(0 0 0 / 0.68);
-  --lp-line: rgb(0 0 0 / 0.14);
-  background: #e3eadf;
-  color: var(--lp-fg);
-}
-.landing-light .lp-muted {
-  color: var(--lp-muted);
-}
-.landing-dark {
-  --lp-fg: #e3eadf;
-  --lp-muted: rgb(227 234 223 / 0.7);
-  --lp-line: rgb(227 234 223 / 0.16);
-  background: #000000;
-  color: var(--lp-fg);
-}
-.landing-dark .lp-muted {
-  color: var(--lp-muted);
-}
-/* Buttons on the landing page's two grounds: ink-filled, and outlined. */
-.btn-landing {
-  background: var(--lp-fg);
-  color: #000000;
-}
-.landing-light .btn-landing {
-  color: #e3eadf;
-}
-.btn-landing:hover {
-  opacity: 0.88;
-}
-.btn-landing-ghost {
-  border: 1px solid var(--lp-fg);
-  color: var(--lp-fg);
-}
-.btn-landing-ghost:hover {
-  background: var(--lp-line);
-}
-
 /* Page transition: a short flat fade (see app/template.tsx). */
 .page-in {
   animation: page-in 0.2s ease-out both;
@@ -663,20 +619,13 @@
   }
 }
 
-/* Evidence timeline: motion only to show what changed (the picked marker, its explanation). */
-@keyframes tl-pulse {
-  0% { transform: translate(-50%, -50%) scaleY(1); }
-  45% { transform: translate(-50%, -50%) scaleY(1.7); }
-  100% { transform: translate(-50%, -50%) scaleY(1); }
-}
+/* The words under a picked moment change with a short fade; still under reduced motion. */
 @keyframes tl-in {
   from { opacity: 0; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
 }
-.tl-pulse { animation: tl-pulse 220ms ease-out; }
 .tl-in { animation: tl-in 140ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .tl-pulse,
   .tl-in {
     animation: none !important;
   }
@@ -704,9 +653,6 @@
   letter-spacing: -0.03em;
   line-height: 1.06;
 }
-:root[data-ui="2"] .card {
-  border-radius: 16px;
-}
 /* Controls are pills; things that hold content are rounded panels. */
 :root[data-ui="2"] .btn {
   border-radius: 999px;
@@ -727,32 +673,23 @@
   outline-offset: 2px;
 }
 
-/* Landing: lanes separated by crease-like rules, not cards. */
-.lane {
-  border-top: 1px solid var(--line);
-}
-.hero-figure canvas,
-.hero-figure svg,
+/* Figures take no touches: a finger on one scrolls the page. */
 .batter-figure canvas,
 .batter-figure svg {
   pointer-events: none;
 }
-.hero-label {
-  position: absolute;
-  left: 0;
-  top: 0;
-  white-space: nowrap;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--paper);
-  border: 1px solid var(--line-strong);
-  color: var(--fg);
-  font-size: 0.75rem;
-  line-height: 1.4;
-  pointer-events: none;
-  will-change: transform, opacity;
+/* The landing's batter takes the height that is left, so the button stays on the first screen of any
+   phone, held either way. */
+@media (max-width: 63.99rem) {
+  .batter-figure > div {
+    max-width: calc(max(100svh - 24.25rem, 8rem) * var(--ar));
+  }
 }
-
+@media (min-width: 40rem) and (max-height: 32rem) {
+  .batter-figure > div {
+    max-width: calc(max(100svh - 11.5rem, 9rem) * var(--ar));
+  }
+}
 /* The printed report (Save as PDF): A4, nothing but the report, sections kept whole. */
 @media print {
   @page {
@@ -766,6 +703,10 @@
   body {
     background: #fff !important;
   }
+  html {
+    /* Paper is read closer than a phone: a size down, so a report fits two sheets. */
+    font-size: 13px;
+  }
   .print-report {
     max-width: none;
     padding: 0;
@@ -774,45 +715,51 @@
   .print-keep {
     break-inside: avoid;
   }
+  .print-report h2,
+  .print-report thead {
+    break-after: avoid;
+  }
   .page-in {
     animation: none !important;
   }
 }
 
-/* Short on the page, complete on a long press (components/common/hold.tsx). The dotted line
-   under it is the sign that there is more. */
+/* Short on the page, complete on a tap or a long press (components/common/hold.tsx). The small
+   "i" after it is the sign that there is more. */
 .hold {
-  /* Keeps the hidden screen-reader hint inside it: without a positioned box it is placed against
-     the page and can widen it from inside a sideways-scrolling strip. */
+  /* Keeps the hidden screen-reader words inside it: without a positioned box they are placed
+     against the page and can widen it from inside a sideways-scrolling strip. */
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
   min-height: 2.75rem;
-  width: fit-content;
   max-width: 100%;
   text-align: left;
   font: inherit;
   color: inherit;
-  cursor: help;
-  text-decoration: underline dotted;
-  text-decoration-color: var(--fg-subtle);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 5px;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
-  flex-wrap: wrap;
-  column-gap: 0.5rem;
 }
-.hold[data-hint]::after {
-  content: "Hold to read more";
-  font-size: 0.75rem;
-  font-weight: 500;
+.hold-mark {
+  flex: none;
+  color: var(--fg-subtle);
+  transition: color 140ms ease;
+}
+.hold:hover .hold-mark,
+.hold:focus-visible .hold-mark {
   color: var(--brand);
-  text-decoration: none;
-  display: inline-block;
 }
+/* A sheet, or the next step of a check, takes the focus when it shows (so a screen reader starts
+   there). It isn't a control, so no ring. */
+:root[data-ui="2"] dialog:focus-visible,
+dialog:focus,
+:root[data-ui="2"] [tabindex="-1"]:focus-visible {
+  outline: none;
+}
+/* Sheets that slide up from the bottom of a phone (and sit in the middle of a wide screen). */
 .hold-sheet {
   margin: auto auto 0;
   width: 100%;
@@ -834,6 +781,126 @@
     border-bottom: 1px solid var(--line-strong);
     border-radius: 1.4rem;
   }
+}
+
+/* A closed row that opens where it is (components/common/fold.tsx). Where the browser can, it
+   opens smoothly; elsewhere at once. */
+.fold {
+  border-bottom: 1px solid var(--line);
+}
+.fold > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.fold-mark {
+  flex: none;
+  color: var(--fg-subtle);
+  transition: transform 200ms ease;
+}
+.fold[open] > summary > .fold-mark {
+  transform: rotate(90deg);
+}
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .fold {
+      interpolate-size: allow-keywords;
+    }
+    .fold::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition: block-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1), content-visibility 220ms allow-discrete;
+    }
+    .fold[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
+
+/* One choice from a few (components/common/pills.tsx). */
+.pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  text-align: center;
+  font-size: clamp(0.8125rem, 3.9vw, 0.9375rem);
+  font-weight: 550;
+  line-height: 1.2;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.pill:hover {
+  color: var(--fg);
+  border-color: var(--fg-muted);
+}
+.pill-on,
+.pill-on:hover {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+.pill:has(:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.hold-sheet[open] {
+  animation: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes sheet-in {
+  from { transform: translateY(1.5rem); opacity: 0; }
+}
+
+/* The app's menu: the whole screen, a few large words (components/app-shell.tsx). */
+.menu-sheet {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.menu-sheet[open] {
+  animation: page-in 160ms ease-out;
+}
+/* Windows' contrast themes paint over every background, so what a fill alone said has to be said
+   again: which choice is on, where a button is, which colour a mark has. */
+@media (forced-colors: active) {
+  .btn {
+    border: 1px solid;
+  }
+  .pill-on,
+  .pill-on:hover,
+  .bg-fg {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+  .bg-ok, .bg-bad, .bg-warn, .bg-brand, .bg-data, .bg-line-strong, .bg-fg\/20 {
+    forced-color-adjust: none;
+  }
+  .scrub {
+    forced-color-adjust: none;
+  }
+  select.field {
+    appearance: auto;
+    padding-right: 0.8rem;
+    background-image: none;
+  }
+}
+/* Nothing behind an open sheet or menu scrolls. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 
 /* The screen map's larger view (/design). */

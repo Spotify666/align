@@ -1,206 +1,179 @@
 "use client";
-// Downloadable PDF of a report. Generated on the device from the same immutable
-// payload and template text the screen shows, so the file never disagrees with it.
+// The report as a PDF file, made on the device: one tap on any phone or computer, no print screen.
+// The same words as the print page (report-paper.ts) and its pictures, on A4, readable in black
+// and white.
 
-import type { AnalysisPayload } from "@/engine/types";
-import { forDisplay } from "./display-text";
-import { templateReport } from "@/engine/report";
-import { DOMAIN_LABELS } from "@/engine/registry";
-import { fmt } from "@/engine/scoring";
-import { plainRange, plainReading, plainValue } from "@/engine/plain";
+import type { Paper } from "./report-paper";
+import { DRILL_STEP } from "./report-paper";
 
-const SHOT: Record<string, string> = { front_foot_defence: "front-foot defence", back_foot_defence: "back-foot defence" };
-const STATUS: Record<string, string> = {
-  valid: "Valid front-foot defence",
-  invalid_for_requested_analysis: "Different shot detected",
-  uncertain_shot: "Shot not confirmed",
-  capture_failed: "Couldn't analyse",
-};
+export interface PaperPicture {
+  /** A JPEG data URL, 4 wide by 5 tall. */
+  src: string;
+  name: string;
+  note?: string;
+}
 
-// Standard PDF fonts cover WinAnsi only; map the few symbols outside it.
+type RGB = [number, number, number];
+const INK: RGB = [5, 5, 5];
+const DUST: RGB = [85, 83, 78];
+const RULE: RGB = [206, 203, 196];
+const ORANGE: RGB = [181, 71, 0];
+const GREEN: RGB = [11, 107, 79];
+
+// Standard PDF fonts cover Western European letters only: say the few signs outside them another way.
 const clean = (s: string) =>
   s
-    .replaceAll("≥", ">=")
-    .replaceAll("≤", "<=")
-    .replaceAll("→", "->")
-    .replaceAll("←", "<-")
-    .replaceAll("Δ", "change ")
-    .replaceAll("≈", "~")
+    .replaceAll("≥", "at least ")
+    .replaceAll("≤", "at most ")
+    .replaceAll("≈", "about ")
+    .replaceAll("−", "-")
     .replaceAll("‑", "-")
     .replace(/[^\u0000-ÿ–—‘’“”•…]/g, "");
 
-export async function downloadReportPdf(stored: AnalysisPayload, opts: { title?: string; evidenceImage?: string | null } = {}) {
-  const p = forDisplay(stored);
+/** `moments`: the shot at its moments. `pair`: the thing to fix, "You" beside "Try this". */
+export async function reportPdf(paper: Paper, opts: { title?: string; moments?: PaperPicture[]; pair?: PaperPicture[]; sample?: boolean } = {}): Promise<{ name: string; blob: Blob }> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
-  const M = 44;
+  const M = 48;
+  const wide = W - 2 * M;
   let y = M;
-  const ink: [number, number, number] = [18, 22, 26];
-  const muted: [number, number, number] = [92, 99, 107];
-  const gold: [number, number, number] = [160, 118, 20];
 
-  const ensure = (h: number) => {
-    if (y + h > H - M) {
-      doc.addPage();
-      y = M;
-      if (p.demo) watermark();
-    }
+  const room = (h: number) => {
+    if (y + h <= H - M - 16) return;
+    doc.addPage();
+    y = M;
   };
-  const text = (s: string, size = 10, color = ink, style: "normal" | "bold" = "normal", gap = 4) => {
-    doc.setFont("helvetica", style);
-    doc.setFontSize(size);
-    doc.setTextColor(...color);
-    const lines = doc.splitTextToSize(clean(s), W - 2 * M) as string[];
-    for (const line of lines) {
-      ensure(size + 2);
-      doc.text(line, M, y + size);
-      y += size + 3;
+  const wrap = (s: string, size: number, width: number, bold = false) => {
+    doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(size);
+    return doc.splitTextToSize(clean(s), width) as string[];
+  };
+  /** Lines of text at x, each kept whole on its page. Returns where the last one ended. */
+  const write = (s: string, o: { size?: number; color?: RGB; bold?: boolean; x?: number; width?: number; after?: number } = {}) => {
+    const { size = 11, color = INK, bold = false, x = M, width = wide - (x - M), after = 6 } = o;
+    for (const line of wrap(s, size, width, bold)) {
+      room(size * 1.4);
+      doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(size).setTextColor(...color);
+      doc.text(line, x, y + size);
+      y += size * 1.4;
     }
-    y += gap;
+    y += after;
+  };
+  const rule = (color: RGB = RULE) => {
+    doc.setDrawColor(...color).setLineWidth(0.75).line(M, y, W - M, y);
   };
   const heading = (s: string) => {
-    ensure(40);
-    y += 6;
-    doc.setDrawColor(215, 166, 42);
-    doc.setLineWidth(1);
-    doc.line(M, y, M + 28, y);
-    y += 8;
-    text(s.toUpperCase(), 9, gold, "bold", 2);
-  };
-  const watermark = () => {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(200, 120, 20);
-    doc.text("DEMO DATA - synthetic fixture, not a real recording", W - M, 26, { align: "right" });
+    y += 14;
+    room(64);
+    write(s, { size: 15, bold: true, after: 6 });
   };
 
-  if (p.demo) watermark();
-  // Header
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.setTextColor(...ink);
-  doc.text("ALINE", M, y + 14);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(...muted);
-  const shot = SHOT[p.requested_shot] ?? SHOT.front_foot_defence!;
-  const Shot = `${shot[0]!.toUpperCase()}${shot.slice(1)}`;
-  doc.text(clean(`${Shot} report · ${new Date(p.created_at).toLocaleString()}`), W - M, y + 12, { align: "right" });
-  y += 30;
-  if (opts.title) text(opts.title, 10, muted, "normal", 2);
+  doc.setFont("helvetica", "bold").setFontSize(13).setTextColor(...INK).text("Aline", M, y + 11);
+  doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(...DUST);
+  doc.text(clean([paper.shot, paper.day, opts.title].filter(Boolean).join(", ")), W - M, y + 11, { align: "right" });
+  y += 24;
+  rule(INK);
+  y += 22;
+  if (opts.sample) write("A sample made from generated movement, not a real recording.", { size: 10, color: DUST, after: 4 });
 
-  // Verdict first
-  text(p.mode === "posture_screen" && p.analysis_status !== "capture_failed" ? "Photo check" : p.analysis_status === "valid" ? `Shot identified: ${shot}` : (STATUS[p.analysis_status] ?? ""), 11, gold, "bold", 2);
-  text(p.headline, 17, ink, "bold", 4);
-  if (p.analysis_status !== "valid" && p.mode !== "posture_screen") text(`No technique score: a score is only given to a confirmed ${shot}.`, 10, ink, "bold");
-  if (p.technique_index) text(`Technique score ${p.technique_index.value} / 100`, 10, muted);
-
-  if (opts.evidenceImage) {
-    try {
-      const props = doc.getImageProperties(opts.evidenceImage);
-      const w = W - 2 * M;
-      const h = Math.min(260, (w * props.height) / props.width);
-      ensure(h + 16);
-      doc.addImage(opts.evidenceImage, "PNG", M, y, (h * props.width) / props.height, h);
-      y += h + 6;
-      text("Evidence frame with tracked body, bat and ball.", 8, muted);
-    } catch {
-      /* image unavailable: report continues without it */
+  write(paper.verdict, { size: 24, bold: true, after: 8 });
+  for (const l of paper.lines) {
+    const lines = wrap(l.text, 12, wide - 84, l.word === "Fix");
+    room(lines.length * 17);
+    if (l.word) {
+      doc.setFont("helvetica", "bold").setFontSize(12).setTextColor(...(l.word === "Fix" ? ORANGE : l.word === "Good" ? GREEN : DUST));
+      doc.text(l.word, M, y + 12);
     }
+    write(l.text, { size: 12, bold: l.word === "Fix", x: l.word ? M + 84 : M, after: 3 });
   }
 
-  // Delivery context
-  if (p.mode === "video" && p.analysis_status !== "capture_failed") {
-    heading("Delivery context");
-    const d = p.delivery;
-    text(
-      d.available
-        ? `${d.lengthLabel ?? "unclear"} length${d.bounceDistanceM !== null ? `, bounce ${d.bounceDistanceM.toFixed(1)} m from stumps (±${(d.bounceUncertaintyM ?? 0).toFixed(1)} m)` : ", bounce not seen"}. ${d.reason ?? ""}`
-        : `Not claimed: ${d.reason ?? "ball not visible"}`,
-    );
-  }
-
-  // Narrative (same contract-validated text as the screen)
-  const report = templateReport(p);
-  for (const s of report.sections) {
-    if (s.heading === "Limits of this result") continue;
-    heading(s.heading);
-    for (const x of s.sentences) text(`• ${x.text}`, 10, ink, "normal", 1);
-  }
-
-  // Domains and measures
-  if (p.analysis_status === "valid") {
-    heading("Six domains");
-    for (const d of p.domains) text(`${DOMAIN_LABELS[d.domain]}: ${d.status.replace("_", " ")}: ${d.summary}`, 9.5, ink, "normal", 1);
-    heading("Movement indicators");
-    doc.setFontSize(8.5);
-    const cols = [M, M + 170, M + 270, M + 380];
-    ensure(16);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...muted);
-    ["Check", "You", "Aim for", ""].forEach((h, i) => doc.text(h, cols[i]!, y + 9));
-    y += 15;
-    doc.setFont("helvetica", "normal");
-    for (const m of p.metrics) {
-      ensure(14);
-      doc.setTextColor(...ink);
-      doc.text(clean(m.name), cols[0]!, y + 9);
-      doc.text(clean(m.value !== null ? plainValue(m) : "not checked"), cols[1]!, y + 9);
-      doc.text(clean(m.range ? plainRange(m) : "–"), cols[2]!, y + 9);
-      doc.setTextColor(...(m.inRange === false ? ([180, 57, 47] as [number, number, number]) : muted));
-      doc.text(clean(m.status === "not_measured" ? "" : m.inRange === null ? "not graded" : plainReading(m)), cols[3]!, y + 9);
-      y += 13;
-    }
-    y += 4;
-    text("Where each range comes from: see the Science page.", 8, muted);
-  }
-
-  // Ungraded observations (uncertain shot) and posture screens (photos): values only, no ranges.
-  const ungraded = (title: string, list: typeof p.metrics, note: string) => {
-    const shown = list.filter((m) => m.value !== null);
-    if (!shown.length) return;
-    heading(title);
-    for (const m of shown) text(`• ${m.name}: ${fmt(m)}${m.uncertainty !== null ? ` ±${m.uncertainty.toFixed(m.decimals)}` : ""}`, 9.5, ink, "normal", 1);
-    text(note, 8, muted);
-  };
-  if (p.observations?.length) ungraded("What we could still see", p.observations, `Not graded and no score: the shot wasn't confirmed as a ${shot}.`);
-  if (p.mode === "posture_screen" && p.analysis_status !== "capture_failed") {
-    if (p.photo_set) {
-      heading("Photos");
-      for (const ph of p.photo_set) {
-        const vals = ph.observations.filter((m) => m.value !== null).map((m) => `${m.name} ${fmt(m)}`);
-        text(`Photo ${ph.frame + 1}${ph.phase ? ` (${ph.phase})` : ""}: ${vals.length ? vals.join(" · ") : (ph.note ?? "not measured")}`, 9.5, ink, "normal", 1);
+  /** Pictures in a row, each with its name and a line under it. */
+  const row = (pictures: PaperPicture[], w: number) => {
+    if (!pictures.length) return;
+    const gap = 12;
+    const h = w * 1.25;
+    room(h + 40);
+    pictures.forEach((p, i) => {
+      const x = M + i * (w + gap);
+      doc.addImage(p.src, "JPEG", x, y, w, h);
+      doc.setFont("helvetica", "bold").setFontSize(10).setTextColor(...INK).text(clean(p.name), x, y + h + 15);
+      if (p.note) {
+        doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(...DUST);
+        doc.text(doc.splitTextToSize(clean(p.note), w) as string[], x, y + h + 28);
       }
-    }
+    });
+    y += h + (pictures.some((p) => p.note) ? 44 : 28);
+  };
+  y += 14;
+  const moments = opts.moments ?? [];
+  row(moments, moments.length > 1 ? (wide - 12 * (moments.length - 1)) / moments.length : 190);
+
+  if (paper.plan) {
+    const { heading: said, fix, why, first, rest, retest } = paper.plan;
+    heading(said);
+    write(fix, { size: 12, bold: true, after: why ? 2 : 10 });
+    if (why) write(why, { color: DUST, after: 10 });
+    // Large on a page of its own; under the shot's moments, as large as the first page has room for.
+    const left = (H - M - 16 - y - 44) / 1.25;
+    row(opts.pair ?? [], !moments.length ? 210 : left > 110 ? Math.min(150, left) : 150);
+    [first, ...rest].forEach((d, i) => {
+      room(76);
+      write(`${rest.length ? (i === 0 ? "Start here: " : "Then: ") : ""}${d.name}`, { bold: true, after: 1 });
+      write(`${DRILL_STEP[d.level ?? 3]}. ${d.constraint}`, { size: 10.5, after: 1 });
+      write(`${d.dosage}. Done when: ${d.passCondition}`, { size: 10.5, color: DUST, after: 9 });
+    });
+    if (retest) write(retest, { size: 10.5, color: DUST });
   }
 
-  const limits = p.limitations.filter((l) => ["lim_demo", "lim_photo", "lim_photo_set", "lim_no_bat", "lim_no_ball", "lim_body_led", "lim_bfd_ranges"].includes(l.id));
-  if (limits.length) {
-    heading("Good to know");
-    for (const l of limits) text(`• ${l.text}`, 9, muted, "normal", 0);
+  if (paper.checks.length && !paper.numbers) {
+    heading(paper.graded ? "Every check" : "What was still seen");
+    // Two columns, read down the first and then the second.
+    const half = Math.ceil(paper.checks.length / 2);
+    const [size, tall] = [10.5, 17];
+    room(half * tall);
+    paper.checks.forEach((c, i) => {
+      doc.setFont("helvetica", c.off ? "bold" : "normal").setFontSize(size).setTextColor(...INK);
+      doc.text(clean(c.off ? `Fix: ${c.reading}` : c.reading === "Not marked" ? c.name : c.reading), M + (i < half ? 0 : wide / 2), y + (i % half) * tall + size);
+    });
+    y += half * tall + 6;
   }
-  y += 6;
-  text(`Aline ${p.versions.engine} · result ${p.result_hash.slice(0, 12)}`, 7, muted);
-  text("Not a medical assessment. Movement indicators describe technique, not health or injury.", 8, muted);
+  if (paper.checks.length && paper.numbers) {
+    heading(paper.graded ? "Every check" : "What was still seen");
+    const cols = [M, M + wide * 0.52, M + wide * 0.75];
+    const widths = [wide * 0.5, wide * 0.21, wide * 0.25];
+    doc.setFont("helvetica", "normal").setFontSize(9.5).setTextColor(...DUST);
+    ["", "You", paper.graded ? "Aim for" : ""].forEach((t, i) => doc.text(t, cols[i]!, y + 8));
+    y += 14;
+    for (const c of paper.checks) {
+      const name = wrap(c.off ? `Fix: ${c.reading}` : c.reading === "Not marked" ? c.name : c.reading, 10, widths[0]!, c.off);
+      const you = wrap(c.you, 10, widths[1]!);
+      const aim = wrap(c.aim, 10, widths[2]!);
+      const tall = Math.max(name.length, you.length, aim.length) * 13 + 9;
+      room(tall);
+      rule();
+      const put = (lines: string[], x: number, color: RGB, bold = false) => {
+        doc.setFont("helvetica", bold ? "bold" : "normal").setFontSize(10).setTextColor(...color);
+        doc.text(lines, x, y + 14, { lineHeightFactor: 1.3 });
+      };
+      put(name, cols[0]!, INK, c.off);
+      put(you, cols[1]!, INK);
+      put(aim, cols[2]!, DUST);
+      y += tall;
+    }
+    rule();
+    y += 6;
+  }
+
+  heading("Good to know");
+  for (const n of paper.notes) write(n, { size: 10, color: DUST, after: 2 });
 
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
-    doc.setFontSize(8);
-    doc.setTextColor(...muted);
-    doc.text(`Aline · page ${i} of ${pages}`, W / 2, H - 20, { align: "center" });
+    doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...DUST);
+    doc.text(clean(paper.version), M, H - 28);
+    doc.text(`${i} of ${pages}`, W - M, H - 28, { align: "right" });
   }
-
-  const name = `aline-${shot.replaceAll(" ", "-")}-${p.created_at.slice(0, 10)}-${p.analysis_status.replaceAll("_", "-")}.pdf`;
-  const blob = doc.output("blob");
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  return { name: `aline-${paper.shot.toLowerCase().replaceAll(" ", "-")}-${paper.day.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`, blob: doc.output("blob") };
 }

@@ -28,7 +28,8 @@ Three things to know before reading:
 | 5 Reference library | **Shipped 2026-11-14** as far as it can go without a licence: `aline.similarity/1`, provenance on every reference, the batter's usual; the reference tables with rights (row-level security), the library page, recording and withdrawing a permission. **Waiting on the first signed permission** (decision 8): a licensed reference, and overlays and the PDF with one (nothing to overlay until a reference carries a pose track) |
 | 6 Coach workspace | **Shipped 2026-11-14**: squads, the review queue (unreviewed first, then the least clear recordings), the coach's own assessment beside Aline's result, assignments, the player's view of both, history, CSV export; tables with row-level security and an audit trail; a parent's or guardian's agreement before a player under 18 shares with a coach |
 | 7 Dual angle | **Shipped 2026-11-14** (pass-through, decision 11): pairing two phones with a code and a check number, clock sync, a shared countdown, the second phone's result sent to the first (never video), the same-ball check before combining, rejoining after a drop. Not verified: two real phones over the live connection |
-| 8 Hardening | **Shipped 2026-11-14** (see "Batch 8 as built"). Not verified: real phones (pairing, camera line-up, Save as PDF), Safari, a screen reader's speech |
+| 8 Hardening | **Shipped 2026-11-14** (see "Batch 8 as built"). Not verified: real phones (pairing, camera line-up, Save as PDF), a screen reader's speech |
+| 9 Calmer, for every age, on every device | **2026-12-25** (see "Every age, and less of everything" at the end): what a report draws and lists follows the age group; every page cut again; a result to send as a picture; 1,000 people at once tried; three browser engines tried |
 
 ## 1. Diagnosis
 
@@ -211,9 +212,9 @@ comparable, text alternative (a table of the same frames).
 | Analyse a defence; Check front-foot / back-foot defence | Check your shot |
 | Add your shot | Upload your shot |
 | Choose a video | Upload a video (Movement analysis) |
-| Choose photos | Per-frame form check |
+| Choose photos | Per-frame form check (2026-12-25: "Check photos") |
 | Record a video | Record a shot |
-| Two angles of one ball | Dual-angle capture |
+| Two angles of one ball | Dual-angle capture (2026-12-25: back to "Two angles of one ball", in plain words) |
 | Valid front-foot defence | Shot identified: front-foot defence |
 | This appears to be a pull, not a … | Shot identified: pull. Aline doesn't grade this shot yet. |
 | We can't confirm a … | We need a clearer recording (with the reason) |
@@ -379,7 +380,7 @@ not yet validated on real athletes.
 |---|---|---|
 | 1 | Replace the sage two-tone rule and the "no moving canvas on a scrolling page" rule | **Yes.** Black and orange; the hero pauses off-screen, stops when idle, still under reduced motion |
 | 2 | Daylight (light) theme | **Keep both.** Dark by default; light for outdoor use and the PDF |
-| 3 | Level replaces age as the driver of wording | **Level decides.** Age optional; milliseconds only in Professional → Technical details |
+| 3 | Level replaces age as the driver of wording | **Level decides.** Age optional; milliseconds only in Professional → Technical details. **Amended 2026-12-25** ("it should be based on age group so visual feed is appropriate"): the age group decides what is drawn and how much is listed, and under 13 always gets the plainest words; within the other ages the level still decides |
 | 4 | Reference site not reviewed | **Proceed without it** |
 | 5 | Positioning line | "AI-assisted cricket analysis", as in the brief |
 | 6 | Hero technology | **Canvas 2D** |
@@ -853,7 +854,7 @@ slowdown (`measure.mjs`, two runs; blocking time varies by about ±100 ms betwee
 
 | | Before (section 1, or before this batch) | After |
 |---|---|---|
-| `/check` on arrival: bytes | 9.9 MB | 0.6 MB (the pose models load on the first tap or key) |
+| `/check` on arrival: bytes | 9.9 MB | 0.6 MB (the pose models load on the first tap or key; since 2026-12-25 only when a picker opens or a file is dropped: a stray touch used to cost 20 MB) |
 | `/check` blocking time | 1,977 ms (2,353 ms before this batch) | 135–250 ms (target ≤ 600) |
 | Layout shift, every page | up to 0.076 | 0 on all 18 pages |
 | Controls under 44 px | 4–27 per page | 0, except one link inside a sentence on `/check` |
@@ -968,3 +969,118 @@ arrival across all pages: 8,164 → about 4,500; no paragraph of 30 words or mor
 it opens (print layouts excepted), held by `check:pages`. Inside the report, section intros,
 drill details, "why it matters" and each measure's explanation moved behind a long press.
 Not verified on a real phone's touch screen.
+
+## Every age, and less of everything (2026-12-25)
+
+The owner: "the site feels info heavy, try to remove the noise… same app should feel applicable for
+all age groups… test all flows where 1000 users at once come… perform alike a real world example
+already out there in other countries… the premiumness, the elegance", then "functioning should be
+smooth for any device", then of a preview: "I see too much dissection. It should be based on age
+group so visual feed is appropriate".
+
+### Who sees what (`src/lib/age-view.ts`)
+
+The analysis never knows the age; the stored result is the same for everyone.
+
+| | Under 13 | 13 to 18, or no age given | Adults |
+|---|---|---|---|
+| The picture | The batter, a ring on the one thing to fix, an arrow | The same, with the orange line; the bat's path to switch on | The same calm picture; points, balance and path to switch on |
+| The batter | Their own clip or its kept stills; without one, a batter in kit posed from their own tracked joints | same | same |
+| Moments | Backlift, foot down, contact | The same | Every one found, and how sure |
+| Checks | None listed | Up to seven, in words | With the number and what to aim for |
+| Practice | One drill, "You" beside "Try this" | And the steps to match speed | And why, with numbers |
+| Rows | See your shot; Practise this | Evidence, Training, Comparison, Progress, Technical details | The same, with more inside |
+| On paper | One page | Two | Two or three, with numbers |
+| Progress | A tick or a mark for each shot | A line for each measure | And every number |
+
+"Who is this for?" on a report changes it there; a coach reads a player's report as an adult does.
+What replaced: overlays of points, bones and angles drawn over every picture for everyone.
+
+### Less of everything
+
+Words, controls and phone-screens of height on arrival, all pages together, counted the same way
+before and after: 5,978 → 3,238 words, 440 → 252 controls, 77 → 48 screens. In the report (an adult's
+view, the row opened): Evidence 655 → 330 words, Training 972 → 132, Comparison 202 → 73, Progress
+233 → 47, Technical details 1,277 → 66 with the rest in closed rows; under 13 a whole report is under
+200 words with everything open. One orange button a screen. Four kinds of box, tab and disclosure
+became two (`Fold`, `Pills`), and "hold to read more" also opens on a tap: nothing needed is behind a
+hidden gesture.
+
+### The first words at once
+
+The fade meant for moving between pages also held back the first page someone opened, on every page.
+It no longer does (`src/app/template.tsx`). The build that was live and this one, measured one after the
+other, twice (`TIMING=1 npm run check:pages`: phone width, processor slowed four times):
+
+| Page | Largest words shown, before | Now | Blocking now | Downloaded, before → now |
+|---|---|---|---|---|
+| Landing | 0.50–0.56 s (first words) | 0.15–0.19 s | 40–110 ms | 487 → 432 KB |
+| Home | 0.89–1.29 s | 0.17–0.19 s | 400–470 ms | 778 → 631 KB |
+| Check your shot | 0.48–0.59 s | 0.14–0.15 s | about 105 ms | 812 → 673 KB |
+| A sample report | 0.26–0.54 s | 0.22–0.27 s | 315–390 ms | 1,064 → 1,019 KB |
+| Guide | 1.02–1.10 s | 0.14–0.20 s | 80–120 ms | 1,073 → 533 KB |
+| Science | 0.62–0.74 s | 0.16–0.18 s | 65–110 ms | 597 → 565 KB |
+
+Nothing moves while a page loads, now also measured with ten shots and a model on the device: the
+library (0.075), the models (0.058) and the pairing page (0.061) had their lower half pushed down as
+the device was read; it now comes with what is above it. The one left is a sample report for an adult
+who has set their age (0.025: their sentence with the number in it is a line longer).
+
+### Learned from products of this kind elsewhere
+
+Read about, not copied: Mustard (baseball, US: [Baseball America](https://baseballamerica.com/?p=43342),
+[App Store](https://apps.apple.com/app/id1526812408)), Fulltrack AI (cricket, Australia:
+[App Store](https://apps.apple.com/gb/app/fulltrack-ai/id1568524044)), SwingVision (tennis, US:
+[App Store](https://apps.apple.com/app/id989461317)), Sportsbox AI (golf, US:
+[review](https://golflink.com/equipment/sportsbox-ai-review)), OnForm (coaching video, US:
+[App Store](https://apps.apple.com/us/app/id1490334045)); on hidden gestures,
+[Nielsen Norman Group](https://www.nngroup.com/articles/3d-touch/). What they share, and what is
+here now: one obvious thing to do; no account before the first answer; the app decides (which shot,
+which batter, which camera) and lets a person correct it; the answer as a short card (what it was, what
+was good, one fix, one drill) before any number; something to send to a parent or a friend; numbers
+for whoever goes looking.
+
+### A result to send
+
+"Share" on a batter's own report makes a picture on the device (the drawn batter, the answer's lines,
+the site's address) and hands it to the phone's own share sheet, or saves it, or copies the words. No
+photo, video or name is in it; Aline keeps no copy (`result-card.ts`, `share-result.tsx`).
+
+### 1,000 people at once
+
+The analysis runs on each person's own device, so what they share is pages, files, four small calls
+and the database. Tried on a local copy of each (not on the live site):
+
+| | Tried | Result |
+|---|---|---|
+| The site (`npm run check:load`) | 1,000 people arriving within one second, each opening six pages with their files, a visit logged, a written report asked for; one server process on four shared cores, no CDN | 31,100 requests, none failed or refused; memory 207 → 344 MB. Half the pages within 0.05 s, 95% within 19 s (that one process working through the queue: live, Vercel's CDN serves these pages) |
+| The database (`node scripts/db/load.mjs`) | The app's own calls with 1,000 players' and 100 coaches' data, ten connections, all 1,000 at the same instant | The last person waits 2.5 s at most (a coach writing); opening a saved report 0.5 s, saving a shot 1.0 s |
+
+Found by it and fixed: a coach's workspace took 104 ms a call and would have kept the last of 1,000
+waiting 10 s, because the sharing rule was worked out for every row (`private.can_view`); it is now
+worked out once a request (`private.viewable()`, the same answer for every pair of people:
+`scripts/db/viewable-check.sql`). "Download my data" stopped at 1,000 rows (`readAll`,
+`src/lib/supabase/rows.ts`).
+
+**What the code can't change** (Vercel's and Supabase's free plans): the site pauses for the month
+after 100 GB or a million requests ([Vercel's limits](https://vercel.com/docs/limits/fair-use-guidelines));
+a first check downloads about 20 MB of pose model, once a year, so about 5,000 new people a month; 200
+live connections, so about 100 pairs of phones pairing at once
+([Supabase's limits](https://supabase.com/docs/guides/realtime/limits)); two sign-in emails an hour
+until the owner sets up a mail sender.
+
+### Every device
+
+`npm run check:browsers` opens every page at five sizes (small phone, phone, phone on its side, tablet,
+laptop) and walks nine flows, a clip from upload to its answer among them, in Chrome's, Safari's
+(WebKit) and Firefox's engines. Found by it and fixed: Safari can't run the body models off the page
+(they now run on it); a Safari private window refuses pictures (reports are kept without them); a
+browser that keeps nothing says so on the report; grey system dropdowns, focus and edges in Safari
+and in Windows' contrast themes; words cut or colliding when letters are set twice as large. A
+browser too old for the app says so in plain words instead of breaking. CI runs it on every push, one
+job for each engine.
+
+**Not verified**: real devices. Engines are not iPhones: an iPhone's camera, share sheet, status bar
+and memory, and a screen reader's speech, were not tried. The load was tried on copies, not on the
+live site. No real clip was in the session: the clip uploaded in the checks is a drawn one, and the
+engine's one change is in docs/12 ("Engine 0.9.1").

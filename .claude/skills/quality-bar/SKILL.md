@@ -36,8 +36,11 @@ small.
   screens; centimetres or a share of height; which way, in words.
 - **Screens**: phone first, both themes, 44 px controls, one main action, no sideways scroll,
   one h1, nothing moving unless the person moves it. Load the `frontend-design` skill first.
+  Build them from the pieces on `/design-system` (`Fold`, `Pills`, `Hold`, `MomentLine`), and
+  look at each one as an under-13, a teenager and an adult would see it (`src/lib/age-view.ts`:
+  the age group decides what is drawn and how much is shown, never the result).
 - **Short on the page** (the owner, 2026-11-17: "the site is text heavy… keep it simple"). A
-  page shows a headline, the actions and a few words; anything longer goes behind a long press:
+  page shows a headline, the actions and a few words; anything longer goes behind a tap:
   `<Hold more={full}>short</Hold>` (`components/common/hold.tsx`; a mouse click and Enter open it
   too). Write the short version first, in a few words a child could follow. `check:pages` fails
   on a paragraph of 30 words or more showing when a page opens (print layouts excepted).
@@ -59,7 +62,9 @@ small.
 | The change itself, in a real browser at phone width | Playwright script: do what a person would do, read what they would read | as intended; no page errors |
 | Analysis, capture or identification touched | the `real-media-eval` skill, on real clips, against the previous build | no verdict changed that wasn't meant to |
 | Database touched | `scripts/db/check-rls.sh` locally, then `get_advisors` after applying | all checks pass, nothing new |
-| A screen added or changed | `scripts/design/capture*.mjs`, then `pdf.mjs` | the screen map and its PDF show today's app |
+| A screen added or changed | `npm run check:browsers` (three engines, five sizes, the flows; says which engines this machine has) | "No problems." in each |
+| A screen added or changed | `scripts/design/capture.mjs`, then `pdf.mjs` | the screen map and its PDF show today's app |
+| What the server or the database is asked, changed | `npm run check:load`; `scripts/db/load.mjs` on a local Postgres | nothing refused; "Holds." |
 
 A page that draws from the database is checked **with data in it**: an empty or unreachable
 state hides whatever only appears when the data does (the Visitors table's empty heading was

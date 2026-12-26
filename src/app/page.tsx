@@ -1,222 +1,122 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { Hold } from "@/components/common/hold";
+import { Chevron } from "@/components/icons";
 import { BatterFigure } from "@/components/landing/batter-figure";
-import { HeroFigure } from "@/components/landing/hero-figure";
+import { AnswerLines, Angle } from "@/components/report/answer";
 import { analyze } from "@/engine/analyze";
 import { fixture } from "@/engine/fixtures";
-import { ENGINE_VERSION } from "@/engine/registry";
-import { heroData } from "@/lib/hero-geometry";
+import { plainSummary } from "@/engine/summary";
+import { forDisplay } from "@/lib/display-text";
 
-export const metadata: Metadata = {
-  title: { absolute: "Aline · Every shot, explained" },
-  description:
-    "AI-assisted cricket analysis. Upload a cricket shot from your phone: Aline identifies the movement, shows the evidence and turns it into coaching. Front-foot and back-foot defence are graded today. Your video stays on your phone.",
-};
+export const metadata: Metadata = { title: { absolute: "Aline · Every shot, explained" } };
 
 const AT = { analysisId: "landing-sample", createdAt: "2026-01-01T00:00:00.000Z" };
 
 const STEPS = [
-  { title: "Upload or record", text: "A phone video of one shot, from the side or the bowler's end. A photo works for a position check." },
-  { title: "See the evidence", text: "Aline marks the moments of the shot and shows the frame behind every observation, and how sure it is." },
-  { title: "Train and improve", text: "One priority, one cue, a drill ladder, then film again to see the change." },
+  { name: "Film", text: "One defence, from the side, head to feet." },
+  { name: "Check", text: "Aline reads it on your phone. No sign-up." },
+  { name: "Practise", text: "One drill. Then film again and see the change." },
 ];
 
-const STATS = [
-  ["17", "body points tracked"],
-  ["2", "shots graded today"],
-  ["0", "videos uploaded"],
+// What is true today, said in the open: what is graded, where the video goes, how far it is tested.
+const TRUE_TODAY: Array<{ id?: string; text: string; link?: [href: string, label: string] }> = [
+  { text: "Two shots are graded: the front-foot and the back-foot defence." },
+  { text: "Your video never leaves your phone." },
+  { id: "levels", text: "You choose how much detail you see, from a beginner to a professional." },
+  { text: "Aline is new. Its ranges come from coaching and are still being tested on players.", link: ["/science", "How it's measured"] },
+  { id: "coaches", text: "Coaches can review the shots their players share, and set drills.", link: ["/coach", "For coaches"] },
 ];
 
-// What is true today, said plainly in a few words; the whole of each is a long press away.
-const TRUE_TODAY = [
-  { name: "Graded", short: "front-foot and back-foot defence", full: "The front-foot defence and the back-foot defence. Other shots are identified where possible and are not graded yet." },
-  { name: "On your phone", short: "your video is never uploaded", full: "The video is analysed on your device and is not uploaded. Results leave it only if you sign in and choose to save or share them." },
-  { name: "Works best", short: "side-on, steady, whole batter in view", full: "Side-on or from the bowler's end, the whole batter in frame, steady camera, 60 frames a second or more." },
-  { name: "Experimental", short: "not yet validated on real athletes", full: `A prototype (engine ${ENGINE_VERSION}). Ranges are provisional coaching ranges and the engine is not yet validated on real athletes. When it can't tell, it says so. Not a medical assessment.` },
-];
-
-const LEVELS = [
-  { name: "Beginner", text: "Plain words. One thing that was good, one thing to fix, one drill." },
-  { name: "Amateur", text: "Cricket terms, values where they help, a practice progression." },
-  { name: "Professional", text: "Every measure the recording supports, with ranges, timing and uncertainty." },
-];
-
-// The landing page: what Aline does, who it is for, what goes in and what comes back, and what
-// is true today. One primary action. It has its own header and footer (the app shell steps
-// aside on "/"). The batter at the top is an illustration and says so; the sample and the line
-// figure beside it are made by the engine, on the server, from a generated example: nothing
-// there is a mock-up of a result.
+// The landing page: what Aline does, shown on a real batter, and one button. Under it, what comes
+// back (made by the engine from a generated example, on the server), how it works in three lines,
+// and what is true today. It has its own header and footer (the app shell steps aside on "/").
 export default function Landing() {
-  const sample = analyze(fixture("valid_ffd"), AT);
-  const track = fixture("session3d");
-  const tracked = analyze(track, AT);
-  const contact = tracked.events.find((e) => e.type === "contact")?.frame ?? Math.round(track.body.length / 2);
-  // The figure shows the engine's own ranges for the line; without them there is nothing honest to draw.
-  const hero = tracked.line ? heroData(track, contact, tracked.line.bands) : null;
-  const facts = [
-    ["Shot identified", sample.observed_shot?.display ?? "Not identified"],
-    ["What was good", sample.strengths[0]?.title ?? "–"],
-    ["What to fix", sample.priorities[0]?.title ?? "Nothing out of range"],
-    ["Cue", sample.plan?.cue ?? "–"],
-  ];
-
+  const sample = plainSummary(forDisplay(analyze(fixture("valid_ffd"), AT)));
   return (
     <main id="main" className="landing flex min-h-svh flex-col bg-bg text-fg">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:px-6">
+      <header className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:h-16 sm:px-6">
         <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="Aline">
           <Logo size={26} name={false} />
           <span className="text-base font-semibold tracking-tight">Aline</span>
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-6 text-sm text-fg-muted md:flex">
-          <a href="#how" className="hover:text-fg">How it works</a>
-          <Link href="/sample" prefetch={false} className="hover:text-fg">Sample analysis</Link>
-          <a href="#coaches" className="hover:text-fg">For coaches</a>
-          <Link href="/science" prefetch={false} className="hover:text-fg">Science</Link>
-        </nav>
-        <Link href="/home" prefetch={false} className="btn btn-ghost !min-h-11 !px-4 text-sm">Open the app</Link>
+        <Link href="/home" prefetch={false} className="inline-flex min-h-11 items-center px-2 font-medium text-fg-muted hover:text-fg">Open the app</Link>
       </header>
 
-      <section className="mx-auto grid w-full max-w-6xl items-center gap-8 px-4 pb-12 pt-6 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:pb-16 lg:pt-10">
-        <div>
-          <p className="chip !bg-transparent !px-3 !py-1 text-fg-muted">AI-assisted cricket analysis</p>
-          <h1 className="display mt-4 text-[2.75rem] sm:text-6xl lg:text-7xl">
+      {/* On a phone: the words, the batter, then the button under the thumb. On a wide screen: the
+          words and the button beside the batter. */}
+      <section className="mx-auto grid w-full max-w-6xl gap-x-12 px-4 pb-16 pt-1 sm:px-6 sm:pt-3 wide:grid-cols-[1fr_1.15fr] wide:grid-rows-[1fr_auto_1fr] wide:pb-24 wide:pt-10 low:grid-rows-[auto_1fr] low:pb-10 low:pt-0">
+        <div className="wide:col-start-1 wide:row-start-2 low:row-start-auto">
+          <h1 className="display text-[2.6rem] leading-[1.02] sm:text-6xl wide:text-7xl low:text-5xl">
             Every shot, <span className="text-brand">explained.</span>
           </h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-fg-muted">
-            Film one shot. Get one thing to practise. Your video stays on your phone.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Link href="/check" className="btn btn-primary w-full !px-7 text-base font-semibold sm:w-auto">
-              Check your shot
-              <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M3 8h10M9 4l4 4-4 4" />
-              </svg>
-            </Link>
-            <Link href="/sample/valid_ffd" prefetch={false} className="btn btn-ghost w-full !px-6 text-base sm:w-auto">See a sample result</Link>
-          </div>
-          <dl className="mt-8 flex flex-wrap gap-x-7 gap-y-3">
-            {STATS.map(([n, label]) => (
-              <div key={label} className="flex items-baseline gap-2">
-                <dd className="order-1 text-2xl font-semibold num">{n}</dd>
-                <dt className="order-2 text-sm text-fg-subtle">{label}</dt>
-              </div>
-            ))}
-          </dl>
+          <p className="mt-2 max-w-md text-lg leading-snug text-fg-muted sm:mt-5 sm:text-xl low:mt-2 low:text-lg">Film one defence. See what was good, and the one thing to fix.</p>
         </div>
-        <BatterFigure />
+        <div className="order-3 mt-3 flex flex-col gap-1 sm:max-w-sm wide:order-none wide:col-start-1 wide:row-start-3 wide:mt-8 low:row-start-2 low:mt-4">
+          <Link href="/check" className="btn btn-primary btn-lg w-full">Check your shot</Link>
+          <Link href="/sample/valid_ffd" prefetch={false} className="btn btn-quiet w-full">See a sample result</Link>
+        </div>
+        <div className="order-2 sm:mt-6 wide:order-none wide:col-start-2 wide:row-span-3 wide:row-start-1 low:row-span-2 wide:mt-0 wide:self-center">
+          <BatterFigure />
+        </div>
       </section>
 
-      <section id="how" aria-labelledby="how-h" className="scroll-mt-6">
-        <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
-          <p className="text-sm font-medium text-fg-subtle">How it works</p>
-          <h2 id="how-h" className="display mt-2 text-3xl sm:text-4xl">From one clip to one thing to work on.</h2>
-          <ol className="mt-8 grid gap-4 md:grid-cols-3">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="panel p-5">
-                <p className="flex h-9 w-9 items-center justify-center rounded-full border border-line-strong text-sm font-semibold num" aria-hidden>{i + 1}</p>
-                <h3 className="mt-2 text-lg font-semibold">
-                  <Hold more={<p>{s.text}</p>}>{s.title}</Hold>
-                </h3>
+      <section aria-labelledby="sample-h" className="border-t border-line">
+        <div className="mx-auto grid w-full max-w-6xl gap-x-12 gap-y-6 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:py-20">
+          <h2 id="sample-h" className="display text-3xl sm:text-4xl">What you get back</h2>
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm text-fg-subtle">Sample</span>
+              <Angle label={sample.angle.short} />
+            </div>
+            <p className="display mt-3 text-2xl sm:text-3xl">{sample.verdict}</p>
+            <AnswerLines className="mt-5" lines={sample.lines} />
+          </div>
+        </div>
+      </section>
+
+      <section id="how" aria-labelledby="how-h" className="scroll-mt-6 border-t border-line">
+        <div className="mx-auto grid w-full max-w-6xl gap-x-12 gap-y-6 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:py-20">
+          <h2 id="how-h" className="display text-3xl sm:text-4xl">How it works</h2>
+          <ol className="space-y-5 text-lg leading-snug">
+            {STEPS.map((s) => (
+              <li key={s.name} className="grid grid-cols-[5.75rem_1fr] gap-x-3">
+                <span className="font-semibold">{s.name}</span>
+                <span className="text-fg-muted">{s.text}</span>
               </li>
             ))}
           </ol>
         </div>
       </section>
 
-      <section aria-labelledby="sample-h">
-        <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:items-start lg:gap-12">
+      <section aria-labelledby="true-h" className="border-t border-line">
+        <div className="mx-auto grid w-full max-w-6xl gap-x-12 gap-y-6 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:py-20">
+          <h2 id="true-h" className="display text-3xl sm:text-4xl">True today</h2>
           <div>
-            <p className="text-sm font-medium text-fg-subtle">What comes back</p>
-            <h2 id="sample-h" className="display mt-2 text-3xl sm:text-4xl">A short answer, then the evidence.</h2>
-            <p className="mt-3 max-w-md text-fg-muted">A generated example, read by the same engine as your shot.</p>
-            <dl className="panel mt-6 divide-y divide-line px-5">
-              {facts.map(([k, v]) => (
-                <div key={k} className="grid grid-cols-[8.5rem_1fr] gap-4 py-3.5">
-                  <dt className="text-sm text-fg-subtle">{k}</dt>
-                  <dd className="font-medium">{v}</dd>
-                </div>
+            <ul className="divide-y divide-line border-y border-line">
+              {TRUE_TODAY.map((t) => (
+                <li key={t.text} id={t.id} className="scroll-mt-20 py-4">
+                  {t.text}
+                  {t.link && (
+                    <Link href={t.link[0]} prefetch={false} className="-mb-2 flex min-h-11 w-fit items-center gap-1 font-medium underline-offset-4 hover:underline">
+                      {t.link[1]}
+                      <Chevron size={16} className="text-fg-subtle" />
+                    </Link>
+                  )}
+                </li>
               ))}
-            </dl>
-            <Link href="/sample/valid_ffd" prefetch={false} className="btn btn-ghost mt-6">Open the full sample</Link>
-          </div>
-          {hero && (
-            <div className="panel p-5">
-              <HeroFigure data={hero} />
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section id="levels" aria-labelledby="levels-h" className="scroll-mt-6">
-        <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
-          <p className="text-sm font-medium text-fg-subtle">Your level</p>
-          <h2 id="levels-h" className="display mt-2 text-3xl sm:text-4xl">Three levels, one engine.</h2>
-          <p className="mt-3 max-w-2xl text-fg-muted">The level changes the words, never the measurement.</p>
-          <ul className="mt-8 grid gap-4 md:grid-cols-3">
-            {LEVELS.map((l) => (
-              <li key={l.name} className="panel px-5 py-2">
-                <h3 className="font-semibold">
-                  <Hold more={<p>{l.text}</p>}>{l.name}</Hold>
-                </h3>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section id="coaches" aria-labelledby="who-h" className="scroll-mt-6">
-        <div className="mx-auto grid w-full max-w-6xl gap-4 px-4 py-12 sm:px-6 md:grid-cols-2">
-          <h2 id="who-h" className="sr-only">For players and for coaches</h2>
-          <div className="panel p-6">
-            <h3 className="display text-2xl sm:text-3xl">For players</h3>
-            <p className="mt-3 text-fg-muted">Check a shot, see your line, track the change.</p>
-            <Link href="/check" className="btn btn-primary mt-6">Check your shot</Link>
-          </div>
-          <div className="panel p-6">
-            <h3 className="display text-2xl sm:text-3xl">For coaches</h3>
-            <p className="mt-3 text-fg-muted">Review the shots players share, and set drills.</p>
-            <Link href="/coach" prefetch={false} className="btn btn-ghost mt-6">Open the coach workspace</Link>
+            </ul>
+            <Link href="/check" className="btn btn-primary btn-lg mt-10 w-full sm:w-auto sm:min-w-72">Check your shot</Link>
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="true-h">
-        <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
-          <p className="text-sm font-medium text-fg-subtle">Straight answers</p>
-          <h2 id="true-h" className="display mt-2 text-3xl sm:text-4xl">What is true today.</h2>
-          <ul className="mt-6 grid gap-x-10 md:grid-cols-2">
-            {TRUE_TODAY.map((t) => (
-              <li key={t.short} className="border-b border-line py-1">
-                <Hold more={<p>{t.full}</p>}>
-                  <span>
-                    <span className="font-semibold">{t.name}:</span> <span className="text-fg-muted">{t.short}</span>
-                  </span>
-                </Hold>
-              </li>
-            ))}
-          </ul>
-          <div className="panel mt-12 px-6 py-10 text-center">
-            <h2 className="display text-3xl sm:text-4xl">See your shot more clearly.</h2>
-            <p className="mx-auto mt-3 max-w-md text-fg-muted">No sign-up. One clip is enough.</p>
-            <div className="mt-6 flex flex-col items-center gap-2">
-              <Link href="/check" className="btn btn-primary w-full !px-7 text-base font-semibold sm:w-auto">Check your shot</Link>
-              <Link href="/science" prefetch={false} className="inline-flex min-h-11 items-center text-sm text-fg-muted underline underline-offset-4 hover:text-fg">How the analysis works and what is validated</Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <footer className="lane mt-auto">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 text-fg-muted">
-            {[["/guide", "How it works"], ["/sample", "Sample analysis"], ["/science", "Science"], ["/privacy", "Privacy"], ["/visitors", "Visitors"]].map(([href, label]) => (
-              <Link key={href} href={href!} prefetch={false} className="inline-flex min-h-11 items-center hover:text-fg">{label}</Link>
-            ))}
-          </nav>
-          <p className="text-xs text-fg-subtle">Your video stays on your phone. Not a medical assessment.</p>
-        </div>
+      <footer className="mt-auto border-t border-line">
+        <nav aria-label="Footer" className="mx-auto flex max-w-6xl flex-wrap gap-x-6 px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-sm text-fg-muted sm:px-6">
+          {[["/guide", "How to film"], ["/sample", "Sample results"], ["/science", "How it's measured"], ["/privacy", "Privacy"], ["/visitors", "Visitors"]].map(([href, label]) => (
+            <Link key={href} href={href!} prefetch={false} className="inline-flex min-h-11 items-center hover:text-fg">{label}</Link>
+          ))}
+        </nav>
       </footer>
     </main>
   );

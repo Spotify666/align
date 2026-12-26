@@ -29,7 +29,7 @@ export interface Ring {
   d: V3;
 }
 /** What a part is made of, which decides its colour. */
-export type Tone = "kit" | "skin" | "helmet" | "grille" | "pad" | "glove" | "shoe" | "sole" | "willow" | "grip";
+export type Tone = "kit" | "trousers" | "trim" | "skin" | "helmet" | "grille" | "pad" | "glove" | "shoe" | "sole" | "willow" | "grip";
 export interface Part {
   key: string;
   kind: PartKind;
@@ -64,13 +64,21 @@ const square = (a: V3, axis: V3, fallback: V3): V3 => unit(sub(a, mul(axis, dot(
 
 /** Half-widths, in body heights (a 175 cm adult: the thigh 19 cm across at the top, the knee 14). */
 export const SIZE = {
-  shoulder: 0.038, elbow: 0.027, wrist: 0.021, hip: 0.05, knee: 0.04, ankle: 0.027,
-  upperArm: [0.036, 0.027], forearm: [0.027, 0.021], thigh: [0.056, 0.041], shin: [0.04, 0.027],
-  neck: 0.03, head: 0.058, hand: 0.026, foot: 0.03, footDepth: 0.022, chestDepth: 0.075, hipDepth: 0.07,
+  shoulder: 0.037, elbow: 0.029, wrist: 0.021, hip: 0.05, knee: 0.042, ankle: 0.03,
+  upperArm: [0.038, 0.03], forearm: [0.029, 0.021], thigh: [0.06, 0.044], shin: [0.044, 0.032],
+  neck: 0.034, head: 0.058, hand: 0.026, foot: 0.03, footDepth: 0.022, chestDepth: 0.075, hipDepth: 0.07,
   /** A batting pad: half its width, half its depth, how far its face stands in front of the shin. */
   pad: { half: 0.044, depth: 0.02, ahead: 0.024 },
   helmet: 0.07,
 } as const;
+
+/** Which way the face looks along the ground, and the middle of the head: a little behind the nose, which is the point that is tracked. */
+function headOf(p: Pose): { facing: V3; head: V3 } {
+  const toNose = sub(p.head, chestOf(p));
+  const facing = unit([toNose[0], 0, toNose[2]], [1, 0, 0]);
+  return { facing, head: add(sub(p.head, mul(facing, 0.05)), [0, 0.012, 0]) };
+}
+export const headCentre = (p: Pose): V3 => headOf(p).head;
 
 /** The figure's parts for a pose, the bat's too when it holds one. */
 export function mannequinParts(p: Pose): Part[] {
@@ -83,13 +91,13 @@ export function mannequinParts(p: Pose): Part[] {
     const [sh, el, wr, hip, kn, an, heel, toe] = [j("shoulder"), j("elbow"), j("wrist"), j("hip"), j("knee"), j("ankle"), j("heel"), j("foot")];
     // Whites: long sleeves and trousers, the joints rounded in the same cloth (no manikin balls).
     parts.push(
-      { key: `${s}-upper-arm`, kind: "limb", tone: "kit", a: sh, b: el, r: SIZE.upperArm[0], r2: SIZE.upperArm[1], moves: [h("shoulder"), h("elbow")] },
+      { key: `${s}-upper-arm`, kind: "loft", tone: "kit", a: sh, b: el, r: SIZE.upperArm[0], r2: SIZE.upperArm[1], rings: sleeve(sh, el, wr), span: [0, 3], moves: [h("shoulder"), h("elbow")] },
       { key: `${s}-forearm`, kind: "loft", tone: "kit", a: el, b: wr, r: SIZE.forearm[0], r2: SIZE.forearm[1], rings: forearm(sh, el, wr, thumbSide(p, s)), span: [0, 4], moves: [h("wrist")] },
-      { key: `${s}-thigh`, kind: "limb", tone: "kit", a: hip, b: kn, r: SIZE.thigh[0], r2: SIZE.thigh[1], moves: [h("hip"), h("knee")] },
-      { key: `${s}-shin`, kind: "limb", tone: "kit", a: kn, b: an, r: SIZE.shin[0], r2: SIZE.shin[1], moves: [h("ankle")] },
+      { key: `${s}-thigh`, kind: "loft", tone: "trousers", a: hip, b: kn, r: SIZE.thigh[0], r2: SIZE.thigh[1], rings: trouser(hip, kn, an, SIZE.thigh), span: [0, 3], moves: [h("hip"), h("knee")] },
+      { key: `${s}-shin`, kind: "loft", tone: "trousers", a: kn, b: an, r: SIZE.shin[0], r2: SIZE.shin[1], rings: trouser(kn, an, toe, SIZE.shin), span: [0, 3], moves: [h("ankle")] },
     );
-    for (const [part, r] of [["shoulder", SIZE.shoulder], ["elbow", SIZE.elbow], ["wrist", SIZE.wrist], ["hip", SIZE.hip], ["knee", SIZE.knee], ["ankle", SIZE.ankle]] as const)
-      parts.push({ key: `${s}-${part}-joint`, kind: "ball", tone: "kit", a: j(part), b: j(part), r, r2: r, moves: [h(part)] });
+    for (const [part, r, tone] of [["shoulder", SIZE.shoulder, "kit"], ["elbow", SIZE.elbow, "kit"], ["wrist", SIZE.wrist, "kit"], ["hip", SIZE.hip, "trousers"], ["knee", SIZE.knee, "trousers"], ["ankle", SIZE.ankle, "trousers"]] as const)
+      parts.push({ key: `${s}-${part}-joint`, kind: "ball", tone, a: j(part), b: j(part), r, r2: r, moves: [h(part)] });
 
     // The batting pad: down the front of the shin from just above the knee to the ankle, three
     // raised bolsters down its face and the knee roll on top.
@@ -129,31 +137,30 @@ export function mannequinParts(p: Pose): Part[] {
   const halfShoulders = len(sub(p.front_shoulder, p.back_shoulder)) / 2;
   const halfHips = len(sub(p.front_hip, p.back_hip)) / 2;
   const spine = unit(sub(chest, pelvis), up);
-  const seat = halfHips + 0.036;
-  const waist = Math.max(halfHips + 0.004, halfShoulders * 0.7);
+  const seat = halfHips + 0.03;
+  const waist = Math.max(halfHips + 0.012, halfShoulders * 0.78);
   const trunk = (
-    [[-0.14, 0.004, 0.004], [-0.13, 0.037, 0.035], [-0.07, halfShoulders * 0.62, 0.046], [0.05, halfShoulders * 0.96, 0.062], [0.27, halfShoulders * 0.95, SIZE.chestDepth], [0.6, waist, SIZE.hipDepth * 0.88], [0.86, seat, SIZE.hipDepth * 0.98], [1.06, seat, SIZE.hipDepth], [1.2, seat * 0.72, SIZE.hipDepth * 0.7]] as const
+    [[-0.14, 0.004, 0.004], [-0.13, 0.037, 0.035], [-0.075, halfShoulders * 0.68, 0.047], [0.035, halfShoulders * 1.1, 0.06], [0.27, halfShoulders, SIZE.chestDepth], [0.62, waist, SIZE.hipDepth * 0.9], [0.86, seat * 0.98, SIZE.hipDepth * 0.96], [1.03, seat * 0.96, SIZE.hipDepth * 0.96], [1.13, seat * 0.6, SIZE.hipDepth * 0.62]] as const
   ).map(([t, half, deep]): Ring => {
     const w = square(lerp(shoulders, hips, Math.min(1, Math.max(0, t))), spine, shoulders);
     return { c: lerp(chest, pelvis, t), w: mul(w, half), d: mul(unit(cross(w, spine), [0, 0, 1]), deep) };
   });
   const lofted = { kind: "loft", tone: "kit", a: chest, b: pelvis, r: halfShoulders, r2: seat, rings: trunk } as const;
-  parts.push({ ...lofted, key: "chest", span: [0, 5], moves: ["chest", "front_shoulder", "back_shoulder"] }, { ...lofted, key: "hips", span: [5, 8], moves: ["pelvis", "front_hip", "back_hip"] });
+  parts.push({ ...lofted, key: "chest", span: [0, 5], moves: ["chest", "front_shoulder", "back_shoulder"] }, { ...lofted, key: "hips", tone: "trousers", span: [5, 8], moves: ["pelvis", "front_hip", "back_hip"] });
 
-  // The head, a little behind the nose (the tracked point is the nose), in a helmet facing the
-  // bowler: the dome, the peak over the eyes, the grille's bars across the face.
-  const toNose = sub(p.head, chest);
-  const facing = unit([toNose[0], 0, toNose[2]], [1, 0, 0]);
-  const head = add(sub(p.head, mul(facing, 0.05)), [0, 0.012, 0]);
+  // The head in a helmet facing the bowler: the dome, the peak over the eyes, the grille's bars
+  // across the face.
+  const { facing, head } = headOf(p);
   const neckUp = unit(sub(head, chest), up);
   const face = square(facing, neckUp, [1, 0, 0]);
   const side = unit(cross(neckUp, face), [0, 0, 1]);
   const at = (f: number, u: number, sd = 0): V3 => add(add(add(head, mul(face, f)), mul(neckUp, u)), mul(side, sd));
   const H = SIZE.helmet;
   parts.push(
+    { key: "collar", kind: "limb", tone: "trim", a: add(chest, mul(neckUp, 0.026)), b: add(chest, mul(neckUp, 0.046)), r: SIZE.neck * 1.3, r2: SIZE.neck * 1.16, moves: ["head"] },
     { key: "neck", kind: "limb", tone: "skin", a: add(chest, mul(neckUp, 0.02)), b: add(head, mul(neckUp, -0.04)), r: SIZE.neck, r2: SIZE.neck * 0.9, moves: ["head"] },
-    { key: "head", kind: "ellipsoid", tone: "skin", a: at(0.008, -0.045), b: at(0.008, 0.045), r: SIZE.head * 0.92, r2: SIZE.head, across: side, depth: SIZE.head, moves: ["head"] },
-    { key: "helmet", kind: "ellipsoid", tone: "helmet", a: at(-0.008, -0.03), b: at(-0.008, 0.078), r: H, r2: H, across: side, depth: H * 1.04, moves: ["head"] },
+    { key: "head", kind: "ellipsoid", tone: "skin", a: at(0.014, -0.082), b: at(-0.002, 0.05), r: SIZE.head * 0.86, r2: SIZE.head, across: side, depth: SIZE.head * 0.94, moves: ["head"] },
+    { key: "helmet", kind: "ellipsoid", tone: "helmet", a: at(-0.012, -0.052), b: at(-0.004, 0.092), r: H * 0.94, r2: H, across: side, depth: H * 1.06, moves: ["head"] },
     { key: "helmet-peak", kind: "box", tone: "helmet", a: at(0.045, 0.022), b: at(0.105, 0.012), r: H * 0.72, r2: H * 0.72, depth: 0.005, across: side, moves: ["head"] },
   );
   for (const [n, u] of [[0, -0.008], [1, -0.03], [2, -0.052]] as const)
@@ -200,6 +207,23 @@ export function mannequinParts(p: Pose): Part[] {
     }
   }
   return parts;
+}
+
+/** A shirt's sleeve, a little fuller above the elbow than the arm in it, and flat the way the arm bends. */
+function sleeve(sh: V3, el: V3, wr: V3): Ring[] {
+  const axis = unit(sub(el, sh), [0, -1, 0]);
+  const bend = square(sub(wr, el), axis, [1, 0, 0]);
+  const [top, end] = SIZE.upperArm;
+  return ([[0, top, top * 0.96], [0.3, top * 1.06, top], [0.72, end * 1.12, end * 1.04], [1, end, end * 0.96]] as const).map(([t, wide, deep]) => ({ c: lerp(sh, el, t), w: mul(bend, wide), d: mul(cross(axis, bend), deep) }));
+}
+
+/** A trouser leg from one joint to the next: full at the top, following the muscle behind the bone, never narrower than the cloth hangs. */
+function trouser(a: V3, b: V3, next: V3, [top, end]: readonly [number, number]): Ring[] {
+  const axis = unit(sub(b, a), [0, -1, 0]);
+  // The way the leg bends at its lower end: the muscle sits a little to that side of the bone.
+  const bend = square(sub(next, b), axis, [1, 0, 0]);
+  const calf = top < 0.05;
+  return ([[0, top * (calf ? 1 : 0.82), 0], [0.28, top * (calf ? 1.12 : 1.02), calf ? 0.006 : 0.004], [0.72, end * (calf ? 1.12 : 1.12), 0.002], [1, end, 0]] as const).map(([t, wide, off]) => ({ c: add(lerp(a, b, t), mul(bend, calf ? -off : off)), w: mul(bend, wide), d: mul(cross(axis, bend), wide * 0.96) }));
 }
 
 /** Which side of the forearm the thumb is on: toward the blade when the hand is on the bat, else as the arm hangs. */

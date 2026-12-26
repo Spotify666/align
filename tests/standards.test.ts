@@ -55,7 +55,7 @@ describe("the quality bar", () => {
 
   it("a report screen never prints milliseconds or a signed number", () => {
     // Standing rule 8. Looks at the words a person reads: text between tags and in template strings.
-    const files = [...walk("src/components/report"), ...walk("src/components/lesson")].filter((f) => f.endsWith(".tsx"));
+    const files = walk("src/components/report").filter((f) => f.endsWith(".tsx"));
     for (const f of files) {
       const text = read(f)
         .split("\n")

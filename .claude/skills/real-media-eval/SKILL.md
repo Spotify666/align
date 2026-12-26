@@ -39,7 +39,7 @@ npm run build && npx next start -p 3123 &                 # the build under test
 CHROMIUM_PATH=/opt/pw-browsers/chromium CASES=<cases.json> \
   node scripts/eval/run.mjs http://localhost:3123 <mediaDir> <outDir> [id,id]
 ```
-`SHOT=back` runs every case as a back-foot defence request (`/analyse?shot=back`); offline,
+`SHOT=back` runs every case as a back-foot defence request (`/check?shot=back`); offline,
 `TARGET=back_foot_defence` does the same in `verdicts.probe.ts`, and `TARGET=none` analyses every
 track as a front-foot defence (tracks exported with `SHOT=back` carry the back-foot target: drop
 it before comparing the front-foot path with the locked build). No front-foot or other-shot case

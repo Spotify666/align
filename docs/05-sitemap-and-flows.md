@@ -1,43 +1,53 @@
 # 05 · Sitemap and flows
 
+Rewritten 2026-12-25. The same thing in pictures, always today's: `/design` (`src/lib/screen-map.ts`).
+
 ## Sitemap
 
 | Route | Purpose |
 |---|---|
-| `/` | What Align does, sample report, the four outcomes |
-| `/guide` | Seven illustrated steps and FAQ |
-| `/analyse` | Capture flow |
-| `/report/[id]` | Report from this device (or cloud when signed in) |
-| `/sample`, `/sample/[key]` | DEMO DATA reports for every outcome |
-| `/sessions` | Shot library with search and filters |
-| `/progress` | Trends per measure, baseline |
-| `/profile` | Batting details, baseline, account, consent, data controls |
-| `/coach` | Invite codes, review queue, notes |
-| `/science` | Thresholds, ranges, index weights, versions |
-| `/privacy` | What is stored, where, for how long |
-| `/design-system` | Tokens and components |
-| `/signin`, `/auth/callback` | Magic-link sign-in |
+| `/` | What Aline is, one action, a real answer |
+| `/home` | Check your shot, the last one's fix, what the line is |
+| `/check` | Film, upload or check photos; `/analyse` still opens it |
+| `/check/pair` | Two phones, one ball |
+| `/report/[id]`, `/report/[id]/print` | A report from this device, or from the account when signed in; the same on paper |
+| `/angles` | One ball from two angles |
+| `/sample`, `/sample/[key]` | Every kind of answer, on made-up batters |
+| `/sessions` | Your shots |
+| `/progress` | What moved, measure by measure |
+| `/profile` | The batter, the account, a coach, your data |
+| `/library`, `/library/manage` | What a shot can be set beside; recording a permission (admins) |
+| `/models`, `/models/edit`, `/models/motion` | Your own picture of a correct shot; whole shots in motion |
+| `/coach` | A coach's players and their shots |
+| `/guide`, `/science`, `/privacy` | How to film, how it is measured, what is kept |
+| `/design`, `/design-system`, `/visitors` | Every screen; the pieces they are made of; how many people came |
+| `/signin`, `/auth/callback` | Sign-in by email link |
 
-## Capture flow (one screen to add, then automatic)
+Also redirects: `/how-it-works`, `/settings`, `/levels`, `/players`, `/coaches`.
 
-**Add** — upload a video (any length) or 1–12 photos, or record. On-device processing consent is a checkbox on the same screen; filming tips are collapsed below it.
+## Checking a shot
 
-**Automatic run**, shown as a live list of named stages, each with what was decided:
+**First time only**: which way they bat, their age (optional), and yes to reading the video on the device.
 
-| Stage | What Align decides | Correction |
+**Add**: record, upload one video, or open "Other ways" (photos, a camera guide, two angles of one ball).
+
+**Then by itself**, shown as a list, each step with what was decided:
+
+| Step | What Aline decides | To correct it |
 |---|---|---|
-| Reading the video | size, real frame rate, codec | — |
-| Finding the shot | best verified shot window; camera cuts, replays and close-ups skipped | "Change" → shot picker |
-| Finding the batter | the person batting: both hands together on a handle, not crouched, bat seen at the hands, in view through the shot | "Change" → tap the batter (only when several people) |
-| Camera position | side-on / bowler's end / behind, from 3D pose | "Change" → camera picker |
-| Checking the recording | quality gate; if a shot fails, the next-best shot is tried automatically (up to 3) | only on failure: concrete fixes, nothing processed |
-| Tracking the body | crop follows the batter frame by frame (pans, zooms); lost → re-anchored on the scan or the person detector; GPU → CPU fallback | — |
-| Building your report | engine, keyframes, local save | — |
+| Reading the video | size, real frame rate, format | |
+| Finding the shot | the clearest shot in it; cuts, replays and close-ups skipped | "Change": pick the shot |
+| Finding the batter | the person batting | "Change": tap the batter (when there are several people) |
+| Camera position | side-on, bowler's end or behind | "Change": pick it |
+| Checking the recording | good enough or not; the next-best shot is tried by itself, up to three | Only on failure: what to change |
+| Following the body | every frame of the shot, through pans and zooms | |
+| Building the report | the engine, a few stills, saved on the device | |
 
-Photos: Reading the photos → Finding the batter → Camera position → Building your report.
+**From the report, when the ball or bat wasn't seen**: "Add ball and bat", in a few pictures, while the
+clip is still open.
 
-**Optional, from the report**: when the ball or bat wasn't seen, "Add ball and bat" opens marking (stumps, bounce, contact, ball after, bat) on the same clip while it is still open in this session, then updates the same report.
+## Reading a report
 
-## Report reading order
-
-Verdict and whether a score is allowed → evidence viewer → strength and priority → delivery context → six domains → measures → drill plan → limits → versions.
+The answer (at most five plain lines) and one button; then closed rows, by age (docs/13, "Every age"):
+under 13 "See your shot" and "Practise this"; everyone else Evidence, Training, Comparison, Progress,
+Technical details.

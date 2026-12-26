@@ -2,7 +2,7 @@
 // versioned, and kept separate from population coaching ranges.
 
 import { clamp, round, weightedMeanStd } from "./math";
-import { METRICS, th } from "./registry";
+import { ALL_METRICS, th } from "./registry";
 import type { AnalysisPayload, Metric } from "./types";
 
 export interface BaselineMetric {
@@ -42,7 +42,8 @@ export function buildBaseline(payloads: AnalysisPayload[], opts: { version: numb
   const valid = payloads.filter((p) => p.analysis_status === "valid");
   const metrics: Record<string, BaselineMetric> = {};
   const consistency: number[] = [];
-  for (const def of METRICS) {
+  // Both defences' measures: a shot carries only its own, and shots of one kind are passed in.
+  for (const def of ALL_METRICS) {
     const rows = valid
       .map((p) => p.metrics.find((m) => m.id === def.id))
       .filter((m): m is Metric => !!m && m.value !== null && m.status !== "not_measured");

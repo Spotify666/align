@@ -1,432 +1,443 @@
 "use client";
-// The coach workspace: invite players, group them into squads, review their shared shots (not
-// yet reviewed first, then the least clear recordings), give your own view beside Aline's
-// result (which you can never change), assign a focus, a drill and a retest date, see the
-// history of what you did, and export it. The database decides what a coach may see and do.
+// The coach's page: the shots players shared, one at a time (not yet reviewed first, then the
+// least clear recordings), with one form to answer each: do you agree, what to work on, a
+// drill. Squads, invites, what was set and the history sit in closed rows below. A coach's
+// words never change Aline's result, and the database decides what a coach may see and do.
 
-import { PageLoading } from "@/components/common/page-loading";
+import type { User } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import type { User } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase/client";
+import type { FocusArea } from "@/engine/category";
+import type { TargetShot } from "@/engine/types";
 import { currentUser } from "@/lib/cloud";
 import {
-  addAssignment,
-  addToSquad,
-  createSquad,
-  exportCsv,
-  listAssessments,
-  listAssignments,
-  listHistory,
-  listQueue,
-  listSquads,
-  queueOrder,
-  removeFromSquad,
-  saveAssessment,
-  setAssignmentStatus,
-  type Agreement,
-  type Assessment,
-  type Assignment,
-  type HistoryRow,
-  type QueueItem,
-  type Squad,
+  addAssignment, addToSquad, createSquad, exportCsv, listAssessments, listAssignments, listHistory, listQueue, listShots, listSquads,
+  QUEUE_HOLDS, queueOrder, removeFromSquad, saveAssessment, setAssignmentStatus,
+  type Agreement, type Assessment, type Assignment, type HistoryRow, type QueueItem, type Squad,
 } from "@/lib/coach";
+import { copyText, saveFile, shareOrCopy } from "@/lib/share";
+import { SHOT_NAME } from "@/lib/shot-words";
 import { FOCUS_AREAS } from "@/lib/store";
-import type { FocusArea } from "@/engine/category";
-import { StatusPill } from "../report/status";
-import { Users } from "../icons";
+import { supabase } from "@/lib/supabase/client";
+import { Fold } from "../common/fold";
+import { PageLoading } from "../common/page-loading";
+import { Pills } from "../common/pills";
+import { STATUS_META } from "../report/status";
 
 type Player = { id: string; name: string };
+type Invite = { code: string; expires_at: string };
 
-const AGREE: Array<{ id: Agreement; label: string }> = [
-  { id: "agree", label: "I agree" },
-  { id: "disagree", label: "I disagree" },
+const AGREE: ReadonlyArray<{ id: Agreement; label: string }> = [
+  { id: "agree", label: "Yes" },
+  { id: "disagree", label: "No" },
   { id: "unsure", label: "Not sure" },
 ];
+const RESULT: Record<QueueItem["status"], string> = { valid: "confirmed", invalid_for_requested_analysis: "another shot was played", uncertain_shot: "not confirmed", capture_failed: "couldn't be read" };
+const NOT_SAVED = "That wasn't saved. Check your connection and try again.";
 const focusLabel = (f: FocusArea | null) => (f ? FOCUS_AREAS.find((a) => a.id === f)?.label ?? f : "");
-const clarity = (c: number) => (c >= 0.75 ? "Clear recording" : c >= 0.5 ? "Fair recording" : "Unclear recording");
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const shotName = (q: QueueItem) => SHOT_NAME[q.requested_shot as TargetShot] ?? "Shot";
 
 export function CoachPage() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [codes, setCodes] = useState<Array<{ code: string; expires_at: string }>>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [codes, setCodes] = useState<Invite[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [squads, setSquads] = useState<Squad[]>([]);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [history, setHistory] = useState<HistoryRow[]>([]);
-  const [squadFilter, setSquadFilter] = useState<string>("all");
+  const [squad, setSquad] = useState<string>("all");
   const [open, setOpen] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const load = async (u: User) => {
     try {
       const sb = supabase();
-      const [{ data: inv }, { data: links }] = await Promise.all([
-        sb.from("coach_invites").select("code, expires_at").order("created_at", { ascending: false }),
+      const [inv, links] = await Promise.all([
+        sb.from("coach_invites").select("code, expires_at").gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }),
         sb.from("coach_links").select("player_id, status").eq("coach_id", u.id),
       ]);
-      setCodes(inv ?? []);
-      const ids = (links ?? []).filter((l) => l.status === "active").map((l) => l.player_id as string);
+      if (inv.error ?? links.error) throw inv.error ?? links.error;
+      setCodes(inv.data ?? []);
+      const ids = (links.data ?? []).filter((l) => l.status === "active").map((l) => l.player_id as string);
       const { data: profs } = ids.length ? await sb.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
-      setPlayers(ids.map((id, i) => ({ id, name: profs?.find((p) => p.id === id)?.display_name ?? `Player ${i + 1}` })));
-      const [sq, q, as, ag, hi] = await Promise.all([listSquads(), listQueue(ids), listAssessments(), listAssignments(), listHistory()]);
+      setPlayers(ids.map((id, i) => ({ id, name: profs?.find((p) => p.id === id)?.display_name || `Player ${i + 1}` })));
+      const [sq, q, as, ag, hi] = await Promise.all([listSquads(), listQueue(ids), listAssessments({ coachId: u.id }), listAssignments({ coachId: u.id }), listHistory()]);
       setSquads(sq);
       setQueue(q);
-      setAssessments(as.filter((a) => a.coach_id === u.id));
-      setAssignments(ag.filter((a) => a.coach_id === u.id));
+      setAssessments(as);
+      setAssignments(ag);
       setHistory(hi);
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Couldn't load the workspace.");
+      setProblem(null);
+      return as;
+    } catch {
+      setProblem("Your players' shots couldn't be loaded. Check your connection.");
+    } finally {
+      setLoaded(true);
     }
   };
 
   useEffect(() => {
-    currentUser().then((u) => {
+    currentUser().then(async (u) => {
       setUser(u);
-      if (u) load(u);
+      if (!u) return;
+      const answered = await load(u);
+      // Back from a player's report: that shot's own row, open to be answered.
+      const id = new URLSearchParams(window.location.search).get("shot");
+      if (!id) return;
+      setOpen(id);
+      setShowDone(!!answered?.some((a) => a.analysis_id === id && a.reviewed_at));
+      requestAnimationFrame(() => document.getElementById(`shot-${id}`)?.scrollIntoView({ block: "start" }));
     });
   }, []);
 
   const reviewed = useMemo(() => new Set(assessments.filter((a) => a.reviewed_at).map((a) => a.analysis_id)), [assessments]);
   const nameOf = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players]);
   const shown = useMemo(() => {
-    const members = squadFilter === "all" ? null : new Set(squads.find((s) => s.id === squadFilter)?.members ?? []);
+    const members = squad === "all" ? null : new Set(squads.find((s) => s.id === squad)?.members ?? []);
     return queueOrder(queue.filter((q) => !members || members.has(q.owner_id)), reviewed);
-  }, [queue, reviewed, squadFilter, squads]);
+  }, [queue, reviewed, squad, squads]);
 
-  if (user === undefined) return <PageLoading what="Checking who is signed in…" />;
+  if (user === undefined || (user && !loaded)) return <PageLoading what={user ? "Getting your players' shots…" : "Checking who is signed in…"} />;
+  if (!user) return <SignedOut />;
+
+  const waiting = shown.filter((q) => !reviewed.has(q.id));
+  const done = shown.filter((q) => reviewed.has(q.id));
+  const set = assignments.filter((a) => a.status === "open");
+  const row = (q: QueueItem) => {
+    const m = STATUS_META[q.status];
+    const player = nameOf.get(q.owner_id) ?? "Player";
+    return (
+      <Fold
+        key={q.id}
+        id={`shot-${q.id}`}
+        as="h3"
+        open={open === q.id}
+        onToggle={(o) => setOpen((was) => (o ? q.id : was === q.id ? null : was))}
+        title={<>{player}<span className="font-normal text-fg-muted">, {day(q.recorded_at)}</span></>}
+        hint={<span className="flex items-center gap-2"><m.Icon size={16} aria-hidden className={`shrink-0 ${m.tone}`} />{shotName(q)}, {RESULT[q.status]}{q.capture_confidence < 0.5 ? ". Hard to see" : ""}</span>}
+      >
+        {open === q.id && (
+          <Answer
+            q={q}
+            player={player}
+            was={assessments.find((a) => a.analysis_id === q.id) ?? null}
+            coachId={user.id}
+            onSent={() => {
+              setOpen(null);
+              setSaid(`Sent. ${player} sees it with their report.`);
+              load(user);
+            }}
+          />
+        )}
+      </Fold>
+    );
+  };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-10 px-4 py-10 sm:px-6">
-      <header>
-        <h1 className="display text-4xl sm:text-5xl">Coach workspace</h1>
-        <p className="mt-3 max-w-2xl text-fg-muted">
-          Review what your players share. Your view never changes Aline&apos;s.
+    <div className="mx-auto max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
+      <h1 className="display text-[2.2rem] sm:text-5xl">Your players</h1>
+      {problem && (
+        <p role="alert" className="mt-4 text-bad">
+          {problem} <button type="button" className="min-h-11 font-medium underline underline-offset-4" onClick={() => load(user)}>Try again</button>
         </p>
-      </header>
+      )}
 
-      {!user ? (
-        <div className="panel space-y-3 p-6">
-          <p className="flex items-center gap-2 font-semibold"><Users /> Sign in to coach</p>
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-fg-muted">
-            <li>Sign in and create an invite code here.</li>
-            <li>Your player enters the code in their Profile: that is their consent to share.</li>
-            <li>Their saved shots appear in your review queue.</li>
-          </ol>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/signin?next=/coach" className="btn btn-primary">Sign in</Link>
-            <Link href="/sample/valid_ffd" className="btn btn-ghost">See a player&apos;s report</Link>
-          </div>
+      {!players.length ? (
+        <div className="mt-3">
+          <p className="text-lg text-fg-muted">Send a player a code. Once they type it into their profile, the shots they save appear here.</p>
+          <div className="mt-7"><Invites codes={codes} coachId={user.id} onNew={(c) => setCodes((was) => [c, ...was])} /></div>
         </div>
       ) : (
         <>
-          {msg && <p role="alert" className="text-sm text-bad">{msg}</p>}
+          <p className="mt-3 text-lg text-fg-muted" role="status">{said ?? (waiting.length ? `${waiting.length === 1 ? "One shot" : `${waiting.length} shots`} to look at.` : "Nothing waiting for you.")}</p>
+          {squads.length > 0 && (
+            <div className="mt-6"><Pills label="Show" labelHidden columns={Math.min(3, squads.length + 1)} options={[{ id: "all", label: "Everyone" }, ...squads.map((s) => ({ id: s.id, label: s.name }))]} value={squad} onChange={setSquad} /></div>
+          )}
+          {waiting.length > 0 && (
+            <section aria-label="To review" className="mt-7">
+              <div className="border-t border-line">{waiting.map(row)}</div>
+            </section>
+          )}
+          {queue.length === QUEUE_HOLDS && <p className="mt-3 text-sm text-fg-subtle">Your players&apos; latest {QUEUE_HOLDS} shots are listed here.</p>}
+          {!shown.length && <p className="mt-6 text-fg-muted">No shots yet. A shot appears here when a player saves it to their account.</p>}
 
-          <Section title="Review queue" note="Not yet reviewed first, then the least clear recordings: they most need your eye.">
-            {squads.length > 0 && (
-              <div role="radiogroup" aria-label="Show" className="flex flex-wrap gap-1.5">
-                {[{ id: "all", name: "Everyone" }, ...squads].map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={squadFilter === s.id}
-                    onClick={() => setSquadFilter(s.id)}
-                    className={`min-h-11 rounded-full border px-4 text-sm font-medium ${squadFilter === s.id ? "border-fg bg-tint text-fg" : "border-line-strong text-fg-muted hover:text-fg"}`}
-                  >
-                    {s.name}
-                  </button>
-                ))}
-              </div>
+          <div className="mt-11 border-t border-line">
+            {done.length > 0 && (
+              <Fold as="h2" title="Reviewed" hint={done.length === 1 ? "1 shot" : `${done.length} shots`} open={showDone} onToggle={setShowDone}>
+                <div className="border-t border-line">{done.map(row)}</div>
+              </Fold>
             )}
-            {shown.length === 0 ? (
-              <p className="text-fg-muted">{players.length ? "No shared shots yet. A player's shots appear here once they save them to their account." : "Link a player first (below)."}</p>
-            ) : (
-              <ul className="space-y-2">
-                {shown.map((q) => (
-                  <QueueRow
-                    key={q.id}
-                    q={q}
-                    player={nameOf.get(q.owner_id) ?? "Player"}
-                    reviewed={reviewed.has(q.id)}
-                    open={open === q.id}
-                    onToggle={() => setOpen(open === q.id ? null : q.id)}
-                    assessment={assessments.find((a) => a.analysis_id === q.id) ?? null}
-                    coachId={user.id}
-                    onSaved={() => load(user)}
-                  />
-                ))}
-              </ul>
-            )}
-          </Section>
-
-          <Section title="Assignments" note="What you asked each player to work on. They see it beside their report and mark it done.">
-            {assignments.length === 0 ? (
-              <p className="text-fg-muted">None yet. Assign from a shot in the queue.</p>
-            ) : (
-              <ul className="space-y-2">
-                {[...assignments].sort((a, b) => Number(a.status !== "open") - Number(b.status !== "open")).map((a) => (
-                  <li key={a.id} className="panel flex flex-wrap items-center gap-x-3 gap-y-1 p-4 text-sm">
-                    <span className="font-medium">{nameOf.get(a.player_id) ?? "Player"}</span>
-                    <span className="text-fg-muted">{[focusLabel(a.focus), a.drill].filter(Boolean).join(" · ")}</span>
-                    {a.retest_by && <span className="text-fg-subtle">retest by {new Date(a.retest_by).toLocaleDateString()}</span>}
-                    <span className="ml-auto">{a.status === "done" ? "Done" : a.status === "cancelled" ? "Cancelled" : "Open"}</span>
-                    {a.status === "open" && (
-                      <button className="btn btn-ghost !min-h-11" onClick={async () => { await setAssignmentStatus(a.id, "cancelled"); load(user); }}>Cancel</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-
-          <SquadsSection squads={squads} players={players} onChange={() => load(user)} />
-
-          <Section title="Invite a player" note="Each code works once and lasts 14 days.">
-            <button
-              className="btn btn-primary"
-              onClick={async () => {
-                await supabase().from("profiles").upsert({ id: user.id, role: "coach" });
-                const { data, error } = await supabase().from("coach_invites").insert({ coach_id: user.id }).select("code, expires_at").single();
-                if (error) return setMsg(error.message);
-                setCodes((c) => [data!, ...c]);
-                setMsg(null);
-              }}
-            >
-              Create invite code
-            </button>
-            <ul className="space-y-1">
-              {codes.map((c) => (
-                <li key={c.code} className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="num text-lg tracking-wider">{c.code}</span>
-                  <span className="text-fg-subtle">expires {new Date(c.expires_at).toLocaleDateString()}</span>
-                  <button className="btn btn-ghost !min-h-11" onClick={() => navigator.clipboard?.writeText(c.code)}>Copy</button>
-                </li>
-              ))}
-            </ul>
-          </Section>
-
-          <Section title="History" note="Everything you did, as the player sees it too.">
-            {history.length === 0 ? (
-              <p className="text-fg-muted">Nothing yet.</p>
-            ) : (
-              <ul className="divide-y divide-line text-sm">
-                {history.map((h) => (
-                  <li key={h.id} className="flex flex-wrap gap-x-3 py-2">
-                    <span className="num text-fg-subtle">{new Date(h.created_at).toLocaleString()}</span>
-                    <span>{historyWords(h)}</span>
-                    {h.subject_owner && nameOf.get(h.subject_owner) && <span className="text-fg-muted">· {nameOf.get(h.subject_owner)}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <button
-              className="btn btn-ghost"
-              onClick={() => {
-                const csv = exportCsv({ players: nameOf, analyses: new Map(queue.map((q) => [q.id, q])), assessments, assignments });
-                const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `aline-coach-${new Date().toISOString().slice(0, 10)}.csv`;
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-            >
-              Export my assessments and assignments
-            </button>
-          </Section>
+            <Fold as="h2" title="Drills you've set" hint={set.length ? `${set.length} still to do` : "None waiting"}>
+              {!assignments.length ? (
+                <p className="text-fg-muted">Add a drill when you answer a shot, and it is listed here until the player marks it done.</p>
+              ) : (
+                <ul className="divide-y divide-line border-y border-line">
+                  {[...set, ...assignments.filter((a) => a.status !== "open")].map((a) => (
+                    <li key={a.id} className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                      <span className="min-w-0 flex-1 basis-48">
+                        <span className="block font-medium">{a.drill || focusLabel(a.focus) || "To work on"}</span>
+                        <span className="block text-sm text-fg-muted">{nameOf.get(a.player_id) ?? "Player"}{a.retest_by ? `, check again by ${day(a.retest_by)}` : ""}</span>
+                      </span>
+                      {a.status === "open" ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          onClick={async () => {
+                            await setAssignmentStatus(a.id, "cancelled").catch(() => setProblem(NOT_SAVED));
+                            load(user);
+                          }}
+                        >
+                          Call it off
+                        </button>
+                      ) : (
+                        <span className={a.status === "done" ? "text-ok" : "text-fg-subtle"}>{a.status === "done" ? "Done" : "Called off"}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Fold>
+            <Fold as="h2" title="Squads" hint={squads.length ? squads.map((s) => s.name).join(", ") : "Look at one group at a time"}>
+              <Squads squads={squads} players={players} onChange={() => load(user)} />
+            </Fold>
+            <Fold as="h2" title="Invite a player" hint="Send them a code">
+              <Invites codes={codes} coachId={user.id} onNew={(c) => setCodes((was) => [c, ...was])} />
+            </Fold>
+            <Fold as="h2" title="History" hint="What you did, as your players see it too">
+              {!history.length ? (
+                <p className="text-fg-muted">Nothing yet.</p>
+              ) : (
+                <ul className="divide-y divide-line border-y border-line">
+                  {history.map((h) => (
+                    <li key={h.id} className="py-3">
+                      <span className="block">{historyWords(h)}{h.subject_owner && nameOf.get(h.subject_owner) ? `, ${nameOf.get(h.subject_owner)}` : ""}</span>
+                      <span className="block text-sm text-fg-subtle">{new Date(h.created_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost mt-5"
+                onClick={async () => {
+                  // Every shot the file names, not only the latest ones listed above.
+                  const shots = new Map(queue.map((q) => [q.id, q]));
+                  const older = new Set([...assessments, ...assignments].flatMap((a) => (a.analysis_id && !shots.has(a.analysis_id) ? [a.analysis_id] : [])));
+                  try {
+                    for (const q of await listShots([...older])) shots.set(q.id, q);
+                  } catch {
+                    return setProblem("The spreadsheet couldn't be made. Check your connection.");
+                  }
+                  const csv = exportCsv({ players: nameOf, analyses: shots, assessments, assignments });
+                  saveFile({ name: `aline-coach-${new Date().toISOString().slice(0, 10)}.csv`, blob: new Blob([csv], { type: "text/csv" }) });
+                }}
+              >
+                Download as a spreadsheet
+              </button>
+            </Fold>
+          </div>
         </>
       )}
     </div>
   );
 }
 
-function historyWords(h: HistoryRow): string {
-  const verb = h.action === "insert" ? "added" : h.action === "delete" ? "removed" : h.action === "update" ? "changed" : h.action.replace(/_/g, " ");
-  const what: Record<string, string> = { squads: "a squad", squad_members: "a player in a squad", coach_assessments: "your view of a shot", assignments: "an assignment", coach_link: "a player link" };
-  const status = typeof h.detail?.status === "string" && h.subject_type === "assignments" && h.action === "update" ? ` (now ${h.detail.status})` : "";
-  return `${what[h.subject_type] ?? h.subject_type} ${verb}${status}`.replace(/^./, (c) => c.toUpperCase());
-}
-
-function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+function SignedOut() {
   return (
-    <section className="space-y-3" aria-label={title}>
-      <h2 className="text-2xl font-semibold">{title}</h2>
-      {note && <p className="text-sm text-fg-muted">{note}</p>}
-      {children}
-    </section>
-  );
-}
-
-function QueueRow({ q, player, reviewed, open, onToggle, assessment, coachId, onSaved }: { q: QueueItem; player: string; reviewed: boolean; open: boolean; onToggle: () => void; assessment: Assessment | null; coachId: string; onSaved: () => void }) {
-  return (
-    <li className="panel">
-      <button className="flex min-h-11 w-full flex-wrap items-center gap-3 p-4 text-left" aria-expanded={open} onClick={onToggle}>
-        <StatusPill payload={{ analysis_status: q.status, mode: "video" }} />
-        <span className="font-semibold">{player}</span>
-        <span className="text-sm text-fg-muted">{q.title ?? "Shot"} · {new Date(q.recorded_at).toLocaleDateString()}</span>
-        <span className="text-xs text-fg-subtle">{clarity(q.capture_confidence)}</span>
-        <span className={`ml-auto text-sm ${reviewed ? "text-ok" : "text-brand"}`}>{reviewed ? "Reviewed" : "To review"}</span>
-      </button>
-      {open && <AssessPanel q={q} assessment={assessment} coachId={coachId} onSaved={onSaved} />}
-    </li>
-  );
-}
-
-function AssessPanel({ q, assessment, coachId, onSaved }: { q: QueueItem; assessment: Assessment | null; coachId: string; onSaved: () => void }) {
-  const [agrees, setAgrees] = useState<Agreement | null>(assessment?.agrees ?? null);
-  const [focus, setFocus] = useState<FocusArea | "">(assessment?.focus ?? "");
-  const [notes, setNotes] = useState(assessment?.notes ?? "");
-  const [drill, setDrill] = useState("");
-  const [retest, setRetest] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  const run = async (what: () => Promise<void>, said: string) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await what();
-      setDone(said);
-      onSaved();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Couldn't save.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-5 border-t border-line p-4">
-      <p className="text-sm">
-        <Link href={`/report/${q.id}`} className="font-medium underline underline-offset-4">Open the report</Link>
-        <span className="text-fg-muted"> · Aline&apos;s result stays as it is, whatever you write here.</span>
-      </p>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Your view of Aline&apos;s result</legend>
-        <div className="flex flex-wrap gap-1.5">
-          {AGREE.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              aria-pressed={agrees === a.id}
-              onClick={() => setAgrees(agrees === a.id ? null : a.id)}
-              className={`min-h-11 rounded-full border px-4 text-sm ${agrees === a.id ? "border-fg bg-tint text-fg" : "border-line-strong text-fg-muted"}`}
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <label className="block text-sm">
-        <span className="font-medium">Main thing to work on</span>
-        <select className="field mt-1 w-full" value={focus} onChange={(e) => setFocus(e.target.value as FocusArea | "")}>
-          <option value="">Choose</option>
-          {FOCUS_AREAS.filter((a) => a.id !== "reference").map((a) => (
-            <option key={a.id} value={a.id}>{a.label}</option>
-          ))}
-        </select>
-      </label>
-      <label className="block text-sm">
-        <span className="font-medium">Your notes for the player</span>
-        <textarea className="field mt-1 min-h-24 w-full" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <button
-        className="btn btn-primary"
-        disabled={busy}
-        onClick={() => run(() => saveAssessment({ analysis_id: q.id, coach_id: coachId, agrees, focus: focus || null, notes, reviewed: true }), "Saved and marked reviewed. The player sees it with their report.")}
-      >
-        Save and mark reviewed
-      </button>
-
-      <fieldset className="space-y-3 border-t border-line pt-4">
-        <legend className="text-sm font-medium">Assign to the player</legend>
-        <label className="block text-sm">
-          <span className="text-fg-muted">Drill</span>
-          <input className="field mt-1 w-full" maxLength={120} value={drill} onChange={(e) => setDrill(e.target.value)} placeholder="For example: mirror drill, 3 sets of 10" />
-        </label>
-        <label className="block text-sm">
-          <span className="text-fg-muted">Check again by</span>
-          <input type="date" className="field mt-1 w-full" value={retest} onChange={(e) => setRetest(e.target.value)} />
-        </label>
-        <button
-          className="btn btn-ghost"
-          disabled={busy || (!drill.trim() && !focus)}
-          onClick={() =>
-            run(async () => {
-              await addAssignment({ player_id: q.owner_id, analysis_id: q.id, focus: focus || null, drill, retest_by: retest || null, note: "" });
-              setDrill("");
-              setRetest("");
-            }, "Assigned. The player sees it beside this report.")
-          }
-        >
-          Assign
-        </button>
-      </fieldset>
-      {done && <p role="status" className="text-sm text-ok">{done}</p>}
-      {err && <p role="alert" className="text-sm text-bad">{err}</p>}
+    <div className="mx-auto max-w-2xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
+      <h1 className="display text-[2.2rem] sm:text-5xl">For coaches</h1>
+      <p className="mt-3 text-lg text-fg-muted">See the shots your players share, and tell them what to work on.</p>
+      <ol className="mt-7 divide-y divide-line border-y border-line">
+        {["Sign in and send your player a code.", "They type it into their profile. That is their yes to sharing.", "The shots they save appear here for you to answer."].map((t, i) => (
+          <li key={t} className="flex gap-4 py-4"><span className="num w-5 shrink-0 font-semibold text-brand" aria-hidden>{i + 1}</span>{t}</li>
+        ))}
+      </ol>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link href="/signin?next=/coach" className="btn btn-primary btn-lg">Sign in</Link>
+        <Link href="/sample/valid_ffd" className="btn btn-ghost btn-lg">See a player&apos;s report</Link>
+      </div>
     </div>
   );
 }
 
-function SquadsSection({ squads, players, onChange }: { squads: Squad[]; players: Player[]; onChange: () => void }) {
+function historyWords(h: HistoryRow): string {
+  const verb = h.action === "insert" ? "added" : h.action === "delete" ? "removed" : h.action === "update" ? "changed" : h.action.replace(/_/g, " ");
+  const what: Record<string, string> = { squads: "a squad", squad_members: "a player in a squad", coach_assessments: "your view of a shot", assignments: "a drill", coach_link: "a player's link" };
+  const status = typeof h.detail?.status === "string" && h.subject_type === "assignments" && h.action === "update" ? `, now ${h.detail.status}` : "";
+  return `${what[h.subject_type] ?? h.subject_type} ${verb}${status}`.replace(/^./, (c) => c.toUpperCase());
+}
+
+interface Draft {
+  agrees: Agreement | null;
+  focus: FocusArea | "";
+  notes: string;
+  drill: string;
+  again: string;
+}
+// What is half written stays while the app is open: a coach opens the report and comes back to it.
+const drafts = new Map<string, Draft>();
+
+/** The coach's answer to one shot: one form, one button. A drill or a date makes it something to do. */
+function Answer({ q, player, was, coachId, onSent }: { q: QueueItem; player: string; was: Assessment | null; coachId: string; onSent: () => void }) {
+  const [draft, setDraft] = useState<Draft>(() => drafts.get(q.id) ?? { agrees: was?.agrees ?? null, focus: was?.focus ?? "", notes: was?.notes ?? "", drill: "", again: "" });
+  const { agrees, focus, notes, drill, again } = draft;
+  const write = (patch: Partial<Draft>) => {
+    const next = { ...draft, ...patch };
+    drafts.set(q.id, next);
+    setDraft(next);
+  };
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  return (
+    <form
+      className="space-y-6"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setErr(false);
+        try {
+          await saveAssessment({ analysis_id: q.id, coach_id: coachId, agrees, focus: focus || null, notes, reviewed: true });
+          if (drill.trim() || again) await addAssignment({ player_id: q.owner_id, analysis_id: q.id, focus: focus || null, drill, retest_by: again || null, note: "" });
+          drafts.delete(q.id);
+          onSent();
+        } catch {
+          setErr(true);
+          setBusy(false);
+        }
+      }}
+    >
+      <Link href={`/report/${q.id}`} className="btn btn-ghost">Open the report</Link>
+      <Pills label="Do you agree with Aline?" options={AGREE} value={agrees} onChange={(v) => write({ agrees: v })} />
+      <label className="block">
+        <span className="text-sm font-semibold">Main thing to work on</span>
+        <select className="field mt-1.5" value={focus} onChange={(e) => write({ focus: e.target.value as FocusArea | "" })}>
+          <option value="">Choose one</option>
+          {FOCUS_AREAS.filter((a) => a.id !== "reference").map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+        </select>
+      </label>
+      <label className="block">
+        <span className="text-sm font-semibold">Your words for {player}</span>
+        <textarea className="field mt-1.5 min-h-24" maxLength={2000} value={notes} onChange={(e) => write({ notes: e.target.value })} />
+      </label>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <label className="block">
+          <span className="text-sm font-semibold">A drill</span> <span className="text-sm text-fg-subtle">(optional)</span>
+          <input className="field mt-1.5" maxLength={120} value={drill} onChange={(e) => write({ drill: e.target.value })} placeholder="Mirror drill, 3 sets of 10" />
+        </label>
+        <label className="block">
+          <span className="text-sm font-semibold">Check again by</span> <span className="text-sm text-fg-subtle">(optional)</span>
+          <input type="date" className="field mt-1.5" value={again} onChange={(e) => write({ again: e.target.value })} />
+        </label>
+      </div>
+      <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? "Sending…" : `Send to ${player}`}</button>
+      <p className="text-sm text-fg-subtle">Aline&apos;s own result stays as it is.</p>
+      {err && <p role="alert" className="text-bad">{NOT_SAVED}</p>}
+    </form>
+  );
+}
+
+function Invites({ codes, coachId, onNew }: { codes: Invite[]; coachId: string; onNew: (c: Invite) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const [err, setErr] = useState(false);
+  const code = codes[0];
+  const make = async () => {
+    setBusy(true);
+    setErr(false);
+    setSaid(null);
+    try {
+      const sb = supabase();
+      const role = await sb.from("profiles").upsert({ id: coachId, role: "coach" });
+      if (role.error) throw role.error;
+      const { data, error } = await sb.from("coach_invites").insert({ coach_id: coachId }).select("code, expires_at").single();
+      if (error) throw error;
+      onNew(data as Invite);
+    } catch {
+      setErr(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!code)
+    return (
+      <>
+        <button type="button" className="btn btn-primary btn-lg" disabled={busy} onClick={make}>{busy ? "Making a code…" : "Make a code"}</button>
+        {err && <p role="alert" className="mt-3 text-bad">{NOT_SAVED}</p>}
+      </>
+    );
+  return (
+    <div>
+      <p className="num select-all break-all text-3xl font-semibold tracking-wider">{code.code}</p>
+      <p className="mt-1 text-sm text-fg-muted">Works until {day(code.expires_at)}, for as many players as you send it to.</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={async () => {
+            const r = await shareOrCopy({ title: "Join me on Aline", text: `Share your shots with me on Aline. Open Profile, then Link a coach, and type this code: ${code.code}`, url: `${location.origin}/profile` });
+            setSaid(r === "copied" ? "Copied, with how to use it. Paste it in a message." : r === "failed" ? "It couldn't be sent from here. Read the code out instead." : null);
+          }}
+        >
+          Send to a player
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={async () => setSaid((await copyText(code.code)) === "copied" ? "Code copied." : "It couldn't be copied. Press and hold the code instead.")}>Copy the code</button>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={make}>New code</button>
+      </div>
+      <p role="status" className="mt-3 min-h-6 text-sm text-fg-muted">{said}</p>
+      {err && <p role="alert" className="text-bad">{NOT_SAVED}</p>}
+    </div>
+  );
+}
+
+function Squads({ squads, players, onChange }: { squads: Squad[]; players: Player[]; onChange: () => void }) {
   const [name, setName] = useState("");
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState(false);
   const act = async (f: () => Promise<void>) => {
-    setErr(null);
+    setErr(false);
     try {
       await f();
       onChange();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Couldn't save.");
+    } catch {
+      setErr(true);
     }
   };
   return (
-    <Section title="Squads" note="Group your players to review them together. Only players linked to you can be added.">
+    <div className="space-y-7">
+      {squads.map((s) => (
+        <fieldset key={s.id}>
+          <legend className="mb-2 font-semibold">{s.name}</legend>
+          <div className="flex flex-wrap gap-2">
+            {players.map((p) => {
+              const inIt = s.members.includes(p.id);
+              return (
+                <label key={p.id} className={`pill !px-5 ${inIt ? "pill-on" : ""}`}>
+                  <input type="checkbox" className="sr-only" checked={inIt} onChange={() => act(() => (inIt ? removeFromSquad(s.id, p.id) : addToSquad(s.id, p.id)))} />
+                  {p.name}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
       <form
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!name.trim()) return;
-          act(async () => {
-            await createSquad(name);
-            setName("");
-          });
+          if (name.trim()) act(async () => { await createSquad(name); setName(""); });
         }}
       >
-        <label className="sr-only" htmlFor="squad-name">Squad name</label>
-        <input id="squad-name" className="field min-w-0 flex-1" maxLength={60} placeholder="For example: Under 15s" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn btn-primary" disabled={!name.trim()}>Add squad</button>
+        <label className="min-w-0 flex-1 basis-48">
+          <span className="text-sm font-semibold">New squad</span>
+          <input className="field mt-1.5" maxLength={60} placeholder="Under 15s" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <button className="btn btn-ghost" disabled={!name.trim()}>Add it</button>
       </form>
-      {err && <p role="alert" className="text-sm text-bad">{err}</p>}
-      <ul className="space-y-2">
-        {squads.map((s) => (
-          <li key={s.id} className="panel space-y-2 p-4">
-            <p className="font-medium">{s.name} <span className="font-normal text-fg-subtle">· {s.members.length} {s.members.length === 1 ? "player" : "players"}</span></p>
-            <ul className="flex flex-wrap gap-2">
-              {players.map((p) => {
-                const inIt = s.members.includes(p.id);
-                return (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      aria-pressed={inIt}
-                      onClick={() => act(() => (inIt ? removeFromSquad(s.id, p.id) : addToSquad(s.id, p.id)))}
-                      className={`min-h-11 rounded-full border px-4 text-sm ${inIt ? "border-fg bg-tint text-fg" : "border-line-strong text-fg-muted"}`}
-                    >
-                      {p.name}
-                    </button>
-                  </li>
-                );
-              })}
-              {players.length === 0 && <li className="text-sm text-fg-muted">No linked players yet.</li>}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </Section>
+      {err && <p role="alert" className="text-bad">{NOT_SAVED}</p>}
+    </div>
   );
 }

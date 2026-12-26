@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Aline · Cricket shot analysis",
     short_name: "Aline",
-    description: "Front-foot and back-foot defence analysis: confirm the shot, then measure it.",
+    description: "Film one cricket shot. See what was good and the one thing to fix.",
     start_url: "/home",
     display: "standalone",
     orientation: "any",

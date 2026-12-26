@@ -6,6 +6,7 @@ import { decodeTracks } from "@/engine/tracks-codec";
 import type { CaptureObservation } from "@/engine/types";
 import { getAnalysis, getKeyframes, getTracks, type StoredAnalysis } from "@/lib/store";
 import { loadCloudAnalysis } from "@/lib/cloud";
+import { PageLoading } from "@/components/common/page-loading";
 import { PrintReport } from "./print-report";
 
 type State = { kind: "loading" } | { kind: "missing" } | { kind: "ready"; stored: Pick<StoredAnalysis, "payload" | "title" | "session">; obs: CaptureObservation; keyframes: Record<number, string> };
@@ -31,14 +32,14 @@ export function LocalPrint({ id }: { id: string }) {
     };
   }, [id]);
 
-  if (state.kind === "loading") return <p className="mx-auto max-w-3xl px-4 py-10 text-fg-muted">Preparing the report…</p>;
+  if (state.kind === "loading") return <PageLoading what="Laying out your report…" />;
   if (state.kind === "missing")
     return (
-      <main id="main" className="mx-auto max-w-2xl space-y-4 px-4 py-16">
-        <h1 className="display text-3xl">Report not on this device</h1>
-        <p className="text-fg-muted">Open it on the device that made it, or from your account.</p>
-        <Link href="/sessions" className="btn btn-primary">Open sessions</Link>
+      <main id="main" className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
+        <h1 className="display text-[2.2rem] sm:text-5xl">This report isn&apos;t here</h1>
+        <p className="mt-4 text-lg text-fg-muted">A report stays on the device that made it, unless it was saved to an account.</p>
+        <Link href="/sessions" className="btn btn-primary btn-lg mt-8">Your shots</Link>
       </main>
     );
-  return <PrintReport payload={state.stored.payload} obs={state.obs} keyframes={state.keyframes} title={state.stored.title} backHref={`/report/${id}`} unchosen={state.stored.session?.intended === null} />;
+  return <PrintReport payload={state.stored.payload} obs={state.obs} keyframes={state.keyframes} title={["Front-foot defence", "Back-foot defence"].includes(state.stored.title) ? undefined : state.stored.title} backHref={`/report/${id}`} unchosen={state.stored.session?.intended === null} session={state.stored.session} />;
 }

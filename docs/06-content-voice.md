@@ -1,27 +1,39 @@
 # 06 · Content and voice
 
+Rewritten 2026-12-25 to what the app does. The analysis's own stored sentences are older and stay as
+they are; the report words them for the reader (`src/engine/summary.ts`, `src/lib/display-text.ts`).
+
 ## Principles
 
-- **Plain and specific.** "Your head finished behind your front knee at contact", not "suboptimal head position".
-- **Shot words, not generic words.** Say "front-foot defence" or "shot". Use "delivery" only for the ball bowled.
-- **Honest about limits.** "Estimate", "not measured", "uncalibrated" and "provisional" are always visible where they apply.
-- **One thing to train.** One priority, at most two drills, each with a dosage and a pass condition.
-- **No medical language.** Never "injury", "diagnosis", "biomarker" or "risk". The report validator blocks these.
+- **Plain and specific.** "Get your head over your front foot", not "suboptimal head position".
+- **For the age it is for.** Under 13: words only, never a number. 13 to 18: words, numbers where they
+  ask. Adults: the number and what to aim for beside the fix.
+- **Short.** One thought a line; the rest behind a row the reader opens. No paragraph of 30 words on
+  arrival (`check:pages`).
+- **Shot words.** "Front-foot defence" or "shot"; "ball" for the ball bowled.
+- **Honest about limits.** "Aline can't tell", "not measured", "a made-up example", said where it applies.
+- **One thing to fix**, a phrase to remember, one drill with when it is done.
+- **No medical language.** Never "injury", "diagnosis" or "risk".
+- **No em dashes, no middle dots joining facts, no capitals for labels** (`tests/display-text.test.ts`
+  holds the first).
 
-## Status copy
+## The answer
 
-| Status | Headline pattern |
+| Result | First line |
 |---|---|
-| Valid | "Valid front-foot defence. Main priority: …" |
-| Different shot | "This appears to be a pull shot, not a front-foot defence." |
-| Uncertain | "We can't confirm a front-foot defence: … " + what to change |
-| Capture failed | "We couldn't use this recording: …" + fixes |
+| Confirmed | "This is a front-foot defence." |
+| Another shot | "This is not a front-foot defence." then what it looks like |
+| Can't tell | "Aline can't tell if this is a front-foot defence." then what to change |
+| Couldn't be read | "Aline couldn't read this video." then what to change |
+
+Its lines are named Good, Fix, Remember, Next.
 
 ## Numbers
 
-Show the value, unit and ± uncertainty, rounded to the metric's stated precision. Every number in generated text must match the payload at that precision and cite its evidence id.
+Everyday units: a share of your height or centimetres, degrees, seconds. Which way, in words ("behind",
+"ahead"): never a minus sign, never milliseconds on a report. The number shown is the one stored.
 
-## Labels
+## Buttons
 
-- Fixtures: **DEMO DATA** on every screen and in every PDF.
-- Buttons: verbs ("Analyse front-foot defence", "Download PDF", "Zoom to batter").
+Verbs that say what happens, the same name through a flow: "Check your shot", "See your drill",
+"Download PDF", "Answer this shot". One orange button a screen.

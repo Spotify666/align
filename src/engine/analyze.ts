@@ -351,17 +351,26 @@ function computeMetricsSafe(photo: CaptureObservation): { metrics: Metric[]; sid
     const ms = computeMetrics({ scene, events, features, delivery, tier: o.tier, postureFrame: 0, alignment });
     return { scene, alignment, metrics: scene.plane === "frontal" ? [...ms, ...frontalMetrics(scene, 0, RANGE_SOURCE)] : ms };
   };
-  let { scene, metrics, alignment } = run(photo);
-  // The bowler is on the front foot's side: in a stance and in every stroke the front foot
-  // is the one nearer the bowler. (Where the head points misleads: a batter looks down at
-  // the ball.) Not for photos along the pitch, where forward isn't across the image.
-  if (photo.camera.view !== "front_on" && photo.camera.view !== "behind") {
-    const fa = scene.get(0, "front_ankle");
-    const ba = scene.get(0, "back_ankle");
-    if (fa && ba && fa.f < ba.f) ({ scene, metrics, alignment } = run({ ...photo, camera: { ...photo.camera, bowlerSide: photo.camera.bowlerSide === "left" ? "right" : "left" } }));
-  }
+  const { scene, metrics, alignment } = run(facingBowler(photo));
   return { metrics, sideOn: scene.plane === "sagittal", alignment };
 }
+
+/**
+ * The bowler is on the front foot's side: in a stance and in every stroke the front foot
+ * is the one nearer the bowler. (Where the head points misleads: a batter looks down at
+ * the ball.) Not for photos along the pitch, where forward isn't across the image.
+ */
+function facingBowler(photo: CaptureObservation): CaptureObservation {
+  if (photo.camera.view === "front_on" || photo.camera.view === "behind") return photo;
+  const scene = buildScene(photo);
+  const fa = scene.get(0, "front_ankle");
+  const ba = scene.get(0, "back_ankle");
+  if (!fa || !ba || fa.f >= ba.f) return photo;
+  return { ...photo, camera: { ...photo.camera, bowlerSide: photo.camera.bowlerSide === "left" ? "right" : "left" } };
+}
+
+/** One photo as the analysis reads it: on its own, the bowler on the front foot's side. For drawing on it what was read. */
+export const photoAsRead = (obs: CaptureObservation, i: number): CaptureObservation => facingBowler(single(obs, i));
 
 function photoAngled(m: Metric): Metric {
   const g = photoGraded(m);
@@ -822,7 +831,7 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
               ...m,
               range: null,
               inRange: null,
-              limitation: [m.limitation, "Filmed along the pitch: this forward distance comes from a 3D estimate, so it's shown but not graded."].filter(Boolean).join(" "),
+              limitation: [m.limitation, m.id === "bat_angle_contact" ? "It's shown but not graded." : "Filmed along the pitch: this forward distance comes from a 3D estimate, so it's shown but not graded."].filter(Boolean).join(" "),
             }
           : m,
       ),
@@ -1062,17 +1071,10 @@ const BFD_ANGLED = ["bfd_head_height", "bfd_elbow"];
 function backFootFromPhoto(photo: CaptureObservation, frame: number): { metrics: Metric[]; sideOn: boolean; angled: boolean; front: boolean; reading: BackFootReading | null } {
   const angled = photo.camera.view === "oblique";
   const front = photo.camera.view === "front_on" || photo.camera.view === "behind";
-  const run = (o: CaptureObservation) => {
-    const scene = buildScene(o);
-    return { scene, reading: measureBackFoot(scene, 0, o.camera.view, o.athlete.handedness, { contactKnown: true }) };
-  };
-  let { scene, reading } = run(photo);
-  // The bowler is on the front foot's side (the front foot comes alongside, still nearer the bowler).
-  if (!front) {
-    const fa = scene.get(0, "front_ankle");
-    const ba = scene.get(0, "back_ankle");
-    if (fa && ba && fa.f < ba.f) ({ scene, reading } = run({ ...photo, camera: { ...photo.camera, bowlerSide: photo.camera.bowlerSide === "left" ? "right" : "left" } }));
-  }
+  // The front foot comes alongside, still nearer the bowler.
+  const seen = facingBowler(photo);
+  const scene = buildScene(seen);
+  const reading = measureBackFoot(scene, 0, seen.camera.view, seen.athlete.handedness, { contactKnown: true });
   const sideOn = scene.plane === "sagittal";
   const ids = sideOn ? ["bfd_feet_gap", "bfd_head", "bfd_head_height", "bfd_elbow", "bfd_hands_eyes"] : front ? ["bfd_head", "bfd_head_height", "bfd_elbow", "bfd_hands_eyes"] : ["bfd_head_height", "bfd_elbow"];
   const read = reading ? backFootMetrics(reading, scene, { photo: true, evidenceFrame: frame }) : [];

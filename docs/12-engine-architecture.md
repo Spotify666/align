@@ -116,8 +116,6 @@ and were not available in the session that wrote this.
   stretched.
 - **Camera view and handedness confidence** are not in the contract: neither is produced as a
   number today.
-- **Report sections** (Summary / Evidence / Training / Progress / Technical) and the progress
-  charts were not reorganised.
 - **The classifier is uncalibrated** and says so everywhere it is shown.
 
 ## Phase 2 groundwork (2026-11-10): what was measured before touching a detector
@@ -257,6 +255,24 @@ tracker noise at 240 fps)
   (0.15 × height) was set on real footage, where the pose estimate reads the feet's gap shorter
   (median 0.09); the generator doesn't model that. The case is now marked "unmodelled"
   (`eval/suite.ts`); supported shots accepted: 12 of 13.
+
+## Engine 0.9.1 (2026-12-25): the bat's tilt from along the pitch is shown, not graded
+
+Found while rewriting the coaching pictures: a front-foot defence filmed from the bowler's end, with
+the bat marked, could be told its bat was "too upright", and that became the one thing to fix. From
+along the pitch the picture shows only the bat's **sideways** tilt, so a straight bat always reads as
+upright; whether it leans over the ball cannot be seen from there. The range (14 to 40 degrees) was
+written for the side view, and the measure's own note already said so.
+
+- `FRONTAL_UNGRADED` now includes `bat_angle_contact`: the value is shown, never graded, and is
+  never the fix or a strength. Side-on, nothing changes. No threshold, range, detector or gate was
+  touched.
+- Of the 156 golden cases exactly five change (`front_on_ffd`, `pop_ffd_14`, `pop_ffd_28`,
+  `pop_ffd_49`, `pop_ffd_57`: front-foot defences seen from the end, with a tracked bat), each with
+  the same verdict and the same reason as before; only that check, and what it fed, moved.
+- Registry `b64fd16aac5ee1bc` (`20261225000100_registry_engine_0_9_1.sql`): the version, and one more name
+  in the list of measures not graded from along the pitch. Applied to Supabase, its content the file's own.
+- Not checked on real clips: none were in the session. A bat is only tracked once the batter marks it.
 
 ## Next
 

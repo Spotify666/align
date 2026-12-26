@@ -12,12 +12,12 @@ export type PairOutcome = { together: true; movementR: number } | { together: fa
 export function pairOutcome(own: { payload: AnalysisPayload; obs: CaptureObservation }, other: { payload: AnalysisPayload; obs: CaptureObservation }): PairOutcome {
   const fa = angleFamily(own.payload);
   const fb = angleFamily(other.payload);
-  if (!fa || !fb) return { together: false, why: "Aline couldn't tell where one of the clips was filmed from. Both are kept as separate reports." };
-  if (fa === fb) return { together: false, why: "Both clips were filmed from the same place. Both are kept as separate reports." };
+  if (!fa || !fb) return { together: false, why: "Aline couldn't tell where one of the clips was filmed from." };
+  if (fa === fb) return { together: false, why: "Both clips were filmed from the same place." };
   const sa = shotTime(own.payload, own.obs);
   const sb = shotTime(other.payload, other.obs);
-  if (sa === null || sb === null) return { together: false, why: "One of the clips has no shot moment to line them up by. Both are kept as separate reports." };
+  if (sa === null || sb === null) return { together: false, why: "One of the clips has no shot moment to line them up by." };
   const check = sameBallTwoVideos({ a: null, b: null }, { a: handsHeight(own.obs), b: handsHeight(other.obs) }, sa, sb);
   if (check.verdict === "same" && check.movement) return { together: true, movementR: check.movement.r };
-  return { together: false, why: "The batter's movement doesn't line up in the two clips, so they may be different balls. Both are kept as separate reports." };
+  return { together: false, why: "The batter's movement doesn't line up in the two clips, so they may be different balls." };
 }

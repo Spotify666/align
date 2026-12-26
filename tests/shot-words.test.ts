@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { SAMPLE_ORDER, sampleAnalysis } from "@/lib/demo";
+import { ownTitle, shotWords } from "@/lib/shot-words";
+import { AGE_BANDS, type LocalProfile, type StoredAnalysis } from "@/lib/store";
+
+// A saved shot in one line on Home and in the list: short, the thing worth knowing, and never a number.
+
+const stored = (key: string, title = ""): StoredAnalysis => {
+  const { payload } = sampleAnalysis(key)!;
+  return { id: key, createdAt: payload.created_at, recordedAt: payload.created_at, payload, title, notes: "", tags: [], representative: false, cloud: null };
+};
+const profile = (ageBand: LocalProfile["ageBand"], level: LocalProfile["level"]) => ({ ageBand, level }) as LocalProfile;
+
+describe("a saved shot in a list", () => {
+  it.each(SAMPLE_ORDER)("%s reads in a few words, without numbers, for every age and level", (key) => {
+    for (const age of [null, ...AGE_BANDS.map((b) => b.id)])
+      for (const level of [null, "beginner", "amateur", "professional"] as const) {
+        const words = shotWords(stored(key), profile(age, level));
+        expect(words.length, words).toBeGreaterThan(8);
+        expect(words, `${age} ${level}`).not.toMatch(/%|°|\d ?m\/s|you:/);
+        expect(words.split(/\s+/).length, words).toBeLessThanOrEqual(26);
+      }
+  });
+
+  it("says what to fix when there is something to fix", () => {
+    expect(shotWords(stored("valid_ffd"), profile("adult", null))).toBe("Get your head over your front foot.");
+  });
+
+  it("a name the batter gave is theirs; the shot's own name isn't one", () => {
+    expect(ownTitle(stored("valid_ffd", "Nets"))).toBe("Nets");
+    expect(ownTitle(stored("valid_ffd", "Front-foot defence"))).toBeNull();
+    expect(ownTitle(stored("valid_ffd"))).toBeNull();
+  });
+});

@@ -1,13 +1,16 @@
 "use client";
-// The motion inspector (/models/motion): a development view of the shared motion fit
-// (src/lib/motion, docs/15). Any take of any shot, fitted to the one rig, played at full, half or
-// quarter speed or paused and stepped, from the filmed camera, side-on, the bowler's end, or turned
-// round (only when the take saw depth). Over the figure, on request: each elbow's bend plane, the
-// forearm's axis and the palm's facing, the grip anchors on the handle, and each foot's contact state.
-// Beside it, the same take played the old way (each frame as tracked, the bat put in the hands), and
-// the measures of both. It reads takes and shot files only; it changes nothing and saves nothing.
+// Shots in motion (/models/motion): any take of any shot on the one figure, slowed, stepped, and
+// seen from the filmed camera, the side, the bowler's end, or turned round (only when the take
+// saw depth). Below, for whoever builds the motion system (src/lib/motion, docs/15), closed until
+// opened: over the figure, each elbow's bend plane, the forearm's axis and the palm's facing, the
+// grip anchors and each foot's contact state; and the same take played as tracked, with the
+// measures of both. It reads takes and shot files only; it changes nothing and saves nothing.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Fold } from "@/components/common/fold";
+import { Pills } from "@/components/common/pills";
+import { Scrub } from "@/components/common/scrub";
+import { Pause, Play } from "@/components/icons";
 import { createMannequinScene, type Camera, type MannequinScene } from "@/components/model/mannequin-view";
 import type { Pose } from "@/engine/pose-model";
 import { add, gripPoint, holds, mul, palmNormal, sub, unit, type V3 } from "@/engine/rig";
@@ -20,7 +23,13 @@ import { VIEWS, VIEW_YAW, cameraFor, canOrbit, loadTake, toScreen, type ViewId }
 const W = 360;
 const H = 400;
 type Entry = { id: string; label: string; shot: string; source: string };
-const SPEEDS = [1, 0.5, 0.25] as const;
+const SPEEDS = [
+  { id: "quarter", label: "Slowest", by: 0.25 },
+  { id: "half", label: "Slow", by: 0.5 },
+  { id: "full", label: "Real speed", by: 1 },
+] as const;
+type Speed = (typeof SPEEDS)[number]["id"];
+const SEEN_FROM: Record<ViewId, string> = { source: "Camera", side: "Side", end: "Front", orbit: "Turn" };
 const ZOOMS = [
   { id: "whole", label: "Whole" },
   { id: "hands", label: "Hands" },
@@ -28,28 +37,16 @@ const ZOOMS = [
 ] as const;
 type Zoom = (typeof ZOOMS)[number]["id"];
 const OVERLAYS = [
-  { id: "elbow", label: "Elbow planes" },
-  { id: "forearm", label: "Forearms, palms" },
-  { id: "grip", label: "Grip anchors" },
-  { id: "feet", label: "Foot contact" },
+  { id: "elbow", label: "Elbows" },
+  { id: "forearm", label: "Forearms" },
+  { id: "grip", label: "Grip" },
+  { id: "feet", label: "Feet" },
+] as const;
+const PLAYED = [
+  { id: "after", label: "Fitted" },
+  { id: "before", label: "As tracked" },
 ] as const;
 type Overlay = (typeof OVERLAYS)[number]["id"];
-
-function Seg<T extends string | number>({ label, value, options, onChange, disabled }: { label: string; value: T; options: ReadonlyArray<{ id: T; label: string }>; onChange: (v: T) => void; disabled?: (v: T) => boolean }) {
-  return (
-    <fieldset>
-      <legend className="text-xs text-fg-subtle">{label}</legend>
-      <div className="mt-1 flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
-        {options.map((o) => (
-          <button key={String(o.id)} type="button" role="radio" aria-checked={value === o.id} disabled={disabled?.(o.id)} onClick={() => onChange(o.id)}
-            className={`min-h-11 rounded-full border px-3 text-sm font-medium disabled:opacity-40 ${value === o.id ? "border-brand bg-brand-soft text-fg" : "border-line-strong text-fg-muted"}`}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 /** One decimal, never "-0.0" (a value that rounds to nothing reads as 0). */
 const f1 = (x: number | null) => (x === null ? "none" : Math.abs(x) < 0.05 ? "0.0" : x.toFixed(1));
@@ -76,16 +73,16 @@ export function MotionInspector() {
   const [view, setView] = useState<ViewId>("source");
   const [yaw, setYaw] = useState(35);
   const [zoom, setZoom] = useState<Zoom>("whole");
-  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(0.5);
+  const [speed, setSpeed] = useState<Speed>("half");
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
-  const [on, setOn] = useState<Set<Overlay>>(new Set(["elbow", "grip", "feet"]));
+  const [on, setOn] = useState<Set<Overlay>>(new Set());
   const [failed, setFailed] = useState<string | null>(null);
   const wantT = useRef<number | null>(null);
 
   useEffect(() => {
     fetch("/motion/takes/index.json").then((r) => r.json()).then(setList).catch(() => setFailed("The takes couldn't be loaded."));
-    // The address may set what is shown (?take=gen-pull&played=before&view=end&zoom=hands&t=0.88),
+    // The address may set what is shown (?take=gen-pull&played=before&view=end&zoom=hands&lines=elbow,grip&t=0.88),
     // so a contact sheet is the same every time (scripts/motion/sheets.mjs): read once on arrival.
     const q = new URLSearchParams(window.location.search);
     const take = q.get("take");
@@ -96,6 +93,8 @@ export function MotionInspector() {
     if (v && VIEWS.some((x) => x.id === v)) setView(v as ViewId);
     const z = q.get("zoom");
     if (z && ZOOMS.some((x) => x.id === z)) setZoom(z as Zoom);
+    const lines = q.get("lines")?.split(",");
+    if (lines) setOn(new Set(OVERLAYS.map((o) => o.id).filter((o) => lines.includes(o))));
     if (q.get("yaw")) setYaw(Number(q.get("yaw")));
     if (q.get("t")) wantT.current = Number(q.get("t"));
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -166,6 +165,7 @@ export function MotionInspector() {
       return;
     }
     const end = data.fit.times.at(-1)!;
+    const by = SPEEDS.find((x) => x.id === speed)!.by;
     let raf = 0;
     let last = 0;
     const step = (now: number) => {
@@ -173,7 +173,7 @@ export function MotionInspector() {
       if (last) {
         let done = false;
         setT((x) => {
-          const next = x + ((now - last) / 1000) * speed;
+          const next = x + ((now - last) / 1000) * by;
           if (next >= end) done = true;
           return Math.min(next, end);
         });
@@ -230,30 +230,20 @@ export function MotionInspector() {
 
   const orbitOk = data ? canOrbit(data.fit) : false;
   const take = data?.take;
+  const [from, to] = data ? [data.fit.times[0]!, data.fit.times.at(-1)!] : [0, 1];
+  // The slider counts in hundredths of a second from the take's start.
+  const steps = Math.max(1, Math.round((to - from) * 100));
 
   return (
-    <div className="space-y-5">
-      <div className="panel space-y-4 p-4 sm:p-5">
-        <label className="block text-sm">
-          <span className="text-fg-muted">Take</span>
-          <select className="mt-1 block min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-fg" value={id} onChange={(e) => setId(e.target.value)}>
-            {(list.length ? list : [{ id, label: id, shot: "", source: "" }]).map((e) => (
-              <option key={e.id} value={e.id}>{e.label}</option>
-            ))}
-          </select>
-        </label>
-        {take && (
-          <div className="flex flex-wrap gap-2 text-xs">
-            <span className="chip">{take.provenance.source === "traced" ? "Real clip, traced" : "Generated example"}</span>
-            <span className="chip">{data!.fit.depth === "triangulated" ? `${take.views?.length} calibrated cameras` : "One camera: depth estimated"}</span>
-            {data!.fit.batDepth === "unobserved" && <span className="chip">Bat seen in the picture only</span>}
-            <span className="chip">Bat face: not seen</span>
-          </div>
-        )}
-        <Seg label="Played" value={mode} options={[{ id: "after", label: "Fitted (now)" }, { id: "before", label: "As tracked (before)" }]} onChange={setMode} />
-      </div>
+    <div>
+      <label className="block">
+        <span className="sr-only">Shot</span>
+        <select className="field" value={id} onChange={(e) => { setPlaying(false); setId(e.target.value); }}>
+          {(list.length ? list : [{ id, label: "Front-foot defence" }]).map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+        </select>
+      </label>
 
-      <div className="panel overflow-hidden p-3 sm:p-4">
+      <div className="panel mt-4 overflow-hidden">
         <div className="relative mx-auto w-full max-w-md" style={{ aspectRatio: `${W} / ${H}` }}>
           <div ref={box} className="absolute inset-0" aria-hidden />
           {overlay && camera && (
@@ -263,93 +253,102 @@ export function MotionInspector() {
                 o.d ? (
                   <path key={o.key} d={o.d} fill={o.d.endsWith("Z") ? "var(--brand)" : "none"} fillOpacity={0.18} stroke={o.tone === "brand" ? "var(--brand)" : "var(--fg)"} strokeWidth={1.6} />
                 ) : o.text ? (
-                  <text key={o.key} x={o.x} y={o.y} textAnchor="middle" fontSize={11} fill={o.tone === "muted" ? "var(--fg-subtle)" : "var(--fg)"}>{o.text}</text>
+                  <text key={o.key} x={o.x} y={o.y} textAnchor="middle" fontSize={13} fill={o.tone === "muted" ? "var(--fg-subtle)" : "var(--fg)"}>{o.text}</text>
                 ) : (
                   <circle key={o.key} cx={o.x} cy={o.y} r={o.r} fill={o.tone === "brand" ? "var(--brand)" : "none"} stroke="var(--brand)" strokeWidth={1.5} />
                 ),
               )}
             </svg>
           )}
-          {failed && <p className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-fg-muted">{failed}</p>}
+          {failed && <p role="alert" className="absolute inset-0 grid place-items-center p-6 text-center text-fg-muted">{failed}</p>}
         </div>
-        <p className="mt-2 min-h-11 text-sm" aria-live="polite">
-          {phase ? (
-            <>
-              <span className="font-semibold">{phase.label}.</span> <span className="text-fg-muted">{phase.cue}</span>
-            </>
-          ) : null}
-        </p>
-        {data && (
-          <div className="space-y-3">
-            <label className="block text-xs text-fg-subtle">
-              Time in the take: {t.toFixed(2)} s
-              <input type="range" className="mt-1 block min-h-11 w-full" min={data.fit.times[0]} max={data.fit.times.at(-1)} step={0.001} value={t}
-                onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} />
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn btn-primary" onClick={() => { if (t >= data.fit.times.at(-1)! - 1e-6) setT(data.fit.times[0]!); setPlaying((p) => !p); }}>{playing ? "Pause" : "Play"}</button>
-              <button type="button" className="btn btn-quiet" onClick={() => frameStep(-1)} aria-label="Previous tracked frame">Frame back</button>
-              <button type="button" className="btn btn-quiet" onClick={() => frameStep(1)} aria-label="Next tracked frame">Frame on</button>
-            </div>
-            <div className="flex flex-wrap gap-2" aria-label="Events">
-              {data.shot.events.map((e) => (
-                <button key={e.id} type="button" className="min-h-11 rounded-full border border-line-strong px-3 text-sm text-fg-muted" onClick={() => { setPlaying(false); setT(data.take.events[e.id]!); }}>{e.label}</button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
-      <div className="panel space-y-4 p-4 sm:p-5">
-        <Seg label="Speed" value={speed} options={SPEEDS.map((s) => ({ id: s, label: s === 1 ? "Full" : s === 0.5 ? "Half" : "Quarter" }))} onChange={setSpeed} />
-        <Seg label="Seen from" value={view} options={VIEWS} onChange={setView} disabled={(v) => v === "orbit" && !orbitOk} />
+      <p className="mt-4 min-h-[3.75rem]" aria-live="polite">
+        {phase && <><span className="font-semibold">{phase.label}.</span> <span className="text-fg-muted">{phase.cue}</span></>}
+      </p>
+
+      <Scrub
+        value={Math.round((t - from) * 100)}
+        max={steps}
+        onPick={(v) => { setPlaying(false); setT(Math.min(to, from + v / 100)); }}
+        aria-label="Moment in the shot"
+        aria-valuetext={phase ? `${phase.label}, ${t.toFixed(2)} seconds` : undefined}
+        disabled={!data}
+      />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-primary min-w-28" disabled={!data} onClick={() => { if (t >= to - 1e-6) setT(from); setPlaying((p) => !p); }}>
+          {playing ? <Pause size={18} /> : <Play size={18} />} {playing ? "Pause" : "Play"}
+        </button>
+        {data?.shot.events.map((e) => (
+          <button key={e.id} type="button" className="btn btn-ghost" onClick={() => { setPlaying(false); setT(data.take.events[e.id]!); }}>{e.label}</button>
+        ))}
+      </div>
+
+      <div className="mt-8 space-y-6">
+        <Pills label="Seen from" options={VIEWS.filter((v) => v.id !== "orbit" || orbitOk).map((v) => ({ id: v.id, label: SEEN_FROM[v.id] }))} value={view} onChange={setView} />
         {view === "orbit" && (
-          <label className="block text-xs text-fg-subtle">
-            Turned {Math.round(yaw)}° from side-on
-            <input type="range" className="mt-1 block min-h-11 w-full" min={0} max={360} value={yaw} onChange={(e) => setYaw(Number(e.target.value))} />
+          <label className="block">
+            <span className="text-sm font-semibold">Turn them round</span>
+            <Scrub className="mt-1" value={yaw} max={360} onPick={setYaw} aria-valuetext={`${Math.round(yaw)} degrees from the side`} />
           </label>
         )}
-        {!orbitOk && data && <p className="text-xs text-fg-subtle">One camera saw this take, so it isn&apos;t turned round.</p>}
-        <Seg label="Close-up" value={zoom} options={ZOOMS} onChange={setZoom} />
-        <fieldset>
-          <legend className="text-xs text-fg-subtle">Show</legend>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {OVERLAYS.map((o) => (
-              <button key={o.id} type="button" aria-pressed={on.has(o.id)} onClick={() => setOn((x) => { const n = new Set(x); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); return n; })}
-                className={`min-h-11 rounded-full border px-3 text-sm font-medium ${on.has(o.id) ? "border-brand bg-brand-soft text-fg" : "border-line-strong text-fg-muted"}`}>
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <Pills label="Speed" options={SPEEDS} value={speed} onChange={setSpeed} />
+        <Pills label="Look at" options={ZOOMS} value={zoom} onChange={setZoom} />
       </div>
-
-      {quality && (
-        <div className="panel p-4 sm:p-5">
-          <h2 className="text-base font-semibold">Measured on this take</h2>
-          <p className="mt-1 text-xs text-fg-subtle">On every tracked frame and three between each pair.</p>
-          <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Measures, before and after">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-fg-subtle">
-                  <th scope="col" className="py-1 pr-3 font-normal">Measure</th>
-                  <th scope="col" className="py-1 pr-3 font-normal">As tracked</th>
-                  <th scope="col" className="py-1 font-normal">Fitted</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ROWS.map(([label, f]) => (
-                  <tr key={label} className="border-t border-line">
-                    <th scope="row" className="py-1.5 pr-3 text-left font-normal text-fg-muted">{label}</th>
-                    <td className="py-1.5 pr-3 tabular-nums">{f(quality.before)}</td>
-                    <td className="py-1.5 tabular-nums">{f(quality.after)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      {take && (
+        <p className="mt-6 text-sm text-fg-subtle">
+          {take.provenance.source === "traced" ? "From a real clip, filmed by one camera, so it can't be turned round. Depth and the bat's face are worked out." : "Made by Aline, not a real player. The bat's face is worked out."}
+        </p>
       )}
+
+      <div className="mt-9 border-t border-line">
+        <Fold as="h2" title="Under the figure" hint="How the joints, hands and feet are held">
+          <div className="space-y-6">
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold">Draw over it</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {OVERLAYS.map((o) => (
+                  <label key={o.id} className={`pill ${on.has(o.id) ? "pill-on" : ""}`}>
+                    <input type="checkbox" className="sr-only" checked={on.has(o.id)} onChange={() => setOn((x) => { const n = new Set(x); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); return n; })} />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <Pills label="Play it" options={PLAYED} value={mode} onChange={setMode} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-ghost" onClick={() => frameStep(-1)}>One frame back</button>
+              <button type="button" className="btn btn-ghost" onClick={() => frameStep(1)}>One frame on</button>
+            </div>
+          </div>
+        </Fold>
+        {quality && (
+          <Fold as="h2" title="Measured on this one" hint="As tracked, and fitted to one body">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Measures, before and after">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-line text-left text-sm text-fg-subtle">
+                    <th scope="col" className="py-2.5 pr-3 font-medium">Measure</th>
+                    <th scope="col" className="py-2.5 pr-3 font-medium">As tracked</th>
+                    <th scope="col" className="py-2.5 font-medium">Fitted</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {ROWS.map(([label, f]) => (
+                    <tr key={label}>
+                      <th scope="row" className="py-2.5 pr-3 text-left font-normal text-fg-muted">{label}</th>
+                      <td className="num py-2.5 pr-3">{f(quality.before)}</td>
+                      <td className="num py-2.5">{f(quality.after)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-sm text-fg-subtle">On every tracked frame, and three between each pair.</p>
+          </Fold>
+        )}
+      </div>
     </div>
   );
 }

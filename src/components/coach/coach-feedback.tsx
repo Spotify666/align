@@ -1,79 +1,90 @@
 "use client";
-// What a player's coaches said about one of their shots, and what they assigned: shown with the
-// player's report, labelled as the coach's own view. Aline's result above it is unchanged. The
-// player can mark an assignment done; nothing else here is theirs to change.
+// What a player's coaches said about one of their shots, and the drill they set: the first row
+// of the player's report, with the main point already on it. It is the coach's own view, and
+// Aline's result stays as it is. The player can mark a drill done; nothing else is theirs to change.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { currentUser } from "@/lib/cloud";
 import { listAssessments, listAssignments, setAssignmentStatus, type Assessment, type Assignment } from "@/lib/coach";
 import { FOCUS_AREAS } from "@/lib/store";
+import { Fold } from "../common/fold";
 
-const AGREE_WORDS = { agree: "agrees with Aline's result", disagree: "disagrees with Aline's result", unsure: "isn't sure about Aline's result" } as const;
+const AGREES = { agree: "agrees with Aline's result", disagree: "disagrees with Aline's result", unsure: "isn't sure about Aline's result" } as const;
 const focusLabel = (f: string | null) => (f ? FOCUS_AREAS.find((a) => a.id === f)?.label ?? f : null);
 
 export function CoachFeedback({ analysisId }: { analysisId: string }) {
   const [me, setMe] = useState<string | null>(null);
   const [views, setViews] = useState<Assessment[]>([]);
   const [tasks, setTasks] = useState<Assignment[]>([]);
+  const [failed, setFailed] = useState(false);
 
-  const load = () =>
-    Promise.all([listAssessments([analysisId]), listAssignments(analysisId)])
-      .then(([a, b]) => {
-        setViews(a);
-        setTasks(b);
-      })
-      .catch(() => {});
-
-  useEffect(() => {
-    currentUser()
-      .then((u) => {
-        setMe(u?.id ?? null);
-        if (u) load();
-      })
-      .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const load = useCallback(async () => {
+    const [a, b] = await Promise.all([listAssessments({ analysisId }), listAssignments({ analysisId })]);
+    setViews(a);
+    setTasks(b);
   }, [analysisId]);
 
-  // Only the player's own view of their coaches' words; a coach sees theirs in the workspace.
-  const forMe = views.filter((v) => v.coach_id !== me);
-  const myTasks = tasks.filter((t) => t.player_id === me && t.status !== "cancelled");
-  if (!me || (!forMe.length && !myTasks.length)) return null;
+  useEffect(() => {
+    let alive = true;
+    currentUser()
+      .then((u) => {
+        if (!alive) return;
+        setMe(u?.id ?? null);
+        if (u) return load();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [load]);
 
+  // Only the player's own view of their coaches' words; a coach answers from their own page.
+  const forMe = views.filter((v) => v.coach_id !== me);
+  const mine = tasks.filter((t) => t.player_id === me && t.status !== "cancelled");
+  if (!me || (!forMe.length && !mine.length)) return null;
+
+  const focus = focusLabel(forMe.find((v) => v.focus)?.focus ?? mine.find((t) => t.focus)?.focus ?? null);
+  const todo = mine.find((t) => t.status === "open" && t.drill)?.drill;
   return (
-    <section aria-labelledby="coach-fb-h" className="panel space-y-4 p-5">
-      <header>
-        <h2 id="coach-fb-h" className="text-xl font-semibold">From your coach</h2>
-        <p className="text-sm text-fg-muted">Your coach&apos;s own view. Aline&apos;s result above stays as it is.</p>
-      </header>
-      {forMe.map((v) => (
-        <div key={v.id} className="space-y-1 text-sm">
-          {v.agrees && <p className="text-fg-muted">Your coach {AGREE_WORDS[v.agrees]}.</p>}
-          {v.focus && <p><span className="text-fg-subtle">Work on: </span>{focusLabel(v.focus)}</p>}
-          {v.notes && <p className="whitespace-pre-line">{v.notes}</p>}
-        </div>
-      ))}
-      {myTasks.length > 0 && (
-        <ul className="space-y-2">
-          {myTasks.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-3 border-t border-line pt-3 text-sm">
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{[focusLabel(t.focus), t.drill].filter(Boolean).join(" · ") || "Assignment"}</span>
-                {t.retest_by && <span className="block text-fg-muted">Check again by {new Date(t.retest_by).toLocaleDateString()}</span>}
-              </span>
-              <button
-                className={`btn ${t.status === "done" ? "btn-ghost" : "btn-primary"} !min-h-11`}
-                aria-pressed={t.status === "done"}
-                onClick={async () => {
-                  await setAssignmentStatus(t.id, t.status === "done" ? "open" : "done").catch(() => {});
-                  load();
-                }}
-              >
-                {t.status === "done" ? "Done" : "Mark done"}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <Fold as="h2" title={<span className="text-lg">From your coach</span>} hint={todo ? `To do: ${todo}` : focus ? `Work on: ${focus.toLowerCase()}` : "Their view of this shot"}>
+      <div className="max-w-2xl space-y-5">
+        {forMe.map((v) => (
+          <div key={v.id} className="space-y-2">
+            {v.notes && <p className="whitespace-pre-line text-lg">{v.notes}</p>}
+            {v.focus && <p>Work on: {focusLabel(v.focus)?.toLowerCase()}.</p>}
+            {v.agrees && <p className="text-fg-muted">Your coach {AGREES[v.agrees]}.</p>}
+          </div>
+        ))}
+        {mine.length > 0 && (
+          <ul className="divide-y divide-line border-y border-line">
+            {mine.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
+                <span className="min-w-0 flex-1 basis-48">
+                  <span className="block font-medium">{t.drill || focusLabel(t.focus) || "To work on"}</span>
+                  {t.retest_by && <span className="block text-sm text-fg-muted">Check again by {new Date(t.retest_by).toLocaleDateString(undefined, { day: "numeric", month: "long" })}</span>}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  aria-pressed={t.status === "done"}
+                  onClick={async () => {
+                    setFailed(false);
+                    try {
+                      await setAssignmentStatus(t.id, t.status === "done" ? "open" : "done");
+                      await load();
+                    } catch {
+                      setFailed(true);
+                    }
+                  }}
+                >
+                  {t.status === "done" ? "Done" : "Mark done"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {failed && <p role="alert" className="text-bad">That wasn&apos;t saved. Check your connection and try again.</p>}
+      </div>
+    </Fold>
   );
 }
