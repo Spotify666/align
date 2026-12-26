@@ -4,14 +4,15 @@
 //
 // This file is the protocol, kept free of any network so it can be tested: the codes, the
 // messages, what a result message may carry, the clock offset between the phones, and cutting
-// a long message into pieces a broadcast can carry.
+// a long message into pieces a broadcast can carry. What a phone does with a message is in
+// pair-state.ts.
 
-export const PAIR_PROTOCOL = "aline.pair/1";
+export const PAIR_PROTOCOL = "aline.pair/2";
 
 /** No 0/O, 1/I/L: a code read aloud across a net can't be misheard. */
 const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const CODE_LENGTH = 6;
-/** A session lasts this long from its start; after that its code joins nothing. */
+/** A pairing is over this long after it was last used; after that its code joins nothing. */
 export const SESSION_MINUTES = 30;
 /** The countdown before recording, from the moment the first phone taps Start. */
 export const COUNTDOWN_S = 5;
@@ -37,6 +38,13 @@ export function cleanCode(typed: string): string | null {
   return c.length === CODE_LENGTH && [...c].every((ch) => CODE_ALPHABET.includes(ch)) ? c : null;
 }
 
+/** What is wrong with a code once it is long enough to be one, in words; null while it may still be right. */
+export function codeTrouble(typed: string): string | null {
+  const c = typed.toUpperCase().replace(/[\s-]/g, "");
+  if ([...c].some((ch) => !CODE_ALPHABET.includes(ch))) return "A code has no 0, 1, I, L or O in it. Look at the first phone again.";
+  return c.length > CODE_LENGTH ? `A code is ${CODE_LENGTH} letters and numbers.` : null;
+}
+
 // ---------- Messages ----------
 
 /** What one phone's result carries to the other: numbers only (declared on the screen). */
@@ -52,15 +60,56 @@ export interface ResultMessage {
   tracks: string;
 }
 
+/** Why two clips stay two reports. Said as a word between the phones; each phone has its own sentence for it. */
+export type Why = "same_place" | "unknown_place" | "no_shot" | "movement" | "unreadable";
+
+/** What came of the second phone's result: on its way, safe on the first phone, the same ball, or two reports. */
+export type ResultState = { id: string; is: "sent" | "kept" | "same" | "apart"; why?: Why };
+
+/**
+ * Where a phone is. Every beat carries it, so nothing hangs on one message getting through: a phone
+ * that was locked, out of reach or away checking its clip catches up with the next one it hears.
+ */
+export interface Where {
+  /** Which ball of this pairing (1, 2, …). The higher number is the one both phones are on. */
+  ball: number;
+  /** This ball's "Record now", by the first phone's clock. */
+  startAt: number | null;
+  /** The ball has been filmed. */
+  filmed: boolean;
+  /** The second phone's result for this ball. */
+  result: ResultState | null;
+  /** This phone isn't on the page, or its screen is off: it is filming, checking its clip or put away. */
+  away?: true;
+}
+
 export type PairMessage =
+  /** The second phone looking for the one with the code, and the first phone's answer to it. */
   | { t: "hello"; from: string; role: Role; protocol: string; host: boolean }
-  /** The first phone accepts one second phone; every other phone's messages are ignored from then on. */
+  /** The first phone lets one second phone in; every other phone's messages are ignored from then on. */
   | { t: "accept"; from: string; peer: string }
-  | { t: "ping"; from: string; id: number; sentAt: number }
-  | { t: "pong"; from: string; id: number; sentAt: number; receivedAt: number }
-  | { t: "countdown"; from: string; startAt: number }
-  | { t: "piece"; from: string; msg: string; index: number; count: number; data: string }
-  | { t: "received"; from: string; id: string; outcome: "same" | "not_confirmed" };
+  /** It said no, or it is joined with another phone. */
+  | { t: "refuse"; from: string; peer: string; why: "no" | "taken" }
+  /** The beat between two joined phones, and its answer: where each is, and the first phone's clock. */
+  | { t: "ping"; from: string; sentAt: number; at: Where }
+  | { t: "pong"; from: string; sentAt: number; receivedAt: number; at: Where }
+  | { t: "piece"; from: string; ball: number; msg: string; index: number; count: number; data: string }
+  | { t: "bye"; from: string };
+
+/** What arrived, if it is a message a phone could have sent; the channel passes on whatever it is given. */
+export function readMessage(m: unknown): PairMessage | null {
+  const o = m as Record<string, unknown> | null;
+  if (!o || typeof o !== "object" || typeof o.from !== "string") return null;
+  const is = (kind: string, ...keys: string[]) => keys.every((k) => typeof o[k] === kind);
+  const at = o.at as Record<string, unknown> | undefined;
+  const ok =
+    o.t === "hello" ? is("string", "protocol") && is("boolean", "host")
+    : o.t === "accept" || o.t === "refuse" ? is("string", "peer")
+    : o.t === "ping" || o.t === "pong" ? is("number", "sentAt") && !!at && typeof at.ball === "number" && (o.t === "ping" || is("number", "receivedAt"))
+    : o.t === "piece" ? is("number", "ball", "index", "count") && is("string", "msg", "data")
+    : o.t === "bye";
+  return ok ? (m as PairMessage) : null;
+}
 
 /** Exactly what a result message may hold. Anything else (a video, a picture, a file) is never sent. */
 export const RESULT_KEYS = ["t", "id", "title", "recordedAt", "payload", "tracks"] as const;
@@ -87,10 +136,13 @@ export function fromBase64(b64: string): Uint8Array {
  * ids): if they differ, a stranger joined with a guessed code, and the pairing is refused.
  */
 export function pairCheck(a: string, b: string): string {
-  const [x, y] = [a, b].sort();
+  return String(digest([a, b].sort().join("|")) % 100).padStart(2, "0");
+}
+/** A short number for a text: the same text, the same number (FNV-1a). */
+function digest(text: string): number {
   let h = 2166136261;
-  for (const ch of `${x}|${y}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-  return String(h % 100).padStart(2, "0");
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return h;
 }
 
 // ---------- Long messages in pieces ----------
@@ -98,9 +150,11 @@ export function pairCheck(a: string, b: string): string {
 /** Well under a broadcast's message limit, whatever the plan. */
 export const PIECE_CHARS = 48_000;
 
-export function toPieces(from: string, msgId: string, text: string, size = PIECE_CHARS): Extract<PairMessage, { t: "piece" }>[] {
+/** The same text is the same message, so sending it again fills in whatever was lost the first time. */
+export function toPieces(from: string, ball: number, text: string, size = PIECE_CHARS): Extract<PairMessage, { t: "piece" }>[] {
   const count = Math.max(1, Math.ceil(text.length / size));
-  return Array.from({ length: count }, (_, index) => ({ t: "piece" as const, from, msg: msgId, index, count, data: text.slice(index * size, (index + 1) * size) }));
+  const msg = `${digest(text)}.${text.length}`;
+  return Array.from({ length: count }, (_, index) => ({ t: "piece" as const, from, ball, msg, index, count, data: text.slice(index * size, (index + 1) * size) }));
 }
 
 /** Collects pieces; gives the whole text once every piece of a message has arrived (in any order, repeats ignored). */
@@ -165,15 +219,6 @@ export function clockOffset(samples: ClockSample[]): ClockOffset | null {
   return { offsetMs: best.remoteAt - (best.sentAt + rtt / 2), uncertaintyMs: rtt / 2, samples: ok.length };
 }
 
-/** How well the phones agree on time, in words (seconds, never milliseconds on screen). */
-export function syncWords(c: ClockOffset | null): string {
-  if (!c) return "Checking the phones' clocks…";
-  const s = c.uncertaintyMs / 1000;
-  if (s <= 0.1) return "In time with each other (within a tenth of a second).";
-  if (s <= 0.5) return `In time with each other within about ${s.toFixed(1)} seconds.`;
-  return "The connection is slow: the countdowns may differ by more than half a second. Start together by voice if needed.";
-}
-
 /**
  * The clip a phone offers by default: its newest one checked since this pairing started. An older
  * clip (another session's ball) is never chosen for the batter: it would be compared with the
@@ -184,5 +229,5 @@ export function clipSincePairing(own: ReadonlyArray<{ id: string; createdAt: str
   return since[0]?.id ?? "";
 }
 
-/** The second phone sends its result again while the first hasn't confirmed it, at most this often. */
+/** The second phone sends its result again while the first hasn't said it has it, at most this often. */
 export const RESEND_EVERY_MS = 10_000;
