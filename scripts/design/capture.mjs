@@ -354,3 +354,5 @@ const unused = kept.filter((id) => !wanted.has(id));
 if (missing.length) console.log("Not captured here, but on the map:", missing.join(", "));
 if (unused.length) console.log("A picture of a screen no longer on the map (delete it):", unused.join(", "));
 if (missing.length) process.exitCode = 1;
+// The stand-in for the live connection would keep this open.
+process.exit(process.exitCode ?? 0);
