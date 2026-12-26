@@ -40,7 +40,10 @@ export function EvidenceSection({
 }) {
   const photo = p.mode === "posture_screen";
   const confirmed = p.analysis_status === "valid";
-  const decided = p.observed_shot ? p.features.filter((f) => p.observed_shot!.evidence_ids.includes(f.id)).map((f) => f.reading) : [];
+  const read = p.observed_shot ? p.features.filter((f) => p.observed_shot!.evidence_ids.includes(f.id)).map((f) => f.reading) : [];
+  // How far the hands travel and how far they rise are read apart: hands that went on in either way didn't stay.
+  const wentOn = read.some((r) => /^hands (lift|carry on) through/.test(r));
+  const decided = [...new Set(read)].filter((r) => !(wentOn && r === "hands stay where they met the ball"));
   // What stopped it; an adult also reads what only made it harder. A child's answer already says what to do.
   const trouble = age === "child" ? [] : p.capture.checks.filter((c) => c.status === "fail" || (age === "adult" && c.status === "warn"));
   const watch = canWatch(p, videoUrl, keyframes);

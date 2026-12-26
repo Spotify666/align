@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { J } from "@/engine/types";
 import type { Marks, TrackingResult } from "@/lib/capture/build-observation";
+import { wrongTap, type Tap } from "@/lib/capture/check-mark";
 import { seek } from "@/lib/capture/pose";
 import { drawPart } from "@/lib/viz";
 import { Scrub } from "../common/scrub";
@@ -52,6 +53,8 @@ export function MarkEvidence({
   const near = picked ?? step !== "bounce";
   /** Where the finger, or the keyboard's pointer, is on the canvas. */
   const [aim, setAim] = useState<{ x: number; y: number } | null>(null);
+  /** Why the last tap wasn't taken. */
+  const [wrong, setWrong] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const aspect = tracking.width / tracking.height;
 
@@ -169,6 +172,7 @@ export function MarkEvidence({
     if (target === "after" && m.contact) setFrame(Math.min(n - 1, m.contact.frame + Math.max(2, Math.round(tracking.fps * 0.05))));
     if (target === "bat") setFrame(batFrames[Math.min(m.bat.length, batFrames.length - 1)] ?? 0);
     setPicked(null);
+    setWrong(null);
     setStep(target);
     if (target === "done") onDone(m);
   };
@@ -182,6 +186,11 @@ export function MarkEvidence({
     const c = canvas.current!;
     const inside = (v: number) => Math.max(0, Math.min(1, v));
     const p: [number, number] = [inside(view.x + (x / c.clientWidth) * view.w), inside(view.y + (y / c.clientHeight) * view.h)];
+    const tap: Tap | null =
+      step === "stumps" || step === "done" ? null : step !== "bat" ? { what: step, frame, at: p } : pending ? { what: "toe", frame, at: p, handle: pending } : { what: "handle", frame, at: p };
+    const no = tap && wrongTap(tracking, marks, tap);
+    setWrong(no);
+    if (no) return;
     if (step === "stumps") {
       if (!marks.stumpsBase) onChange({ ...marks, stumpsBase: p });
       else {
@@ -227,6 +236,7 @@ export function MarkEvidence({
   const half = step === "stumps" ? !!marks.stumpsBase : step === "bat" && !!pending;
   const ready = (step === "bounce" && marks.bounce) || (step === "contact" && marks.contact) || (step === "after" && marks.ballAfter) || (step === "bat" && marks.bat.length > 0);
   const undo = () => {
+    setWrong(null);
     if (step === "stumps") onChange({ ...marks, stumpsBase: null, stumpsTop: null });
     else if (step !== "bat") onChange({ ...marks, [step === "after" ? "ballAfter" : step]: null });
     else if (pending) setPending(null);
@@ -247,6 +257,7 @@ export function MarkEvidence({
           </p>
           <h1 className="display mt-1 text-3xl sm:text-4xl">{copy.title}</h1>
           <p className="mt-2 text-fg-muted" aria-live="polite">{half && copy.then ? copy.then : copy.body}</p>
+          {wrong && <p role="alert" className="mt-2 font-medium text-bad">{wrong}</p>}
         </div>
         {/* What to tap, drawn. With large letters the words need its room, and say it too. */}
         <div className="w-28 shrink-0 overflow-hidden rounded-2xl big:hidden" aria-hidden>

@@ -72,7 +72,7 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true, withYou
       for (const a of all) {
         if (a.id === analysisId) continue;
         const sig = signatureOf(a.payload, null);
-        if (sig) others.push({ id: `own_${a.id}`, name: a.title || "Earlier shot", note: new Date(a.recordedAt).toLocaleDateString(), kind: "you", signature: sig, provenance: PROVENANCE.yours, when: a.recordedAt });
+        if (sig) others.push({ id: `own_${a.id}`, name: a.title || "Earlier shot", note: new Date(a.recordedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }), kind: "you", signature: sig, provenance: PROVENANCE.yours, when: a.recordedAt });
       }
       if (alive) setOwn(others.slice(0, 20));
       const user = await currentUser().catch(() => null);
@@ -113,12 +113,12 @@ export function ComparePanel({ payload, fps, analysisId, numbers = true, withYou
   const yoursApart = allYours.length - yours.length;
   const bestYours = [...yours].sort((a, b) => (b.sim.overall ?? 0) - (a.sim.overall ?? 0)).slice(0, 1);
   const latestYours = yours.slice(0, 2).filter((r) => !bestYours.includes(r));
-  // Your usual: the middle of your earlier shots filmed the same way. Always there to compare
+  // Your shots so far: the middle of your earlier shots filmed the same way. Always there to compare
   // with once you have three, whatever else is comparable (the fallback reference).
   const sameWay = own.filter((r) => r.signature.axis === mine.axis && r.signature.media === "video").length;
   const usualSig = usualSignature(own.map((r) => r.signature), mine.axis);
   const usual = usualSig
-    ? rows([{ id: "usual", name: "Your usual", note: `The middle of your ${sameWay} earlier shots filmed the same way`, kind: "usual", signature: usualSig, provenance: PROVENANCE.usual }]).filter((r) => r.sim.comparable)
+    ? rows([{ id: "usual", name: "Your shots so far", note: `The middle of your ${sameWay} earlier shots filmed the same way`, kind: "usual", signature: usualSig, provenance: PROVENANCE.usual }]).filter((r) => r.sim.comparable)
     : [];
   const others = rows(players)
     .filter((r) => r.sim.comparable)
@@ -227,7 +227,7 @@ function MatchRow({ row, hint, axis, numbers }: { row: Row; hint?: string; axis:
           ))}
         </ul>
         {numbers && (
-          <Fold title="Check by check" hint={`You, and ${row.name.toLowerCase() === "your usual" ? "your usual" : row.name}`}>
+          <Fold title="Check by check" hint={`You, and ${row.kind === "usual" ? "your shots so far" : row.name}`}>
             <ul className="divide-y divide-line border-y border-line">
               {match.parts.map((p) => (
                 <li key={p.id} className="py-3">

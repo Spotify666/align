@@ -38,7 +38,7 @@ export function LibraryPage() {
         for (const axis of ["forward", "sideways"] as const) {
           const u = usualSignature(sigs, axis);
           const n = sigs.filter((s) => s.axis === axis && s.media === "video").length;
-          if (u) mine.push({ id: `usual_${axis}`, name: "Your usual", covers: `The middle of your ${n} front-foot defences ${VIEW(u)}`, provenance: PROVENANCE.usual });
+          if (u) mine.push({ id: `usual_${axis}`, name: "Your shots so far", covers: `The middle of your ${n} front-foot defences ${VIEW(u)}`, provenance: PROVENANCE.usual });
         }
         if (alive) setYours(mine);
       })
@@ -71,7 +71,7 @@ export function LibraryPage() {
       <h1 className="display text-title sm:text-5xl">Reference library</h1>
       <p className="mt-3 text-lg text-fg-muted">What your shot can be set beside. Open a report&apos;s Comparison to do it.</p>
 
-      <Group title="Yours" entries={yours} waiting="Reading your shots…" none="Check three front-foot defences filmed the same way, and your usual appears here." />
+      <Group title="Yours" entries={yours} waiting="Reading your shots…" none="Check three front-foot defences filmed the same way, and the middle of them appears here." />
       {/* What sits under the batter's own comes with it, so nothing on the page moves when it arrives. */}
       <div className={yours ? undefined : "invisible"}>
         <Group title="Built in" entries={builtIn} />
