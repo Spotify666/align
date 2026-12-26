@@ -30,7 +30,7 @@ export function SignIn() {
     <div className="mx-auto max-w-md px-4 py-10 sm:py-16">
       {state === "sent" ? (
         <div role="status">
-          <h1 className="display text-[2.2rem] sm:text-5xl">Check your email</h1>
+          <h1 className="display text-title sm:text-5xl">Check your email</h1>
           <p className="mt-4 text-lg text-fg-muted">
             A sign-in link is on its way to <span className="break-words text-fg">{email}</span>. Open it on this device, in this browser.
           </p>
@@ -38,7 +38,7 @@ export function SignIn() {
         </div>
       ) : (
         <>
-          <h1 className="display text-[2.2rem] sm:text-5xl">Sign in</h1>
+          <h1 className="display text-title sm:text-5xl">Sign in</h1>
           <p className="mt-4 text-lg text-fg-muted">No password: we email you a link. You only need an account to save reports or share them with a coach.</p>
           <form onSubmit={send} className="mt-8 space-y-4">
             <label className="block">

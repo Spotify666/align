@@ -37,7 +37,7 @@ const CHOICES: Array<{ title: string; hint: string; says: string }> = [
 export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 pb-16 pt-6 sm:px-6 sm:pt-12">
-      <h1 className="display text-[2.4rem] sm:text-5xl">Your video stays with you</h1>
+      <h1 className="display text-[min(2.4rem,15vw)] sm:text-5xl">Your video stays with you</h1>
       <p className="mt-3 text-lg text-fg-muted">It is read on your own device and never uploaded.</p>
 
       <section aria-labelledby="kept-h" className="mt-10">

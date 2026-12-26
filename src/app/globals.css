@@ -174,6 +174,17 @@
   --text-xs--line-height: 1.45;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.5;
+  /* For a reader with large letters, a headline stops growing where its longest word still fits across
+     a phone. At the usual letter size each is the plain size before the comma, from 320 px up. */
+  --text-lg: min(1.125rem, 10vw);
+  --text-xl: min(1.25rem, 10.5vw);
+  --text-2xl: min(1.5rem, 11vw);
+  --text-3xl: min(1.875rem, 12.5vw);
+  --text-4xl: min(2.25rem, 14vw);
+  --text-5xl: min(3rem, 15vw);
+  --text-6xl: min(3.75rem, 16.5vw);
+  /* A page's name, on a phone. */
+  --text-title: min(2.2rem, 15vw);
 }
 @theme inline {
   --color-bg: var(--bg);
@@ -838,6 +849,11 @@ dialog:focus,
   color: var(--fg-muted);
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+/* An icon beside words keeps its size, however long the words. */
+.pill > svg,
+.btn > svg {
+  flex-shrink: 0;
 }
 .pill:hover {
   color: var(--fg);

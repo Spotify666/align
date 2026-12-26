@@ -101,7 +101,7 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
-      <h1 className="display text-[2.2rem] sm:text-5xl">Profile</h1>
+      <h1 className="display text-title sm:text-5xl">Profile</h1>
 
       <div className="mt-6 space-y-7">
         <HandChoice mine value={p.handedness} onChange={(handedness) => update({ handedness })} />
@@ -112,7 +112,7 @@ export function ProfilePage() {
 
       <div className="mt-9 border-t border-line">
         <Fold as="h2" title="Name, height and body" hint={[p.displayName, p.heightCm ? `${p.heightCm} cm` : null].filter(Boolean).join(", ") || "All optional"}>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Labelled label="Name">
               <input className="field mt-1.5" value={p.displayName} maxLength={80} autoComplete="name" onChange={(e) => update({ displayName: e.target.value })} />
             </Labelled>
@@ -131,7 +131,7 @@ export function ProfilePage() {
           <div className="mt-6 border-t border-line">
             <Fold as="h3" title="Body measurements" hint={given ? `${given} of ${BODY_MEASUREMENTS.length} given` : "None given"}>
               <p className="text-fg-muted">They shape the figure in your own shot models. The analysis doesn&apos;t use them yet.</p>
-              <div className="mt-4 grid gap-5 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
                 {BODY_MEASUREMENTS.map((m) => (
                   <Labelled key={m.id} label={m.label} hint="(cm)">
                     <input className="field mt-1.5" type="number" inputMode="numeric" min={m.min} max={m.max} value={body[m.id] ?? ""} onChange={(e) => update({ body: { ...body, [m.id]: e.target.value ? Number(e.target.value) : null } })} />

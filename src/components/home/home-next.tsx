@@ -34,7 +34,7 @@ export function HomeNext() {
     >
       <span className="min-w-0">
         <span className="block font-semibold">{row.title}</span>
-        <span className="mt-0.5 line-clamp-2 text-fg-muted">{row.text}</span>
+        <span className="mt-0.5 line-clamp-2 text-fg-muted big:line-clamp-none">{row.text}</span>
       </span>
       <Chevron size={20} className="shrink-0 text-fg-subtle" />
     </Link>

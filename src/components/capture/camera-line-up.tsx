@@ -201,11 +201,11 @@ export function CameraLineUp({ onClose, onFiles, initialView = "side" }: { onClo
       <div className="flex max-h-[62dvh] shrink-0 flex-col gap-3 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] landscape:max-h-none landscape:w-80">
         <div className="flex items-center justify-between gap-3">
           <h2 id="lineup-h" className="display text-xl">Line up the camera</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-fg-muted hover:text-fg">
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 inline-flex h-[min(2.75rem,60px)] w-[min(2.75rem,60px)] items-center justify-center rounded-full text-fg-muted hover:text-fg">
             <Cross size={20} />
           </button>
         </div>
-        <div role="group" aria-label="Camera position" className="grid grid-cols-2 gap-1.5">
+        <div role="group" aria-label="Camera position" className="grid grid-cols-2 gap-1.5 big:grid-cols-1">
           {(["side", "end"] as const).map((v) => (
             <button
               key={v}

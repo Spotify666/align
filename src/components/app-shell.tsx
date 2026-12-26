@@ -26,6 +26,9 @@ const TABS = [
   { href: "/progress", label: "Progress", Icon: Trend },
   { href: "/profile", label: "Profile", Icon: User },
 ];
+/** The bar is sized by the screen as well as by the letters: its five names fit side by side on a page zoomed to twice its size too. */
+const TAB_SIZE = "min(1.375rem, 33px, 8.5vw)";
+const TAB_ICON = { width: TAB_SIZE, height: TAB_SIZE };
 
 const MENU = [
   { href: "/guide", label: "How to film" },
@@ -107,7 +110,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Check your shot
             </Link>
             <button
-              className="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-full border border-line-strong"
+              className="lg:hidden inline-flex h-[min(2.75rem,60px)] w-[min(2.75rem,60px)] items-center justify-center rounded-full border border-line-strong"
               aria-label="Open menu"
               aria-haspopup="dialog"
               aria-expanded={open}
@@ -125,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/home" onClick={hide} className="flex min-h-11 items-center gap-2.5" aria-label="Aline home">
               <Brand />
             </Link>
-            <button className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line-strong" aria-label="Close menu" onClick={hide}>
+            <button className="inline-flex h-[min(2.75rem,60px)] w-[min(2.75rem,60px)] items-center justify-center rounded-full border border-line-strong" aria-label="Close menu" onClick={hide}>
               <Cross />
             </button>
           </div>
@@ -179,14 +182,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href={href}
                 aria-current={active(href) ? "page" : undefined}
-                className={`flex h-[min(4.5rem,84px)] flex-col items-center justify-center gap-1 text-[clamp(13px,0.8rem,3.9vw)] font-medium transition-colors ${active(href) ? "text-fg" : "text-fg-subtle"}`}
+                className={`flex h-[min(4.5rem,84px,22.5vw)] flex-col items-center justify-center gap-[min(0.25rem,1.25vw)] text-[min(4.1vw,clamp(13px,0.8rem,3.9vw))] font-medium transition-colors ${active(href) ? "text-fg" : "text-fg-subtle"}`}
               >
                 {primary ? (
-                  <span className="flex h-[min(2.5rem,44px)] w-[min(3.5rem,62px)] items-center justify-center rounded-full bg-brand text-brand-fg">
-                    <Icon size={22} />
+                  <span className="flex h-[min(2.5rem,44px,12.5vw)] w-[min(3.5rem,62px,17.5vw)] items-center justify-center rounded-full bg-brand text-brand-fg">
+                    <Icon size={22} style={TAB_ICON} />
                   </span>
                 ) : (
-                  <Icon size={22} strokeWidth={active(href) ? 2.4 : 1.8} />
+                  <Icon size={22} style={TAB_ICON} strokeWidth={active(href) ? 2.4 : 1.8} />
                 )}
                 {label}
               </Link>

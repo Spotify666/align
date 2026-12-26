@@ -255,7 +255,7 @@ export function ReportView({
           <span className="min-w-0">{about}</span>
           <Angle label={sum.angle.short} />
         </div>
-        <h1 id="verdict" className="display mt-3 text-[2.2rem] sm:text-6xl"><WholeWords text={sum.verdict} /></h1>
+        <h1 id="verdict" className="display mt-3 text-title sm:text-6xl"><WholeWords text={sum.verdict} /></h1>
         {modelCheck?.applied && <p className="mt-4 text-fg-muted">Checked against your model: {modelCheck.name}</p>}
         {lines.length > 0 && <AnswerLines lines={lines} className="mt-6 max-w-2xl" />}
 

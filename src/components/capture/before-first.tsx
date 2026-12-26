@@ -57,7 +57,7 @@ export function BeforeFirst({ profile, action, onAgree, onClose }: { profile: Lo
           onAgree({ ...profile, handedness: hand, ageBand: age, consentProcessing: true });
         }}
       >
-        <h2 id="before-h" className="display text-[1.75rem]">{first ? "First, the batter" : "Before we start"}</h2>
+        <h2 id="before-h" className="display text-[min(1.75rem,12.5vw)]">{first ? "First, the batter" : "Before we start"}</h2>
         {first && (
           <>
             <HandChoice value={hand} onChange={setHand} />

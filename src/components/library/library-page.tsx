@@ -68,7 +68,7 @@ export function LibraryPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
-      <h1 className="display text-[2.2rem] sm:text-5xl">Reference library</h1>
+      <h1 className="display text-title sm:text-5xl">Reference library</h1>
       <p className="mt-3 text-lg text-fg-muted">What your shot can be set beside. Open a report&apos;s Comparison to do it.</p>
 
       <Group title="Yours" entries={yours} waiting="Reading your shots…" none="Check three front-foot defences filmed the same way, and your usual appears here." />

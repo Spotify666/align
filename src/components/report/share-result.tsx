@@ -59,7 +59,7 @@ function ShareSheet({ of, onClose }: { of: CardOf; onClose: () => void }) {
       <div className="mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto p-5 pt-6 sm:p-7">
         <div className={`grid gap-x-7 gap-y-5 ${card === "failed" ? "" : "sm:grid-cols-[auto_1fr] sm:grid-rows-[auto_1fr]"}`}>
           <div>
-            <h2 id="share-h" className="display text-[1.75rem]">Share this result</h2>
+            <h2 id="share-h" className="display text-[min(1.75rem,12.5vw)]">Share this result</h2>
             <p className="mt-1 text-fg-muted">A drawing of the shot. No photo, video or name is in it.</p>
           </div>
           {card !== "failed" && (

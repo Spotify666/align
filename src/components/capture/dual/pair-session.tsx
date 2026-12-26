@@ -22,7 +22,7 @@ export function PairSession() {
       <Link href="/check" className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
         <Chevron size={18} className="rotate-180" /> Check your shot
       </Link>
-      <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">Two phones, one ball</h1>
+      <h1 className="display mt-2 text-title sm:text-5xl">Two phones, one ball</h1>
       {session === undefined ? null : session ? <Paired s={session} /> : <Choose />}
       {/* Comes with the step above it, so nothing on the page moves when that is read. */}
       <p className={`mt-10 text-sm text-fg-muted ${session === undefined ? "invisible" : ""}`}>Only the result passes between the phones. Never video, and nothing is stored on the way.</p>
@@ -125,7 +125,7 @@ function Paired({ s }: { s: Session }) {
 function Step({ n, at, title, done, children }: { n: number; at: number; title: string; done?: string; children: ReactNode }) {
   const now = n === at;
   return (
-    <li className="flex gap-3.5 border-b border-line py-4" aria-current={now ? "step" : undefined}>
+    <li className="flex gap-3.5 border-b border-line py-4 big:flex-col big:gap-2" aria-current={now ? "step" : undefined}>
       <span aria-hidden className={`num grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-semibold ${n < at ? "bg-ok/15 text-ok" : now ? "bg-fg text-bg" : "border border-line-strong text-fg-subtle"}`}>
         {n < at ? <Check size={16} /> : n}
       </span>
@@ -147,7 +147,8 @@ function Join({ s, p }: { s: Session; p: Pairing }) {
       {s.host && !p.candidate && (
         <>
           <p>On the other phone, open this page and type:</p>
-          <p className="num display mt-2 text-5xl tracking-[0.15em]" aria-label={`Code ${s.code.split("").join(" ")}`}>{s.code}</p>
+          {/* Read out loud to the other phone, so it stays one line: six Ws fit across the smallest phone. */}
+          <p className="num display mt-2 whitespace-nowrap text-[min(3rem,13.4vw)] tracking-[0.15em]" aria-label={`Code ${s.code.split("").join(" ")}`}>{s.code}</p>
         </>
       )}
       {p.candidate && (

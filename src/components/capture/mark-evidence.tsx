@@ -236,7 +236,7 @@ export function MarkEvidence({
       setFrame(last.frame);
     }
   };
-  const round = "grid h-12 w-12 shrink-0 place-items-center rounded-full text-fg-muted hover:text-fg";
+  const round = "grid h-[min(3rem,60px)] w-[min(3rem,60px)] shrink-0 place-items-center rounded-full text-fg-muted hover:text-fg";
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
@@ -248,7 +248,8 @@ export function MarkEvidence({
           <h1 className="display mt-1 text-3xl sm:text-4xl">{copy.title}</h1>
           <p className="mt-2 text-fg-muted" aria-live="polite">{half && copy.then ? copy.then : copy.body}</p>
         </div>
-        <div className="w-28 shrink-0 overflow-hidden rounded-2xl" aria-hidden>
+        {/* What to tap, drawn. With large letters the words need its room, and say it too. */}
+        <div className="w-28 shrink-0 overflow-hidden rounded-2xl big:hidden" aria-hidden>
           <Hint />
         </div>
       </div>

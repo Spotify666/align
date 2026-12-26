@@ -18,7 +18,7 @@ export default function DesignPage() {
     <div className="px-4 pb-14 sm:px-6">
       <OpenOnHash />
       <header className="mx-auto max-w-6xl pb-8 pt-6 sm:pt-10">
-        <h1 className="display text-[2.2rem] sm:text-5xl">Screens and flows</h1>
+        <h1 className="display text-title sm:text-5xl">Screens and flows</h1>
         <p className="mt-2 max-w-xl text-lg leading-snug text-fg-muted">
           {FLOWS.length} flows, {SCREENS.length} screens, in the order you meet them. The people in them are drawn or made up.
         </p>

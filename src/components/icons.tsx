@@ -1,9 +1,12 @@
 import type { SVGProps } from "react";
 
 type P = SVGProps<SVGSVGElement> & { size?: number };
-const base = ({ size = 18, ...p }: P) => ({
+/** Its size in pixels at the usual letter size. For a reader with larger letters it grows with them, to half as big again. */
+const grown = (size: number) => `min(${size / 16}rem, ${size * 1.5}px)`;
+const base = ({ size = 18, style, ...p }: P) => ({
   width: size,
   height: size,
+  style: { width: grown(size), height: grown(size), ...style },
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",

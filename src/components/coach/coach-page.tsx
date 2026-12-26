@@ -140,7 +140,7 @@ export function CoachPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
-      <h1 className="display text-[2.2rem] sm:text-5xl">Your players</h1>
+      <h1 className="display text-title sm:text-5xl">Your players</h1>
       {problem && (
         <p role="alert" className="mt-4 text-bad">
           {problem} <button type="button" className="min-h-11 font-medium underline underline-offset-4" onClick={() => load(user)}>Try again</button>
@@ -250,7 +250,7 @@ export function CoachPage() {
 function SignedOut() {
   return (
     <div className="mx-auto max-w-2xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
-      <h1 className="display text-[2.2rem] sm:text-5xl">For coaches</h1>
+      <h1 className="display text-title sm:text-5xl">For coaches</h1>
       <p className="mt-3 text-lg text-fg-muted">See the shots your players share, and tell them what to work on.</p>
       <ol className="mt-7 divide-y divide-line border-y border-line">
         {["Sign in and send your player a code.", "They type it into their profile. That is their yes to sharing.", "The shots they save appear here for you to answer."].map((t, i) => (
@@ -324,7 +324,7 @@ function Answer({ q, player, was, coachId, onSent }: { q: QueueItem; player: str
         <span className="text-sm font-semibold">Your words for {player}</span>
         <textarea className="field mt-1.5 min-h-24" maxLength={2000} value={notes} onChange={(e) => write({ notes: e.target.value })} />
       </label>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <label className="block">
           <span className="text-sm font-semibold">A drill</span> <span className="text-sm text-fg-subtle">(optional)</span>
           <input className="field mt-1.5" maxLength={120} value={drill} onChange={(e) => write({ drill: e.target.value })} placeholder="Mirror drill, 3 sets of 10" />

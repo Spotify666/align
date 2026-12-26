@@ -47,7 +47,7 @@ export default function DesignSystemPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-12 px-4 py-10 sm:px-6 sm:py-14">
       <header>
-        <h1 className="display text-[2.4rem] sm:text-6xl">What Aline is built from</h1>
+        <h1 className="display text-[min(2.4rem,15vw)] sm:text-6xl">What Aline is built from</h1>
         <p className="mt-4 text-lg text-fg-muted">
           <Hold
             more={
@@ -64,7 +64,7 @@ export default function DesignSystemPage() {
       </header>
 
       <Block title="Colours" rule="Dark on the left, daylight on the right. A test holds every pair of text and ground to a readable contrast.">
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-3 big:grid-cols-1 sm:grid-cols-5">
           {TOKENS.map(([name, dark, light, use]) => (
             <li key={name}>
               <span aria-hidden className="flex h-16 overflow-hidden rounded-2xl border border-line">
@@ -79,7 +79,7 @@ export default function DesignSystemPage() {
       </Block>
 
       <Block title="Type" rule="Archivo for headlines, Geist for everything else. Sentence case, nothing smaller than 13 px.">
-        <p className="display text-[min(2.25rem,16.5vw)] sm:text-5xl">Every shot, explained.</p>
+        <p className="display text-4xl sm:text-5xl">Every shot, explained.</p>
         <p className="mt-3 text-lg">Get your head over your front foot.</p>
         <p className="mt-1 text-sm text-fg-muted">6% of your height behind</p>
       </Block>

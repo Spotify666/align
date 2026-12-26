@@ -1299,9 +1299,9 @@ export function CaptureFlow() {
 
             {phase === "working" && (
               <>
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start justify-between gap-4 big:flex-col">
                   <div className="min-w-0">
-                    <h1 className="display text-[2.2rem] sm:text-5xl">{stages.report === "done" ? "Opening your report…" : stages.report === "active" ? "Building your report…" : "Reading your shot…"}</h1>
+                    <h1 className="display text-title sm:text-5xl">{stages.report === "done" ? "Opening your report…" : stages.report === "active" ? "Building your report…" : "Reading your shot…"}</h1>
                     <p className="mt-2 text-lg leading-snug text-fg-muted">{twoStep ? `Video ${twoStep} of 2. ` : ""}Keep this screen open.</p>
                   </div>
                   <CricketLoader />
@@ -1326,7 +1326,7 @@ export function CaptureFlow() {
                       <li key={k} className="step-row flex items-start gap-3 px-4 py-3" aria-current={st === "active" ? "step" : undefined}>
                         <StageIcon state={st} />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline justify-between gap-3">
+                          <div className="flex items-baseline justify-between gap-3 big:flex-wrap big:gap-y-0">
                             <span className={`transition-colors duration-300 ${st === "waiting" ? "text-fg-subtle" : "font-medium"}`}>{label}</span>
                             {change && (
                               <button onClick={change} aria-label={`Change: ${label}`} className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-medium text-fg underline underline-offset-4">
@@ -1447,7 +1447,7 @@ export function CaptureFlow() {
             {phase === "blocked" && gate && meta && win && (
               <>
                 <div>
-                  <h1 className="display text-[2.2rem] sm:text-5xl">{twoStep ? `Video ${twoStep} can't be read yet` : "We can't read this clip yet"}</h1>
+                  <h1 className="display text-title sm:text-5xl">{twoStep ? `Video ${twoStep} can't be read yet` : "We can't read this clip yet"}</h1>
                   <p className="mt-2 text-lg leading-snug text-fg-muted">
                     {/* No person in any frame: "move the camera back" would be the wrong advice. */}
                     {noPerson(gate.checks)
@@ -1488,7 +1488,7 @@ export function CaptureFlow() {
 
             {phase === "error" && error && (
               <>
-                <h1 className="display text-[2.2rem] sm:text-5xl">{error.title}</h1>
+                <h1 className="display text-title sm:text-5xl">{error.title}</h1>
                 <p className="whitespace-pre-line text-lg leading-snug text-fg-muted">{error.body}</p>
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                   {error.again && <button className="btn btn-primary btn-lg" onClick={error.again}>Try again</button>}

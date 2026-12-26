@@ -36,7 +36,7 @@ export function LocalPrint({ id }: { id: string }) {
   if (state.kind === "missing")
     return (
       <main id="main" className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
-        <h1 className="display text-[2.2rem] sm:text-5xl">This report isn&apos;t here</h1>
+        <h1 className="display text-title sm:text-5xl">This report isn&apos;t here</h1>
         <p className="mt-4 text-lg text-fg-muted">A report stays on the device that made it, unless it was saved to an account.</p>
         <Link href="/sessions" className="btn btn-primary btn-lg mt-8">Your shots</Link>
       </main>

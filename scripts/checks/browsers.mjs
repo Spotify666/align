@@ -1,9 +1,10 @@
-// Every page at five screen sizes, and the main flows from the first tap to the last, in the three
+// Every page at six screen sizes, and the main flows from the first tap to the last, in the three
 // engines people's browsers are made of: Chrome's (Android, Windows, Mac), Safari's (WebKit: every
 // iPhone and iPad, and Macs) and Firefox's (Gecko).
 //   npm run build && npm run check:browsers     ENGINES=chrome,webkit,firefox  FLOWS="report|clip"  PAGES=/a,/b  BASE=http://…
 // Fails (exit 1) on a page error, sideways page scroll, a control off the side of the screen, words
-// lying over other words, not exactly one h1, or a flow that doesn't end where it should. An engine
+// cut short or lying over other words (crowded.mjs), not exactly one h1, or a flow that doesn't end
+// where it should. An engine
 // that isn't installed is said, not passed (and fails when ENGINES asked for it by name): see
 // webdriver.mjs for what each needs. These are the engines, not the devices: a real iPhone's camera,
 // share sheet and memory are not in this check.
@@ -18,6 +19,7 @@ import { createServer, request } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { generatedShot } from "../../tests/e2e/helpers.mjs";
+import { crowded } from "./crowded.mjs";
 import { PAGES, VISITS } from "./pages-list.mjs";
 import { launch } from "./webdriver.mjs";
 
@@ -25,8 +27,9 @@ const pages = process.env.PAGES ? process.env.PAGES.split(",") : PAGES;
 const engines = (process.env.ENGINES ?? "chrome,webkit,firefox").split(",");
 const out = process.env.SHOTS ?? null; // a folder for pictures of each step, to look at
 const CLIP = process.env.CLIP ?? fileURLToPath(new URL("../../tests/assets/drawn-defence.mp4", import.meta.url));
-/** Phones small and large, a phone held sideways, a tablet, a laptop. */
-const SIZES = [[320, 568], [390, 844], [844, 390], [820, 1180], [1440, 900]];
+/** A phone's page zoomed to twice its size (a screen half as wide), phones small and large, a phone held sideways, a tablet, a laptop. */
+const ZOOMED = [195, 422];
+const SIZES = [ZOOMED, [320, 568], [390, 844], [844, 390], [820, 1180], [1440, 900]];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const only = process.env.FLOWS ? new RegExp(process.env.FLOWS) : null; // some of the flows, by name
 if (out) mkdirSync(out, { recursive: true });
@@ -144,6 +147,10 @@ async function check(engine) {
     say(`nothing to tap called "${words}"`);
     return false;
   };
+  /** Everything on the screen has the room it needs. */
+  const fits = async (where) => {
+    for (const f of await b.run(crowded, "")) say(`${where}: ${f}`);
+  };
   const until = async (test, what, ms = 8000, ...args) => {
     for (let t = 0; t < ms; t += 150) {
       if (await b.run(test, ...args).catch(() => false)) return true;
@@ -175,42 +182,9 @@ async function check(engine) {
       for (const [w, h] of SIZES) {
         await resize(w, h);
         await wait(60);
-        const m = await b.run(() => {
-          const wide = document.documentElement.scrollWidth - innerWidth;
-          const off = [...document.querySelectorAll("a,button,input,select,summary")]
-            .filter((e) => {
-              const r = e.getBoundingClientRect();
-              if (!r.width || !r.height || getComputedStyle(e).visibility === "hidden" || e.closest(".sr-only") || e.classList.contains("sr-only")) return false;
-              for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return false;
-              return r.right > innerWidth + 1 || r.left < -1;
-            })
-            .map((e) => (e.innerText || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 30));
-          // Words lying over other words: each run of text by its own lines, not by its box.
-          const lines = [];
-          const walk = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
-          for (let t; (t = walk.nextNode()); ) {
-            const e = t.parentElement;
-            // checkVisibility: what a closed row holds has a place on the page and isn't shown.
-            if (t.data.trim().length < 2 || e.closest(".sr-only, svg, canvas, [aria-hidden=true]") || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-            const range = document.createRange();
-            range.selectNodeContents(t);
-            for (const r of range.getClientRects()) if (r.width > 6 && r.height > 6) lines.push({ t, r });
-          }
-          lines.sort((a, b) => a.r.top - b.r.top);
-          const over = [];
-          for (let i = 0; i < lines.length && over.length < 3; i++)
-            for (let j = i + 1; j < lines.length && lines[j].r.top < lines[i].r.bottom; j++) {
-              const a = lines[i], c = lines[j];
-              if (a.t === c.t) continue;
-              const x = Math.min(a.r.right, c.r.right) - Math.max(a.r.left, c.r.left), y = Math.min(a.r.bottom, c.r.bottom) - Math.max(a.r.top, c.r.top);
-              if (x > 6 && y > Math.min(a.r.height, c.r.height) * 0.45) over.push(`"${a.t.data.trim().slice(0, 24)}" and "${c.t.data.trim().slice(0, 24)}"`);
-            }
-          return { wide, off, over, h1: document.querySelectorAll("h1").length };
-        });
-        if (m.wide > 1) say(`${path} at ${w}×${h}: scrolls sideways by ${m.wide} px`);
-        if (m.off.length) say(`${path} at ${w}×${h}: off the side: ${m.off.slice(0, 3).join(", ")}`);
-        if (m.over.length) say(`${path} at ${w}×${h}: words over words: ${m.over.join("; ")}`);
-        if (m.h1 !== 1) say(`${path} at ${w}×${h}: ${m.h1} h1 headings`);
+        await fits(`${path} at ${w}×${h}`);
+        const n = await b.run(() => document.querySelectorAll("h1").length);
+        if (n !== 1) say(`${path} at ${w}×${h}: ${n} h1 headings`);
       }
       await errors(path);
     }
@@ -418,22 +392,26 @@ async function check(engine) {
     await called("");
   });
 
-  await flow("a clip from upload to answer", async () => {
+  const clip = async () => {
     await open("/check");
     await until(() => !!document.querySelector("input[type=file]"), "the check page never gets ready");
     await b.type(await b.find("input[type=file]"), CLIP);
     // Asked once: which hand, how old (left as it is), and a clear yes. The sheet slides in first.
     await until(() => !!document.querySelector("dialog[open]"), "the first questions don't open");
     await wait(600);
+    await fits("the first questions");
     await tap("Right-handed", "dialog[open] label");
     await tap("Agree and check it", "dialog[open] button");
     const started = Date.now();
+    await wait(1500);
+    await fits("while it reads the clip");
     await until(() => /\/report\//.test(location.pathname) || /can't|couldn't|failed|stopped/i.test(document.querySelector("h1")?.innerText ?? ""), "no answer within 100 seconds", 100000);
     if (!(await b.run(() => /\/report\//.test(location.pathname)))) return say(`the clip stopped: ${(await text()).replace(/\s+/g, " ").slice(0, 240)}`);
     await until(() => !!document.querySelector("#verdict"), "the report doesn't draw");
     const h1 = await b.run(() => document.querySelector("#verdict").innerText);
     console.log(`       ${Math.round((Date.now() - started) / 1000)} s: ${h1?.replace(/\s+/g, " ")}`);
     await wait(700);
+    await fits("the answer");
     await picture("answer");
     // The ball and bat added afterwards: the same report, answered again, with what the batter wrote on it.
     const at = await b.run(() => location.pathname);
@@ -443,10 +421,22 @@ async function check(engine) {
     await tap("Tags", "label");
     await until(() => [...document.querySelectorAll("[role=status]")].some((e) => e.innerText === "Saved."), "a shot's notes aren't kept");
     await tap("Add ball and bat", "a");
-    for (const skip of ["the stumps", "the bounce", "them meet", "the ball", "the bat"]) await tap(`I can't see ${skip}`, "button");
+    for (const skip of ["the stumps", "the bounce", "them meet", "the ball", "the bat"]) {
+      await until((s) => [...document.querySelectorAll("button")].some((e) => e.innerText.startsWith(`I can't see ${s}`)), `the step for ${skip} doesn't open`, 8000, skip);
+      await fits(`marking ${skip}`);
+      await tap(`I can't see ${skip}`, "button");
+    }
     await until((path) => location.pathname === path && !!document.querySelector("#verdict"), "marking the ball and bat doesn't come back to the report", 30000, at);
     ok((await text()).includes("Felt late"), "marking the ball and bat loses the batter's notes");
     await picture("marked");
+  };
+  await flow("a clip from upload to answer", clip);
+  await resize(...ZOOMED);
+  await flow("the same on a page zoomed to twice its size", async () => {
+    // As a new person: the first questions are asked again.
+    await open("/privacy");
+    await b.run(() => (localStorage.clear(), true));
+    await clip();
   });
 
   console.log(`  ${Math.round((Date.now() - t0) / 1000)} s`);

@@ -21,7 +21,7 @@ const PHONE: Record<Choice, { x: number; y: number; turn: number }> = {
 function Plan({ id }: { id: Choice }) {
   const p = PHONE[id];
   return (
-    <svg viewBox="-4 6 118 62" className="h-16 w-28 shrink-0" aria-hidden>
+    <svg viewBox="-4 6 118 62" className="h-[min(4rem,96px)] w-[min(7rem,168px)] shrink-0" aria-hidden>
       <rect x="18" y="17" width="74" height="18" rx="1.5" fill="var(--tint)" stroke="var(--line-strong)" />
       <path d="M23 22V30M87 22V30" stroke="var(--fg)" strokeWidth="2" strokeLinecap="round" />
       <circle cx="34" cy="26" r="4" fill="var(--fg)" />
@@ -54,7 +54,7 @@ export function ViewPicker({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="display text-[2.2rem] sm:text-5xl">Where was the phone?</h1>
+        <h1 className="display text-title sm:text-5xl">Where was the phone?</h1>
         <p className="mt-2 text-lg leading-snug text-fg-muted">It tells Aline which way is forward.</p>
       </div>
       {image && aspect && (
@@ -67,10 +67,10 @@ export function ViewPicker({
         <legend className="sr-only">Where the phone was</legend>
         <div className="grid gap-2">
           {OPTIONS.map((o) => (
-            <label key={o.id} className={`flex min-h-20 cursor-pointer items-center gap-4 rounded-2xl border px-4 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${view === o.id ? "border-fg" : "border-line hover:border-line-strong"}`}>
+            <label key={o.id} className={`flex min-h-20 cursor-pointer items-center gap-4 rounded-2xl border px-4 py-2 big:flex-wrap big:justify-between big:gap-2 big:pb-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${view === o.id ? "border-fg" : "border-line hover:border-line-strong"}`}>
               <input type="radio" name="camera-position" className="sr-only" checked={view === o.id} onChange={() => onView(o.id)} />
               <Plan id={o.id} />
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 big:order-last big:basis-full">
                 <span className="block font-medium">{o.title}</span>
                 {suggested === o.id && <span className="block text-sm text-fg-muted">Aline&apos;s guess</span>}
               </span>

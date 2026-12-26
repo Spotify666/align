@@ -15,7 +15,7 @@ export function Ticks({ t, open }: { t: Trend; /** Where a shot's report is; nul
   return (
     <li className="py-3.5">
       <h3 className="font-semibold">{t.name}</h3>
-      <ol className="mt-2 flex items-center gap-2" aria-label="Your shots, oldest first">
+      <ol className="mt-2 flex flex-wrap items-center gap-2" aria-label="Your shots, oldest first">
         {t.points.slice(-FIT).map((p) => (
           <li key={p.id} className={p === last ? "rounded-full outline-2 outline-offset-2 outline-fg" : ""}>
             <Mark ok={p.metric.inRange} />

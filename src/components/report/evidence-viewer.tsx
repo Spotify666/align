@@ -56,7 +56,7 @@ interface Props {
 type Mode = "shot" | "3d" | "compare";
 const MODE_NAME: Record<Mode, string> = { shot: "The shot", "3d": "3D", compare: "Compare" };
 const SHOW_NAME: Record<keyof Shown, string> = { line: "The line", points: "Body points", path: "Bat and ball path", balance: "Balance" };
-const round = "grid h-12 w-12 shrink-0 place-items-center rounded-full";
+const round = "grid h-[min(3rem,60px)] w-[min(3rem,60px)] shrink-0 place-items-center rounded-full";
 const ALL = { x: 0, y: 0, w: 1, h: 1 };
 /** Where the batter can be seen from in 3D, beside turning them by hand (degrees round and above). */
 const ANGLES = [
@@ -186,7 +186,7 @@ export const EvidenceViewer = forwardRef<EvidenceViewerHandle, Props>(function E
   return (
     <section ref={wrap} aria-label="The shot" className="min-w-0">
       {modes.length > 1 && (
-        <div role="tablist" aria-label="View" className="mb-3 grid rounded-full border border-line-strong p-1" style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
+        <div role="tablist" aria-label="View" className="mb-3 grid rounded-full border border-line-strong p-1 big:!grid-cols-1 big:rounded-[1.75rem]" style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`min-h-11 rounded-full px-2 transition-colors ${mode === m ? "bg-fg font-semibold text-bg" : "text-fg-muted hover:text-fg"}`}>
               {MODE_NAME[m]}
@@ -249,7 +249,7 @@ export const EvidenceViewer = forwardRef<EvidenceViewerHandle, Props>(function E
       )}
 
       {!photo && (
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" onClick={toggle} className={`${round} bg-fg text-bg`} aria-label={playing ? "Pause" : "Play"}>
             {playing ? <Pause size={20} /> : <Play size={20} />}
           </button>
@@ -263,14 +263,16 @@ export const EvidenceViewer = forwardRef<EvidenceViewerHandle, Props>(function E
               </button>
             </>
           )}
-          <button type="button" onClick={() => setSlow(!slow)} aria-pressed={slow} className={`pill ml-auto ${slow ? "pill-on" : ""}`}>
-            Slow
-          </button>
-          {SWITCHES[age].length > 0 && (
-            <button type="button" onClick={() => setOptions(!options)} aria-expanded={options} aria-controls="viewer-options" aria-label="What to show" className={`${round} border ${options ? "border-fg text-fg" : "border-line-strong text-fg-muted hover:text-fg"}`}>
-              <LayersIcon size={20} />
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={() => setSlow(!slow)} aria-pressed={slow} className={`pill ${slow ? "pill-on" : ""}`}>
+              Slow
             </button>
-          )}
+            {SWITCHES[age].length > 0 && (
+              <button type="button" onClick={() => setOptions(!options)} aria-expanded={options} aria-controls="viewer-options" aria-label="What to show" className={`${round} border ${options ? "border-fg text-fg" : "border-line-strong text-fg-muted hover:text-fg"}`}>
+                <LayersIcon size={20} />
+              </button>
+            )}
+          </div>
         </div>
       )}
       {!photo && options && SWITCHES[age].length > 0 && (

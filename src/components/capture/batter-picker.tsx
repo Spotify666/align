@@ -54,7 +54,7 @@ export function BatterPicker({
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="display text-[2.2rem] sm:text-5xl">Which one is the batter?</h1>
+        <h1 className="display text-title sm:text-5xl">Which one is the batter?</h1>
         <p className="mt-2 text-lg leading-snug text-fg-muted">Tap the batter. Only they are followed.</p>
       </div>
       <div className="stage relative mx-auto overflow-hidden rounded-2xl" style={{ aspectRatio: `${aspect}`, maxHeight: "62vh", maxWidth: `calc(62vh * ${aspect})` }}>

@@ -65,7 +65,7 @@ export function Checks({ p, model, numbers, onSeek, onMore }: { p: AnalysisPaylo
               ) : (
                 <button type="button" onClick={() => onSeek(frame, m.id)} className="flex min-h-14 w-full items-center gap-3.5 py-3 text-left">
                   {row}
-                  <Chevron size={18} className="shrink-0 text-fg-subtle" />
+                  <Chevron size={18} className="shrink-0 text-fg-subtle big:hidden" />
                   <span className="sr-only">Show it in the clip</span>
                 </button>
               )}

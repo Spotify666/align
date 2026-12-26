@@ -105,7 +105,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
       {moments.length > 0 && (
         <section aria-labelledby="p-moments" className="mt-8">
           <h2 id="p-moments" className="text-lg font-semibold">{photo ? "Your position" : "The shot"}</h2>
-          <div className={`mt-3 grid gap-3 ${moments.length === 1 ? "max-w-xs" : "grid-cols-3"}`}>
+          <div className={`mt-3 grid gap-3 ${moments.length === 1 ? "max-w-xs" : "grid-cols-3 big:grid-cols-1"}`}>
             {moments.map((m) => (
               <PaperMoment key={m.name} moment={m} obs={obs} track={track} src={keyframes[m.frame]} shown={shown} keep={keep}>
                 {!photo && <span className="font-semibold">{m.name}</span>}
@@ -164,7 +164,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
               </tbody>
             </table>
           ) : (
-            <ul className="mt-2 columns-2 gap-8 text-sm">
+            <ul className="mt-2 columns-2 gap-8 text-sm big:columns-1">
               {paper.checks.map((c) => (
                 <li key={c.id} className={`break-inside-avoid py-1 ${c.off ? "font-semibold" : ""}`}>{c.off && "Fix: "}{c.reading === "Not marked" ? c.name : c.reading}</li>
               ))}
