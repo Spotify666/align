@@ -4,7 +4,10 @@
 // It exists to exercise every engine path, not to stand in for real athletes.
 
 import { clamp, gaussian, rng } from "../math";
-import { GRIP, armToGrip } from "../rig";
+import { between, holdThrough, reachFor, type Hold, type Seen, type Trust } from "../hold";
+import type { Pose } from "../pose-model";
+import { GRIP, type V3 as Vec } from "../rig";
+import type { SemanticJoint } from "../scene";
 import { JOINTS, type CameraPoint, type CaptureObservation, type ImgPoint, type Joint, type TrackSource, type WorldPoint } from "../types";
 
 type V3 = [number, number, number]; // forward (toward bowler), up, lateral (+ = off side), metres
@@ -128,14 +131,21 @@ export interface ShotScript {
   /** "pchip": shape-preserving interpolation between keys (demonstrations); otherwise Catmull–Rom. */
   smooth?: "pchip";
   /**
-   * "rigid": the hands hold one rigid bat as a batter does (2026-11-20). Two grip points on the
-   * handle (the top hand's at the handle mark, the bottom hand's the rig's spacing below it), each
-   * wrist a hand's length behind its grip, and each arm of fixed length reaching it with an elbow
-   * that keeps its bend direction from frame to frame (src/engine/rig.ts, the rig every figure
-   * uses). Without it (older scripts) the wrist marks sit on the handle line and each elbow is fitted
+   * "held": both hands hold one bat as a person's can (demonstrations). `hands` and `batDir` then say where the
+   * handle is and how the bat leans as seen from the side, and `batFace` which way its face looks; the hands' last number
+   * is about how far out in front of the chest they are, and exactly how far, and both arms, come from the hold every
+   * figure is given (src/engine/hold.ts).
+   * Without it (older scripts) the wrist marks sit on the handle line and each elbow is fitted
    * afterwards, so an arm folds or stretches wherever the scripted hands are out of its reach.
    */
-  grip?: "rigid";
+  grip?: "held";
+  /** The way the bat's face looks (demonstrations). */
+  batFace?: Key<V3>;
+  /**
+   * A person's own movement in place of the scripted body (demonstrations): every joint by role and the bat at a time, in
+   * body heights on the pitch's axes. The rest of the script then only gives the ball.
+   */
+  played?: (t: number) => Pose;
   ball: BallScript;
 }
 
@@ -177,8 +187,10 @@ export interface GenerateOptions {
 const CAMERA = { depth: 7.2, centreF: 2.9, height: 1.0, viewWidthM: 8.4 };
 const ASPECT = 16 / 9;
 const BAT_LEN = 0.86;
-/** How far a shoulder may come forward on the chest toward a grip just out of reach (m): about a third of a shoulder girdle's travel. */
-const PROTRACT = 0.05;
+/** Moments a second a demonstration's hold is worked out at; between them it is played from one to the next. */
+const HOLDS_PER_S = 60;
+/** A script is followed closely as seen from the side; how far out the hands are is left to the arms. */
+const SCRIPTED: Trust = { sight: [0, 0, 1], deep: 9, handle: 0.8, lean: 2.5, face: 20, arms: 40 };
 const SWEET = 0.7;
 const G = 9.81;
 
@@ -277,6 +289,48 @@ function ballAt(b: BallScript, t: number, contactT: number, contactP: V3): V3 | 
   return [p0[0] + v[0] * tt, Math.max(0.036, p0[1] + v[1] * tt - 0.5 * G * tt * tt), p0[2] + v[2] * tt];
 }
 
+/** A demonstration's hands and arms at any time (metres): its script's hands held as a person can (src/engine/hold.ts). */
+function heldThrough(
+  s: ShotScript, stand: (t: number) => { hip: V3; fSh: V3; bSh: V3; hd: V3; bd: V3 }, H: number,
+  seg: { upperArm: number; forearm: number }, [from, to]: readonly [number, number], sm: boolean,
+) {
+  const [up, down] = [(v: V3) => mul(v, 1 / H), (v: Vec) => mul([v[0], v[1], v[2]], H)];
+  const bones = { front: [seg.upperArm / H, seg.forearm / H], back: [seg.upperArm / H, seg.forearm / H] } as const;
+  const body = (t: number) => {
+    const b = stand(t);
+    return { ...b, hd: add(b.hd, [0, 0, (b.fSh[2] + b.bSh[2]) / 2]), shoulders: { front: up(b.fSh), back: up(b.bSh) } };
+  };
+  const seen = (t: number): Seen => {
+    const b = body(t);
+    const elbow = (sh: V3, pole: Key<V3> | undefined, else_: V3) => up(ik(sh, b.hd, seg.upperArm, seg.forearm, pole ? interpV(pole, t, sm) : else_));
+    return {
+      shoulders: b.shoulders, hips: up(b.hip), bones,
+      elbows: { front: elbow(b.fSh, s.frontElbowPole, [0.2, -1, 0.6]), back: elbow(b.bSh, s.backElbowPole, [-0.3, -1, 0.5]) },
+      wrists: { front: up(b.hd), back: up(add(b.hd, mul(b.bd, 0.09))) },
+      bat: { handle: add(up(b.hd), mul(b.bd, GRIP.top)), dir: b.bd, face: s.batFace ? interpV(s.batFace, t, sm) : null },
+    };
+  };
+  const times = Array.from({ length: Math.max(1, Math.ceil((to - from) * HOLDS_PER_S - 1e-6) + 1) }, (_, i) => from + i / HOLDS_PER_S);
+  const holds: Hold[] = holdThrough(times.map(seen), times, SCRIPTED);
+  return (t: number) => {
+    const at = clamp((t - from) * HOLDS_PER_S, 0, holds.length - 1);
+    const i = Math.min(Math.floor(at), Math.max(0, holds.length - 2));
+    const h = holds.length > 1 ? between(holds[i]!, holds[i + 1]!, at - i) : holds[0]!;
+    const { arms } = reachFor(h, body(t).shoulders, bones);
+    const bd: V3 = [h.dir[0], h.dir[1], h.dir[2]];
+    return { hd: sub(down(h.handle), mul(bd, GRIP.top * H)), bd, fWrist: down(arms.front.wrist), fElbow: down(arms.front.elbow), bWrist: down(arms.back.wrist), bElbow: down(arms.back.elbow) };
+  };
+}
+
+/** Whose joint each one is as generated, a right-hander's: the front side is their left. */
+const PLAYED = Object.fromEntries(JOINTS.map((j) => [j, j === "nose" ? "head" : j.replace("left_", "front_").replace("right_", "back_")])) as Record<Joint, SemanticJoint>;
+/** The bat as the generator marks it, from a pose's own: the top hand's grip, and which way it points. */
+const playedBat = (p: Pose, H: number): { hd: V3; bd: V3 } => {
+  const [h, toe] = [[...p.bat_handle!] as V3, [...p.bat_toe!] as V3];
+  const bd = unit(sub(toe, h));
+  return { hd: mul(sub(h, mul(bd, GRIP.top)), H), bd };
+};
+
 export function generate(opts: GenerateOptions): CaptureObservation {
   const H = opts.statureM;
   const s = opts.script;
@@ -308,14 +362,14 @@ export function generate(opts: GenerateOptions): CaptureObservation {
   const batDir = retime(s.batDir);
   const dirAtContact = unit(interpV(batDir, contactT, sm));
   const handsAtContact = sub(contactP, mul(dirAtContact, BAT_LEN * SWEET));
-  const retimed = retime(s.hands, () => handsAtContact);
+  const retimed = retime(s.hands, (v): V3 => (s.grip ? [handsAtContact[0], handsAtContact[1], v[2]] : handsAtContact));
   // Demonstrations: keys after contact keep their offset from the contact key (the hands give
   // a little and hold), wherever the bat actually met the ball.
   const ci = retimed.findIndex(([t]) => t === contactT);
   const was = ci >= 0 ? s.hands[ci]?.[1] : undefined;
   const hands: Key<V3> =
     sm && was && ci < s.hands.length
-      ? retimed.map(([t, v], k) => (k > ci ? [t, add(v, sub(handsAtContact, was))] : [t, v]))
+      ? retimed.map(([t, v], k) => (k > ci ? [t, add(v, sub(retimed[ci]![1], was))] : [t, v]))
       : retimed;
 
   const seg = { thigh: 0.245 * H, shank: 0.246 * H, trunk: 0.288 * H, upperArm: 0.186 * H, forearm: 0.146 * H, shoulderW: 0.23 * H, hipW: 0.17 * H };
@@ -339,9 +393,8 @@ export function generate(opts: GenerateOptions): CaptureObservation {
     return [p[0] + (gaussian(R) * sd) / aspect, p[1] + gaussian(R) * sd, c];
   };
 
-  // The rigid grip's state from frame to frame: each elbow's bend plane, kept on its side.
-  const armNormals: { front: V3 | null; back: V3 | null } = { front: null, back: null };
-  for (const t of times) {
+  /** The feet, the trunk and the scripted hands at a time: everything no arm has a say in. */
+  const stand = (t: number) => {
     const fa = interpV(s.frontAnkle, t, sm);
     const lift = s.backHeelLift ? interp(s.backHeelLift, t, sm) : 0;
     // Pivoting on the toes: the ankle rises most of the heel's lift and comes forward a little.
@@ -356,8 +409,25 @@ export function generate(opts: GenerateOptions): CaptureObservation {
     const shC = add(hip, mul(trunkDir, seg.trunk));
     const shAxis: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
     const hipAxis: V3 = [Math.cos(hyaw), 0, -Math.sin(hyaw)];
-    let fSh = add(shC, mul(shAxis, seg.shoulderW / 2));
-    let bSh = sub(shC, mul(shAxis, seg.shoulderW / 2));
+    const fSh = add(shC, mul(shAxis, seg.shoulderW / 2));
+    const bSh = sub(shC, mul(shAxis, seg.shoulderW / 2));
+    return { fa, ba, lift, hip, hipAxis, trunkDir, shC, fSh, bSh, hd: interpV(hands, t, sm), bd: unit(interpV(batDir, t, sm)) };
+  };
+
+  // A demonstration's arms: where its script has the hands in the side-on picture, held as a person can.
+  const held = s.grip === "held" ? heldThrough(s, stand, H, seg, opts.photoAtContact ? [contactT, contactT] : [0, n / fps], sm) : null;
+  const blade = s.played ? playedBat(s.played(contactT), H) : held?.(contactT);
+  // The ball meets the middle of the blade, wherever the hands turned out to be.
+  const metAt: V3 = blade ? add(blade.hd, mul(blade.bd, BAT_LEN * SWEET)) : contactP;
+
+  /** Every joint and the bat at a time, metres from the batter's stumps. */
+  const moment = (t: number): { world: Record<Joint, V3>; hd: V3; bd: V3 } => {
+    if (s.played) {
+      const p = s.played(t);
+      return { world: Object.fromEntries(JOINTS.map((j) => [j, mul([...p[PLAYED[j]]] as V3, H)])) as Record<Joint, V3>, ...playedBat(p, H) };
+    }
+    const { fa, ba, lift, hip, hipAxis, trunkDir, shC, fSh, bSh, ...scripted } = stand(t);
+    let { hd, bd } = scripted;
     const fHip = add(hip, mul(hipAxis, seg.hipW / 2));
     const bHip = sub(hip, mul(hipAxis, seg.hipW / 2));
     const headC = add(add(shC, mul(trunkDir, 0.17 * H)), [interp(s.headFwd, t, sm), 0, 0]);
@@ -368,31 +438,11 @@ export function generate(opts: GenerateOptions): CaptureObservation {
     let bKnee = ik(bHip, ba, seg.thigh, seg.shank, [1, 0, 0.3]);
     if (kneeDrop) bKnee = [bKnee[0] + kneeDrop * 0.4, Math.max(0.05, bKnee[1] - kneeDrop), bKnee[2]];
 
-    const hd = interpV(hands, t, sm);
-    const bd = unit(interpV(batDir, t, sm));
-    const fPole: V3 = s.frontElbowPole ? interpV(s.frontElbowPole, t, sm) : [0.2, -1, 0.6];
-    const bPole: V3 = s.backElbowPole ? interpV(s.backElbowPole, t, sm) : [-0.3, -1, 0.5];
     let fWrist: V3, bWrist: V3, fElbow: V3, bElbow: V3;
-    if (s.grip === "rigid") {
-      // Both hands on one rigid bat: the rig's arm solve, in body heights, its elbows kept on their side.
-      const k = 1 / H;
-      const arm = (sh: V3, grip: V3, pole: V3, prev: V3 | null) =>
-        armToGrip({ shoulder: mul(sh, k), upper: seg.upperArm * k, fore: seg.forearm * k, grip: mul(grip, k), wristHint: null, elbowHint: null, hintWeight: 0, preferred: pole, prevNormal: prev });
-      // A grip just beyond the arm's reach brings the shoulder forward on the chest (the shoulder
-      // girdle protracts) by at most PROTRACT; the hands never let go and no bone stretches.
-      const reachFrom = (sh: V3, grip: V3): V3 => {
-        const toGrip = sub(grip, sh);
-        const over = norm(toGrip) - (seg.upperArm + seg.forearm + GRIP.hand * H) * 0.999;
-        return over > 0 ? add(sh, mul(unit(toGrip), Math.min(over, PROTRACT))) : sh;
-      };
-      const rearGrip = add(hd, mul(bd, (GRIP.top + GRIP.bottom) * H));
-      [fSh, bSh] = [reachFrom(fSh, hd), reachFrom(bSh, rearGrip)];
-      const lead = arm(fSh, hd, fPole, armNormals.front);
-      const rear = arm(bSh, rearGrip, bPole, armNormals.back);
-      armNormals.front = [...lead.normal];
-      armNormals.back = [...rear.normal];
-      [fWrist, fElbow, bWrist, bElbow] = [mul([...lead.wrist], H), mul([...lead.elbow], H), mul([...rear.wrist], H), mul([...rear.elbow], H)];
-    } else {
+    if (held) ({ hd, bd, fWrist, fElbow, bWrist, bElbow } = held(t));
+    else {
+      const fPole: V3 = s.frontElbowPole ? interpV(s.frontElbowPole, t, sm) : [0.2, -1, 0.6];
+      const bPole: V3 = s.backElbowPole ? interpV(s.backElbowPole, t, sm) : [-0.3, -1, 0.5];
       fWrist = hd;
       bWrist = add(hd, mul(bd, 0.09));
       fElbow = ik(fSh, fWrist, seg.upperArm, seg.forearm, fPole);
@@ -421,14 +471,18 @@ export function generate(opts: GenerateOptions): CaptureObservation {
       left_foot: foot(fa, [0.9, 0, 0.4]),
       right_foot: lift ? [ba[0] + 0.03, 0.02, ba[2] + 0.147] : foot(ba, [0.2, 0, 0.98]),
     };
+    return { world, hd, bd };
+  };
 
-    opts.onFrame?.(t, world, { handle: hd, toe: add(hd, mul(bd, BAT_LEN)) }, ballAt(s.ball, t, contactT, contactP), contactT);
+  for (const t of times) {
+    const { world, hd, bd } = moment(t);
+    opts.onFrame?.(t, world, { handle: hd, toe: add(hd, mul(bd, BAT_LEN)) }, ballAt(s.ball, t, contactT, metAt), contactT);
     const occluded = (j: Joint) =>
       !!opts.occlusion && t >= opts.occlusion.fromT && t <= opts.occlusion.toT && opts.occlusion.joints.includes(j);
     const frame: ImgPoint[] = [];
     const frame3d: WorldPoint[] = [];
     const frameCam: CameraPoint[] = [];
-    const hipMid = mul(add(fHip, bHip), 0.5);
+    const hipMid = mul(add(world.left_hip, world.right_hip), 0.5);
     for (const j of JOINTS) {
       const w = world[j];
       const farSide = j.startsWith("right_") && !j.includes("shoulder");
@@ -460,7 +514,7 @@ export function generate(opts: GenerateOptions): CaptureObservation {
       toe.push(jitter(proj(add(hd, mul(bd, BAT_LEN))), 0.8));
     }
 
-    const bp = ballAt(s.ball, t, contactT, contactP);
+    const bp = ballAt(s.ball, t, contactT, metAt);
     const ballOccluded = !!opts.occlusion?.dropBall && t >= opts.occlusion.fromT && t <= contactT + 0.05;
     const offStage = behind
       ? bp !== null && bp[0] < -0.4

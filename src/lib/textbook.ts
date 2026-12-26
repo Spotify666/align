@@ -16,34 +16,20 @@ export interface DrawnShot {
   track: BatterTrack;
 }
 
-type V3 = [number, number, number];
-/** The bat's lean over the ball when they meet (degrees), and how much sooner the body is still (seconds). */
+/** How far the bat leans over the ball when they meet (degrees), as in measured defences (Stretch et al., 1998), and how much sooner the body is still (seconds). */
 const LEAN = 20;
 const SETTLED = 0.02;
 
 /**
- * The demonstration front-foot defence, its bat leaning over the ball as in measured defences
- * (Stretch et al., 1998), the shoulders carrying the head over the front foot rather than the neck
- * reaching for it, and the body still a little sooner.
+ * The demonstration front-foot defence, its bat leaning over the ball, the shoulders carrying the head over the front foot
+ * rather than the neck reaching for it, and the body still a little sooner.
  */
 function frontFoot(): ShotScript {
-  const s = ffdScript({ hold: true, lean: 36, headFwd: -0.02 });
-  const ball = s.ball!;
-  const lean = (LEAN * Math.PI) / 180;
-  const along: V3 = [-Math.sin(lean), -Math.cos(lean), 0];
-  // The hands stand where the middle of the blade meets the ball.
-  const reach = 0.527;
-  const met: V3 = [ball.contactF - along[0] * reach, ball.contactU - along[1] * reach + 0.04, 0.1];
-  const after: V3 = [met[0] - 0.02, met[1] + 0.02, met[2]];
-  return {
-    ...s,
-    ball: { ...ball, releaseT: ball.releaseT + SETTLED },
-    hands: [...s.hands.slice(0, 3), [0.92 + SETTLED, met], [1.05 + SETTLED, after], [2, after]],
-    batDir: [...s.batDir.slice(0, 3), [0.92 + SETTLED, along], [2, along]],
-  };
+  const s = ffdScript({ hold: true, lean: 36, headFwd: -0.02, batLean: LEAN });
+  return { ...s, ball: { ...s.ball, releaseT: s.ball.releaseT + SETTLED } };
 }
 
-const SCRIPT: Record<TargetShot, () => ShotScript> = { front_foot_defence: frontFoot, back_foot_defence: () => bfdScript({ backStep: 0.22, frontBack: 0.3 }) };
+export const textbookScripts: Record<TargetShot, () => ShotScript> = { front_foot_defence: frontFoot, back_foot_defence: () => bfdScript({ backStep: 0.22, frontBack: 0.3, hold: true }) };
 const made = new Map<string, DrawnShot>();
 
 /** Filmed side-on by the generator, which also gives every joint's true depth: so it can be drawn from wherever a batter was filmed. */
@@ -52,7 +38,7 @@ export function textbookShot(shot: TargetShot, hand: "right" | "left"): DrawnSho
   let hit = made.get(key);
   if (!hit) {
     const obs: CaptureObservation = {
-      ...generate({ statureM: 1.75, durationS: 2, fps: 60, seed: 5, noise: 0, id: `textbook ${key}`, label: "Textbook", handedness: hand, include3d: true, script: SCRIPT[shot]() }),
+      ...generate({ statureM: 1.75, durationS: 2, fps: 60, seed: 5, noise: 0, id: `textbook ${key}`, label: "Textbook", handedness: hand, include3d: true, script: textbookScripts[shot]() }),
       target: shot,
     };
     hit = { obs, payload: analyze(obs, { analysisId: obs.id, createdAt: "2026-01-01T00:00:00.000Z" }), track: batterTrack(obs) };

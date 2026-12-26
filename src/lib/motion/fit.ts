@@ -16,12 +16,14 @@
 //      feet), the trunk, shoulders, head, legs, feet, and the arms with the bat as one rigid body,
 //      both hands on its grip anchors while both hold it, one while one does, none after a release.
 //      Elbows and knees keep their bend's side through straight positions (no flips).
+//   6. Both hands on the bat through the whole movement, as a person's can be (src/engine/hold.ts).
 // `poseAt` plays the fit at any time with the same solve, so a frame between two tracked ones keeps
 // every length and the grip too. Read by no part of the analysis.
 
+import { holdThrough, inHold, oneHand, seenIn, type Bones, type Hold, type Trust } from "@/engine/hold";
 import { elbowPreference, type Pose } from "@/engine/pose-model";
 import {
-  BAT, GRIP, HOLD, add, armToGrip, carry, cross, handleInHands, onSphere, onTwoSpheres, batFrame, distance, gripPoint, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
+  BAT, GRIP, add, carry, cross, handleInHands, onSphere, onTwoSpheres, batFrame, distance, gripPoint, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
   type GripState, type V3,
 } from "@/engine/rig";
 import type { SemanticJoint } from "@/engine/scene";
@@ -109,8 +111,8 @@ export interface Fitted {
   /** The bat's across direction, and its roll (the face): seen, or the rig's estimate. */
   batDepth: "measured" | "unobserved";
   batRoll: "read" | "unobserved";
-  /** The hands were solved from the take's own footage, not placed by the rig (`batDir.handle`). */
-  solvedHands: boolean;
+  /** How both hands hold the bat in each frame (src/engine/hold.ts); null where they don't both hold one. */
+  holds: Array<Hold | null>;
   /** Per view: how far the fitted joints land from where that camera saw them (pixels). */
   reprojection: Array<{ camera: string; label: string; meanPx: number; maxPx: number; n: number }>;
 }
@@ -418,8 +420,6 @@ export interface FrameInput {
   fallback: Pose | null;
   /** The targets' depth is one camera's guess: a knee is placed where the picture shows it. */
   flat?: boolean;
-  /** The take's own hands were solved (`batDir.handle`): its bottom wrist bends back as far as it does. */
-  solvedHands?: boolean;
 }
 
 /** How much a guessed depth counts beside the picture when a knee is placed (a pull, so it never hops from side to side). */
@@ -537,41 +537,19 @@ export function solveFrame(L: Lengths, x: FrameInput): { pose: Pose; normals: No
     p[J(s, "wrist")] = r.end;
     normals.elbow[s] = r.normal;
   };
-  const dir = x.bat.dir;
-  let out: Pose;
-  if (dir && x.grip !== "none") {
-    const d = unit(dir)!;
-    const holding = SIDES.filter((s) => holds(x.grip, s));
-    for (const s of SIDES) if (!holding.includes(s)) free(s);
-    let handle = x.bat.handle ?? inHands(t);
-    for (let i = 0; i < 40; i++) {
-      let short: V3 = [0, 0, 0];
-      for (const s of holding) {
-        const arm = armToGrip({
-          shoulder: p[J(s, "shoulder")],
-          upper: L.upper[s],
-          fore: L.fore[s],
-          grip: gripPoint(handle, d, s),
-          wristHint: t[J(s, "wrist")].p,
-          elbowHint: t[J(s, "elbow")].p,
-          hintWeight: t[J(s, "elbow")].c,
-          preferred: pref[s],
-          prevNormal: x.prev?.elbow[s] ?? null,
-          // The top hand (the front arm's) firm with a straight wrist, the bottom hand loose.
-          maxBendDeg: s === "front" ? HOLD.top : x.solvedHands ? HOLD.bentBack : HOLD.bottom,
-        });
-        p[J(s, "elbow")] = arm.elbow;
-        p[J(s, "wrist")] = arm.wrist;
-        normals.elbow[s] = arm.normal;
-        short = add(short, mul(arm.short, 1 / holding.length));
-      }
-      handle = add(handle, short);
-      if (len(short) < 1e-9) break;
+  // Here the arms go where they were seen, and one hand alone where it holds; both hands on the bat are held together
+  // through the whole movement (`fitTake`, `poseAt`).
+  const d = x.bat.dir && unit(x.bat.dir);
+  for (const s of SIDES) free(s);
+  let out: Pose = { ...pose };
+  if (d) {
+    const face = batFrame(d, x.bat.face).face;
+    const handle = x.bat.handle ?? (x.grip === "none" ? null : inHands(t));
+    if (handle) {
+      out = { ...pose, bat_handle: handle, bat_toe: add(handle, mul(d, BAT.handsToToe)), bat_face: face };
+      const alone = SIDES.filter((s) => holds(x.grip, s));
+      if (alone.length === 1) out = oneHand(out, alone[0]!, [L.upper[alone[0]!], L.fore[alone[0]!]]);
     }
-    out = { ...pose, bat_handle: handle, bat_toe: add(handle, mul(d, BAT.handsToToe)), bat_face: batFrame(d, x.bat.face).face };
-  } else {
-    for (const s of SIDES) free(s);
-    out = dir && x.bat.handle ? { ...pose, bat_handle: x.bat.handle, bat_toe: add(x.bat.handle, mul(unit(dir)!, BAT.handsToToe)), bat_face: batFrame(dir, x.bat.face).face } : { ...pose };
   }
   return { pose: out, normals, inferred };
 }
@@ -625,6 +603,11 @@ function carriedFaces(dirs: Array<V3 | null>, from: number): Array<V3 | null> {
   return out;
 }
 
+/** How sure a take is of the bat and the arms (src/engine/hold.ts): one camera guesses how near a hand is, two see it. */
+const ONE_CAMERA: Trust = { sight: [0, 0, 1], deep: 5, handle: 1.5, lean: 2.5, face: 15, arms: 4 };
+const ALL_ROUND: Trust = { sight: null, deep: 1, handle: 1.5, lean: 2.5, face: 15, arms: 4 };
+const armsOf = (L: Lengths): Bones => ({ front: [L.upper.front, L.fore.front], back: [L.upper.back, L.fore.back] });
+
 /** Fits a take of any shot. Throws only on a take that names another shot or lacks a shot's event. */
 export function fitTake(take: Take, shot: Shot): Fitted {
   if (take.shot !== shot.shot) throw new Error(`take ${take.id} is a ${take.shot}, not a ${shot.shot}`);
@@ -659,12 +642,31 @@ export function fitTake(take: Take, shot: Shot): Fitted {
       prev: normals[f - 1] ?? null,
       fallback: poses[f - 1] ?? null,
       flat,
-      solvedHands: !!take.batDir?.handle,
     });
     poses.push(r.pose);
     normals.push(r.normals);
     inferred.push(r.inferred);
     grip.push(g);
+  }
+  // Both hands on the bat, over each stretch they both hold it for.
+  const bones = armsOf(L);
+  const held: Array<Hold | null> = times.map(() => null);
+  for (let f = 0; f < times.length; f++) {
+    if (grip[f] !== "both" || !poses[f]!.bat_handle) continue;
+    let end = f;
+    while (end + 1 < times.length && grip[end + 1] === "both" && poses[end + 1]!.bat_handle) end++;
+    const span = poses.slice(f, end + 1);
+    const seen = span.map((p, k) => {
+      const at = targets[f + k]!;
+      const sure = (part: string) => ({ front: Math.min(1, at[J("front", part)]?.c ?? 0), back: Math.min(1, at[J("back", part)]?.c ?? 0) });
+      const own = { ...p, ...Object.fromEntries(SIDES.flatMap((s) => ["elbow", "wrist"].flatMap((part) => (at[J(s, part)] ? [[J(s, part), at[J(s, part)]!.p]] : [])))) } as Pose;
+      return { ...seenIn(read ? own : { ...own, bat_face: undefined }, bones)!, sure: { elbows: sure("elbow"), wrists: sure("wrist") } };
+    });
+    holdThrough(seen, times.slice(f, end + 1), flat ? ONE_CAMERA : ALL_ROUND).forEach((h, k) => {
+      held[f + k] = h;
+      poses[f + k] = inHold(span[k]!, h, bones);
+    });
+    f = end;
   }
   // How well the fit agrees with each camera.
   const reprojection = (take.views ?? []).map((v) => {
@@ -696,7 +698,7 @@ export function fitTake(take: Take, shot: Shot): Fitted {
     depth,
     batDepth,
     batRoll: read ? "read" : "unobserved",
-    solvedHands: !!take.batDir?.handle,
+    holds: held,
     reprojection,
   };
 }
@@ -766,8 +768,18 @@ export function poseAt(fit: Fitted, t: number): { pose: Pose; normals: Normals; 
       return [s, { heel: same(A.heel, B.heel), toe: same(A.toe, B.toe) }];
     }),
   ) as Record<Side, Anchors>;
-  const r = solveFrame(fit.lengths, { targets, bat: { handle, dir, face }, grip: fit.grip[i]!, anchors, prev: fit.normals[i]!, fallback: a, solvedHands: fit.solvedHands });
-  return { pose: r.pose, normals: r.normals, grip: fit.grip[i]!, feet };
+  const r = solveFrame(fit.lengths, { targets, bat: { handle, dir, face }, grip: fit.grip[i]!, anchors, prev: fit.normals[i]!, fallback: a });
+  // The hands on the bat between two frames: the hold itself goes from one to the next, and the arms follow it.
+  const [h0, h1] = [fit.holds[i], fit.holds[i + 1]];
+  if (!h0 || !h1 || !handle || !dir || !face) return { pose: r.pose, normals: r.normals, grip: fit.grip[i]!, feet };
+  const part = (at: (h: Hold) => V3) => curve(fit.times, fit.stretch, i, k, (f) => (fit.holds[f] ? at(fit.holds[f]!) : null))!;
+  const [round, lie] = [part((h) => [h.round.front, h.round.back, 0]), part((h) => [h.lie.front, h.lie.back, 0])];
+  const way = unit(dir)!;
+  const hold: Hold = {
+    handle, dir: way, face: batFrame(way, face).face, round: { front: round[0], back: round[1] }, lie: { front: lie[0], back: lie[1] },
+    pole: { front: part((h) => h.pole.front), back: part((h) => h.pole.back) },
+  };
+  return { pose: inHold(r.pose, hold, armsOf(fit.lengths)), normals: r.normals, grip: fit.grip[i]!, feet };
 }
 
 /** The bat's frame for a pose (its face an estimate unless a take observed it). */

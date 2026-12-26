@@ -10,33 +10,59 @@ const H = 1.75;
 
 const setupHands: V3 = [0.98, 0.92, 0.26];
 const setupBat: V3 = [-0.22, -0.97, 0];
-/**
- * The demonstration front-foot defence's hands (`ffdScript({ hold: true })`, 2026-11-20): the top
- * of the backlift back and out from the body as it strides, so the rear elbow bends instead of
- * folding shut; a short follow-through within the rear arm's reach (metres past contact); the lead
- * elbow's pole at contact (up and forward: the high front elbow guiding the handle); the ball's line
- * (lateral, m) a little outside the front pad, so the blade meets it clear of the pad.
- */
-const DEMO = { handsTop: [1.15, 1.1, 0.48] as V3, follow: 0.07, leadPole: [1, 0.35, 0.35] as V3, lateral: 0.16 } as const;
+/** Where a demonstration's hands, bat and bat's face are through the shot; the arms, and how far out in front they are, come from the hold (generate.ts, `grip`). */
+type Held = Pick<ShotScript, "hands" | "batDir" | "batFace" | "grip" | "smooth">;
+/** The bat's own way at rest beside the back foot, going back, up, and the face as each hand turns it: to the off side until it comes down, then to the bowler. */
+const BAT_AT = { rest: [-0.42, -0.9, 0], back: [-0.97, 0.1, 0.1], up: [-0.26, 0.95, 0.12], tipping: [-0.55, 0.83, 0.12], level: [-0.96, 0.16, 0.12], down: [-0.72, -0.68, 0.05] } satisfies Record<string, V3>;
+const TO_OFF: V3 = [0.15, 0, 1];
+/** Where the middle of the blade is below the top hand's mark on the handle (m). */
+const TO_BLADE = 0.602;
 
 /**
  * A front-foot defence. `hold: true` is the demonstration (the sample report, its siblings, the
- * landing's line figure): both hands on one rigid bat, arms of fixed length (generate.ts, `grip`),
- * and the hand path and ball line that keep both hands on the handle and the blade clear of the
- * pad (`DEMO`). Without it, the movement the engine's validation population and metamorphic suite
+ * landing's line figure, "Try this"): both hands hold one bat as a person's can (src/engine/hold.ts), and it moves in the time
+ * the owner's own filmed defence takes: the bat up as the front foot sets off, then about a third of a second down to the ball
+ * with the hands leading it. Without it, the movement the engine's validation population and metamorphic suite
  * were built on, unchanged: its wrist marks sit on the handle and an arm folds or stretches to
  * meet them (docs/16; changing it would change the benchmark the thresholds were judged against).
+ * `batLean`: how far the demonstration's bat leans over the ball when they meet, degrees.
  */
-export function ffdScript(v: Partial<{ stride: number; headFwd: number; lean: number; contactAhead: number; hipDrop: number; sideLean: number; settle: number; hold: boolean }> = {}): ShotScript {
+export function ffdScript(v: Partial<{ stride: number; headFwd: number; lean: number; contactAhead: number; hipDrop: number; sideLean: number; settle: number; hold: boolean; batLean: number }> = {}): ShotScript {
   const hold = v.hold ?? false;
   const stride = v.stride ?? 0.66;
   const plantF = 1.15 + stride;
   const contactF = plantF + 0.02 + (v.contactAhead ?? 0);
+  const contactU = hold ? 0.3 : 0.36;
+  const off = hold ? 0.42 : 0.5; // when the front foot sets off
+  // A demonstration stands as batters do: knees soft, chest over the toes, shoulders a little open.
+  const [hipU, over, open] = hold ? [0.83, 20, [14, 30, 28]] : [0.88, 12, [0, 12, 10]];
+  const held = (): Held => {
+    const lean = ((v.batLean ?? 11) * Math.PI) / 180;
+    const met: V3 = [-Math.sin(lean), -Math.cos(lean), 0];
+    const by = (f: number, u: number, out = 0.24): V3 => [f, u, out];
+    const at = by(contactF - met[0] * TO_BLADE, contactU - met[1] * TO_BLADE);
+    // How far the hands have come from beside the hips to the ball, in the filmed defence's own time.
+    const along = (share: number, up: number): V3 => by(0.98 + (at[0] - 0.98) * share, at[1] + up);
+    return {
+      grip: "held", smooth: "pchip",
+      hands: [
+        [0, by(0.93, 0.86, 0.32)], [0.24, by(0.93, 0.86, 0.32)], [0.37, by(0.91, 0.96, 0.3)], [0.5, by(0.93, 1.1, 0.26)],
+        [0.62, along(0.3, 0.13)], [0.71, along(0.66, 0.08)], [0.79, along(0.88, 0.04)], [0.88, at],
+        // Soft hands: they give a little as the ball arrives, and stay.
+        [1.02, by(at[0] - 0.01, at[1] - 0.015 + (v.settle ?? 0))], [2, by(at[0] - 0.01, at[1] - 0.015 + (v.settle ?? 0))],
+      ],
+      batDir: [
+        [0, BAT_AT.rest], [0.24, BAT_AT.rest], [0.37, BAT_AT.back], [0.5, BAT_AT.up], [0.62, BAT_AT.tipping],
+        [0.71, BAT_AT.level], [0.79, BAT_AT.down], [0.88, met], [2, met],
+      ],
+      batFace: [[0, TO_OFF], [0.71, TO_OFF], [0.88, [1, -0.2, 0]], [2, [1, -0.2, 0]]],
+    };
+  };
   return {
     frontAnkle: [
       [0, [1.15, 0.08, 0]],
-      [0.5, [1.15, 0.08, 0]],
-      [0.64, [1.15 + stride * 0.55, 0.16, -0.02]],
+      [off, [1.15, 0.08, 0]],
+      [hold ? 0.6 : 0.64, [1.15 + stride * 0.55, 0.16, -0.02]],
       [0.78, [plantF, 0.08, -0.03]],
       [2, [plantF, 0.08, -0.03]],
     ],
@@ -46,8 +72,8 @@ export function ffdScript(v: Partial<{ stride: number; headFwd: number; lean: nu
       [2, [0.72, 0.08, 0.01]],
     ],
     hipC: [
-      [0, [0.95, 0.88, 0.02]],
-      [0.5, [0.95, 0.88, 0.02]],
+      [0, [0.95, hipU, 0.02]],
+      [off, [0.95, hipU, 0.02]],
       // Hips between the feet, the front shoulder over the front foot and the head over the
       // line of the ball, as in professionals' defences (KU CricShot 3D, see alignment.ts).
       [0.78, [1.2 + stride * 0.25, 0.84 - (v.hipDrop ?? 0.06), 0.01]],
@@ -56,61 +82,42 @@ export function ffdScript(v: Partial<{ stride: number; headFwd: number; lean: nu
     ],
     lean: [
       [0, 8],
-      [0.5, 8],
+      [off, 8],
       [0.84, v.lean ?? 24],
       [2, (v.lean ?? 24) - 2],
     ],
     sideLean: [
-      [0, 12],
-      [0.5, 12],
+      [0, over],
+      [off, over],
       [0.84, v.sideLean ?? 4],
       [2, v.sideLean ?? 4],
     ],
     shoulderYaw: [
-      [0, 0],
-      [0.9, 12],
-      [2, 10],
+      [0, open[0]!],
+      [0.9, open[1]!],
+      [2, open[2]!],
     ],
     hipYaw: [
       [0, 0],
-      [0.9, 8],
-      [2, 8],
+      [0.9, hold ? 16 : 8],
+      [2, hold ? 16 : 8],
     ],
     headFwd: [
       [0, 0],
-      [0.5, 0],
+      [off, 0],
       [0.84, v.headFwd ?? 0.18],
       [2, (v.headFwd ?? 0.18) - 0.02],
     ],
-    hands: hold
-      ? [
-          [0, setupHands],
-          [0.5, setupHands],
-          [0.7, DEMO.handsTop],
-          [0.92, [contactF + 0.12, 0.92, 0.1]],
-          // A short follow-through: the hands give a little at contact height, within the rear arm's reach.
-          [1.05, [contactF + DEMO.follow, 0.95 + (v.settle ?? 0), 0.1]],
-          [2, [contactF + DEMO.follow, 0.95 + (v.settle ?? 0), 0.1]],
-        ]
-      : [
-          [0, setupHands],
-          [0.5, setupHands],
-          [0.7, [1.05, 1.18, 0.2]],
-          [0.92, [contactF + 0.12, 0.92, 0.1]],
-          // Real defences often lift the hands a little after the bottom of the downswing as
-          // the face is presented and the ball deadened (settle, metres); a dead bat has none.
-          [1.05, [contactF + 0.16, 0.92 + (v.settle ?? 0), 0.1]],
-          [2, [contactF + 0.16, 0.93 + (v.settle ?? 0), 0.1]],
-        ],
-    // The lead elbow starts down and comes up and forward as the bat comes down; the rear elbow
-    // stays down and tucked.
-    ...(hold
-      ? {
-          grip: "rigid" as const,
-          frontElbowPole: [[0, [0.2, -1, 0.6]], [0.62, [0.2, -1, 0.6]], [0.84, DEMO.leadPole], [2, DEMO.leadPole]] as Array<[number, V3]>,
-          backElbowPole: [[0, [-0.3, -1, 0.5]], [2, [-0.3, -1, 0.5]]] as Array<[number, V3]>,
-        }
-      : {}),
+    hands: [
+      [0, setupHands],
+      [0.5, setupHands],
+      [0.7, [1.05, 1.18, 0.2]],
+      [0.92, [contactF + 0.12, 0.92, 0.1]],
+      // Real defences often lift the hands a little after the bottom of the downswing as
+      // the face is presented and the ball deadened (settle, metres); a dead bat has none.
+      [1.05, [contactF + 0.16, 0.92 + (v.settle ?? 0), 0.1]],
+      [2, [contactF + 0.16, 0.93 + (v.settle ?? 0), 0.1]],
+    ],
     batDir: [
       [0, setupBat],
       [0.5, setupBat],
@@ -119,7 +126,8 @@ export function ffdScript(v: Partial<{ stride: number; headFwd: number; lean: nu
       [1.05, [-0.15, -0.99, 0]],
       [2, [-0.15, -0.99, 0]],
     ],
-    ball: { releaseT: 0.3, speed: 30, bounceF: 4.6, contactF, contactU: 0.36, lateral: hold ? DEMO.lateral : 0.05, exit: [2.2, -1.2, 0.2], visible: true },
+    ...(hold ? held() : {}),
+    ball: { releaseT: 0.3, speed: 30, bounceF: 4.6, contactF, contactU, lateral: hold ? 0.3 : 0.05, exit: [2.2, -1.2, 0.2], visible: true },
   };
 }
 
@@ -239,9 +247,11 @@ export function pullScript(): ShotScript {
  * of the hips, sinking (+) or rising (−) through the shot, hands pushed out (+), how far
  * the hands carry on after contact, and how high the hands are at the top of the backlift
  * compared with where they meet the ball (+ a high backlift: they come down into it; − a low
- * one: they rise into a ball met at chest height).
+ * one: they rise into a ball met at chest height). `hold`: the demonstration, both hands on one bat as a
+ * person's can (as in `ffdScript`), the ball met lower, the hands between belt and chest.
  */
-export function bfdScript(v: Partial<{ backStep: number; frontBack: number; headFwd: number; sink: number; handsFwd: number; follow: number; backlift: number; sideLean: number }> = {}): ShotScript {
+export function bfdScript(v: Partial<{ backStep: number; frontBack: number; headFwd: number; sink: number; handsFwd: number; follow: number; backlift: number; sideLean: number; hold: boolean }> = {}): ShotScript {
+  const hold = v.hold ?? false;
   const b = v.backStep ?? 0.2;
   const fb = v.frontBack ?? 0.27;
   const sink = v.sink ?? 0;
@@ -255,13 +265,33 @@ export function bfdScript(v: Partial<{ backStep: number; frontBack: number; head
   const follow = v.follow ?? 0;
   // Where the ball is met: moves back with the body, out in front with the hands, lower with sinking.
   const contactF = textbook ? 1.05 : 1.05 - (0.74 - hipF) + (v.handsFwd ?? 0);
-  const contactU = 0.9 - sink;
+  const contactU = (hold ? 0.6 : 0.9) - sink;
   // The generator puts the hands where the bat's sweet spot meets the ball (bat nearly
   // upright: 0.6 m above it). With options, the frames after contact keep them there (a dead
   // bat, plus any push-through) and the backlift top sits just behind and below. The textbook
   // shot keeps its original numbers, which the front-foot population depends on.
   const handF = textbook ? 0.98 : contactF + 0.07;
   const handU = textbook ? 1.1 : contactU + 0.6;
+  const [over, open] = hold ? [20, [14, 26, 25]] : [12, [0, 12, 10]];
+  const held = (): Held => {
+    const met: V3 = [-0.12, -0.99, 0];
+    const by = (f: number, u: number, out = 0.24): V3 => [f, u, out];
+    const at = by(contactF - met[0] * TO_BLADE, contactU - met[1] * TO_BLADE);
+    const along = (share: number, up: number): V3 => by(hipF + 0.02 + (at[0] - hipF - 0.02) * share, at[1] + up);
+    return {
+      grip: "held", smooth: "pchip",
+      hands: [
+        [0, by(0.93, 0.9, 0.32)], [0.24, by(0.93, 0.9, 0.32)], [0.37, by(0.91, 1.0, 0.3)], [0.52, along(0.12, -0.08)],
+        [0.64, along(0.25, 0)], [0.74, along(0.55, 0.03)], [0.82, along(0.82, 0.02)], [0.9, at],
+        [1.04, by(at[0] - 0.01 + follow, at[1] - 0.01 + follow * 0.4)], [2, by(at[0] - 0.01 + follow, at[1] - 0.01 + follow * 0.4)],
+      ],
+      batDir: [
+        [0, BAT_AT.rest], [0.24, BAT_AT.rest], [0.37, BAT_AT.back], [0.52, BAT_AT.up], [0.64, BAT_AT.tipping],
+        [0.74, BAT_AT.level], [0.82, BAT_AT.down], [0.9, met], [2, met],
+      ],
+      batFace: [[0, TO_OFF], [0.74, TO_OFF], [0.9, [1, -0.1, 0]], [2, [1, -0.1, 0]]],
+    };
+  };
   return {
     frontAnkle: [
       [0, [1.15, 0.08, 0]],
@@ -278,8 +308,8 @@ export function bfdScript(v: Partial<{ backStep: number; frontBack: number; head
       [2, [backEnd, 0.08, 0.08]],
     ],
     hipC: [
-      [0, [0.95, 0.88, 0.02]],
-      [0.5, [0.95, 0.88, 0.02]],
+      [0, [0.95, hold ? 0.87 : 0.88, 0.02]],
+      [0.5, [0.95, hold ? 0.87 : 0.88, 0.02]],
       [0.8, [hipF, 0.93 - sink, 0.05]],
       [2, [hipF, 0.93 - sink, 0.05]],
     ],
@@ -296,20 +326,20 @@ export function bfdScript(v: Partial<{ backStep: number; frontBack: number; head
           [2, 10],
         ]
       : [
-          [0, 12],
-          [0.5, 12],
+          [0, over],
+          [0.5, over],
           [0.85, v.sideLean ?? 4],
           [2, v.sideLean ?? 4],
         ],
     shoulderYaw: [
-      [0, 0],
-      [0.9, 12],
-      [2, 10],
+      [0, open[0]!],
+      [0.9, open[1]!],
+      [2, open[2]!],
     ],
     hipYaw: [
       [0, 0],
-      [0.9, 8],
-      [2, 8],
+      [0.9, hold ? 14 : 8],
+      [2, hold ? 14 : 8],
     ],
     headFwd: [
       [0, 0],
@@ -333,7 +363,8 @@ export function bfdScript(v: Partial<{ backStep: number; frontBack: number; head
       [1.05, [-0.1, -0.99, 0]],
       [2, [-0.1, -0.99, 0]],
     ],
-    ball: { releaseT: 0.3, speed: 30, bounceF: 7.6, contactF, contactU, lateral: 0.05, exit: [1.6, -1.2, 0.2], visible: true },
+    ...(hold ? held() : {}),
+    ball: { releaseT: 0.3, speed: 30, bounceF: 7.6, contactF, contactU, lateral: hold ? 0.3 : 0.05, exit: [1.6, -1.2, 0.2], visible: true },
   };
 }
 

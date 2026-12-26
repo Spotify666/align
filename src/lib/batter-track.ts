@@ -11,7 +11,8 @@
 import type { Camera } from "@/components/model/mannequin-view";
 import { frameSize } from "@/engine/alignment";
 import { JOINT_LABEL, type Pose, type V3 } from "@/engine/pose-model";
-import { GRIP, add, distance, gripPoint, mul, sub, twoBone, unit } from "@/engine/rig";
+import { between, bonesOf, holdThrough, inHold, type Bones, type Trust } from "@/engine/hold";
+import { GRIP, add, distance, mid, mul, sub, twoBone, unit } from "@/engine/rig";
 import { buildScene, semanticToJoint, type Scene, type SemanticJoint } from "@/engine/scene";
 import { J, type CaptureObservation } from "@/engine/types";
 import { cameraFor, toScreen } from "./motion/view";
@@ -111,9 +112,11 @@ function trackOf(obs: CaptureObservation): BatterTrack {
 
   const poses = Array.from({ length: n }, (_, i): Pose | null => {
     if (PARTS.some((part) => !at[part]![i])) return null;
-    const pose = Object.fromEntries(PARTS.map((part) => [part, world(at[part]![i]!)])) as Pose;
-    const [h, t] = [handle[i], toe[i]];
-    return h && t ? holding(pose, world(h), world(t)) : pose;
+    return Object.fromEntries(PARTS.map((part) => [part, world(at[part]![i]!)])) as Pose;
+  });
+  holdBats(poses, fps, {
+    bat: handle.map((h, i) => (h && toe[i] ? { handle: world(h), toe: world(toe[i]!) } : null)),
+    sure: (part, i) => Math.max(0.1, seen[part]![i]!), sight: deep.kind === "seen" ? null : toward, deep: deep.kind === "none" ? 12 : 5,
   });
   const hidden = Array.from({ length: n }, (_, i) => PARTS.filter((part) => seen[part]![i]! < SEEN_MIN));
   const ball = smoothBall(obs.ball.points.map((p, i) => (usable && p ? world(place(i, p, 0)) : null)), fps || 30);
@@ -228,19 +231,62 @@ function fillIn(at: Record<string, Array<V3 | null>>) {
   }
 }
 
-/** Both hands on a bat that was followed: a wrist too near its grip, or too far from it for a hand to reach, is brought to where one does. */
-function holding(p: Pose, handle: V3, toe: V3): Pose {
-  const dir = unit(sub(toe, handle));
-  if (!dir) return p;
-  const next: Pose = { ...p, bat_handle: handle, bat_toe: toe };
-  for (const side of ["front", "back"] as const) {
-    const grip = gripPoint(handle, dir, side);
-    const wrist = p[`${side}_wrist`];
-    const off = distance(wrist, grip);
-    const from = unit(sub(off > 1e-3 ? wrist : p[`${side}_elbow`], grip)) ?? ([0, 1, 0] as V3);
-    next[`${side}_wrist`] = add(grip, mul(from, Math.min(GRIP.hand * 1.3, Math.max(GRIP.hand * 0.7, off))));
+/** Moments a second the hold is worked out at: a hand moves little between two of them, and a phone has a report to open. */
+const HOLDS_PER_S = 30;
+/**
+ * Both hands on a bat that was followed, held as a person can through each stretch it was (src/engine/hold.ts): where the
+ * picture shows the arms and the bat, they stay; how near each hand is, which one camera only guesses, is
+ * where arms of one length and hands on one handle put it.
+ */
+function holdBats(
+  poses: Array<Pose | null>, fps: number,
+  o: { bat: Array<{ handle: V3; toe: V3 } | null>; sure: (part: SemanticJoint, i: number) => number; sight: V3 | null; deep: number },
+): void {
+  const with_ = poses.flatMap((p, i) => (p && o.bat[i] ? [i] : []));
+  if (!with_.length) return;
+  const bones = ownBones(with_.map((i) => poses[i]!), !o.sight);
+  // The mark is at the top hand's grip. A bat is as long as it is ever seen; shorter, it points toward the lens or away.
+  const lengths = with_.map((i) => distance(o.bat[i]!.handle, o.bat[i]!.toe)).sort((a, b) => a - b);
+  const long = Math.min(0.6, Math.max(0.36, lengths[Math.floor(lengths.length * 0.95)]!));
+  const seen = (i: number) => {
+    const p = poses[i]!;
+    const { handle, toe } = o.bat[i]!;
+    const [way, share] = [unit(sub(toe, handle)) ?? ([0, -1, 0] as V3), distance(handle, toe) / long];
+    const both = (part: "elbow" | "wrist") => ({ front: o.sure(`front_${part}`, i), back: o.sure(`back_${part}`, i) });
+    return {
+      shoulders: { front: p.front_shoulder, back: p.back_shoulder }, hips: mid(p.front_hip, p.back_hip), bones,
+      elbows: { front: p.front_elbow, back: p.back_elbow }, wrists: { front: p.front_wrist, back: p.back_wrist },
+      sure: { elbows: both("elbow"), wrists: both("wrist") },
+      bat: { handle: add(handle, mul(way, GRIP.top)), dir: mul(way, o.sight && share < 0.9 ? Math.max(0.05, share) : 1) },
+    };
+  };
+  const trust: Trust = { sight: o.sight && unit(o.sight), deep: o.deep, handle: 1.2, lean: 2.5, face: 15, arms: 4 };
+  const every = Math.max(1, Math.round((fps || 1) / HOLDS_PER_S));
+  for (let a = 0; a < with_.length; ) {
+    let b = a;
+    while (b + 1 < with_.length && with_[b + 1] === with_[b]! + 1) b++;
+    const span = with_.slice(a, b + 1);
+    const at = span.filter((_, k) => k % every === 0 || k === span.length - 1);
+    const holds = holdThrough(at.map(seen), at.map((i) => i / (fps || 1)), trust);
+    for (const i of span) {
+      const k = Math.min(at.length - 1, Math.max(0, at.findLastIndex((x) => x <= i)));
+      const next = Math.min(at.length - 1, k + 1);
+      const u = next > k ? (i - at[k]!) / (at[next]! - at[k]!) : 0;
+      poses[i] = inHold(poses[i]!, u > 0 ? between(holds[k]!, holds[next]!, u) : holds[k]!, bones);
+    }
+    a = b + 1;
   }
-  return next;
+}
+/** The batter's own arm bones, body heights: as seen where depth was; from one camera, which only ever shortens one, as long as either is nearly at its longest. */
+function ownBones(poses: Pose[], seen: boolean): Bones {
+  const all = poses.map(bonesOf);
+  const of = (side: "front" | "back", k: 0 | 1) => {
+    const xs = all.map((b) => b[side][k]).sort((x, y) => x - y);
+    return Math.min(k ? 0.18 : 0.2, Math.max(k ? 0.12 : 0.13, xs[Math.floor((xs.length - 1) * (seen ? 0.5 : 0.8))]!));
+  };
+  if (seen) return { front: [of("front", 0), of("front", 1)], back: [of("back", 0), of("back", 1)] };
+  const one = [Math.max(of("front", 0), of("back", 0)), Math.max(of("front", 1), of("back", 1))] as const;
+  return { front: one, back: one };
 }
 
 // ---------- Cameras ----------
