@@ -29,8 +29,13 @@ change that answers a new ask, so the next session starts from the same page.
 - **Tapping the ball and bat** had only ever been tested by skipping it. Tapped for real, right taps keep or confirm the answer, but one slip
   gave "172% of your height behind" as a fact. A tap no bat can reach, or out of order, is now asked for again (`src/lib/capture/check-mark.ts`).
 - **"Add the front angle" from a report** refused a video that "Two angles of one ball" takes. Both now ask the same questions.
-- Next: a coach's and an account's flows; then the two phones; the
-  illustrations after that.
+- **Two phones, one ball** ("Do test the two phones flow and fix it if any bugs or gaps or issues… How come this got missed?"):
+  17 faults in the flow, from a wrong code looked for without end to a phone that slept and never came back. Rebuilt
+  (docs/13, "Two phones, rebuilt"): the second phone joins from a link or the code, a lost message, a locked phone or a
+  dropped network mends itself, and "Film another ball" keeps the pairing. The old test put ready-made results on the phones;
+  with two real films, one ball was refused as two. Now the sound is compared too (how sharply it rose, as
+  numbers, never the sound itself), as "Two angles of one ball" already did.
+- Next: a coach's and an account's flows against a real server; the illustrations after that.
 
 ## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"
 

@@ -119,3 +119,12 @@ export function twoAngleView(g: ViewGuess | null, want: "side_on" | "front_on"):
   const e = g.evidence;
   return e.depthRatio >= th("pair.view.front_min_depth_ratio") && e.headClear && e.headFacing >= th("pair.view.front_min_head_facing") && e.sideClear && e.frontNearer > 0;
 }
+
+/**
+ * The camera position to go by. A phone of a pair has said where it stands (`said`): that settles it when
+ * the picture doesn't clearly say. A clear reading always wins, whoever said what.
+ */
+export function viewFor(g: ViewGuess | null, said: "side_on" | "front_on" | null): "side_on" | "front_on" | "behind" {
+  if (said && !g?.confident) return said;
+  return g && (g.view === "front_on" || g.view === "behind") ? g.view : "side_on";
+}

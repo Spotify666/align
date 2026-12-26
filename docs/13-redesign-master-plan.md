@@ -27,7 +27,7 @@ Three things to know before reading:
 | 4 Levels and parameters | **Shipped 2026-11-14** as far as it can go without real clips: `present()`, focus groups and level counts, the report's checks by level and focus; the availability matrix; wrist–elbow specified and off. **Waiting on labelled real clips** (each would change what is measured or accepted): body measurements used; identify-without-choice inside the engine |
 | 5 Reference library | **Shipped 2026-11-14** as far as it can go without a licence: `aline.similarity/1`, provenance on every reference, the batter's usual; the reference tables with rights (row-level security), the library page, recording and withdrawing a permission. **Waiting on the first signed permission** (decision 8): a licensed reference, and overlays and the PDF with one (nothing to overlay until a reference carries a pose track) |
 | 6 Coach workspace | **Shipped 2026-11-14**: squads, the review queue (unreviewed first, then the least clear recordings), the coach's own assessment beside Aline's result, assignments, the player's view of both, history, CSV export; tables with row-level security and an audit trail; a parent's or guardian's agreement before a player under 18 shares with a coach |
-| 7 Dual angle | **Shipped 2026-11-14** (pass-through, decision 11): pairing two phones with a code and a check number, clock sync, a shared countdown, the second phone's result sent to the first (never video), the same-ball check before combining, rejoining after a drop. Not verified: two real phones over the live connection |
+| 7 Dual angle | **Rebuilt 2026-12-26** ("Two phones, rebuilt"); first shipped 2026-11-14 (pass-through, decision 11): pairing two phones with a code and a check number, clock sync, a shared countdown, the second phone's result sent to the first (never video), the same-ball check before combining, rejoining after a drop. Not verified: two real phones over the live connection |
 | 8 Hardening | **Shipped 2026-11-14** (see "Batch 8 as built"). Not verified: real phones (pairing, camera line-up, Save as PDF), a screen reader's speech |
 | 9 Calmer, for every age, on every device | **2026-12-25** (see "Every age, and less of everything" at the end): what a report draws and lists follows the age group; every page cut again; a result to send as a picture; 1,000 people at once tried; three browser engines tried |
 
@@ -846,6 +846,27 @@ replace `batter-art.ts`' poses with it. Blocked on the footage; see `docs/contex
   after reload, both refusals, and what the second phone sent (hello, ping, pong, pieces).
 - **Not verified**: two real phones over the live connection (this session can't reach
   Supabase), a real same-ball pair from two phones.
+
+### Two phones, rebuilt (2026-12-26)
+
+The owner: "I have asked you test every flow. How come this got missed?" What was true above and isn't any more:
+
+- **What a phone knows is one pure machine** (`src/lib/pair-state.ts`): nothing is said only once; every beat carries where the
+  phone is (which ball, when to record, what came of the result), so a lost message is made good by the next.
+  `tests/pair-state.test.ts` runs two of them against each other over a slow, lossy connection, with phones locked and reloaded.
+- **The connection** (`pair-channel.ts`) is made again from the start at the first sign of trouble; `pair-live.ts` joins the two to
+  the page, `pair-kept.ts` keeps the pairing in the tab. The screen stays on while a phone waits (`awake.ts`).
+- **Joining**: the code, or "Send a link instead". The second phone takes the place the first didn't. A wrong code, a "no", a third
+  phone and another version of Aline each say so and what to do.
+- **After filming**: "Check my clip" opens the check and comes back by itself with the clip chosen. The place a phone said it
+  stands settles the camera position only when the picture doesn't clearly say (`viewFor`).
+- **Same ball**: the movement or the sound must line up (`pairOutcome`, the two-video option's check, no limit changed). The second
+  phone sends its clip's sound as how sharply it rose, a hundred numbers a second: it can't be played back.
+- **Checked**: `npm run check:pair` (in CI): two browsers over a stand-in that speaks the live connection's protocol
+  (`scripts/checks/realtime.mjs`) and cuts a phone off, puts it to sleep and loses messages. And by hand, drawn films with sound
+  uploaded on both phones: two balls filmed from two places joined, two different balls refused.
+- **Not verified**: two real phones over the live connection. Without sound, drawn films seen from the bowler's end don't line up by
+  movement (0.07 to 0.94; two different balls reach 0.73), so such a pair stays two reports; the owner's own pair read 0.98.
 
 ## Batch 8, hardening, as built (2026-11-14)
 

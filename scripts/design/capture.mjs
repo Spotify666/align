@@ -13,6 +13,7 @@ import { mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
+import { phone as opened, standIn } from "../checks/realtime.mjs";
 import { aModel, answer, generatedShot, offlineAccount, settle, signedIn, tenShots } from "../../tests/e2e/helpers.mjs";
 
 const { chromium } = await import("playwright").catch(() => import(process.env.PLAYWRIGHT_PATH ?? "/opt/node22/lib/node_modules/playwright/index.mjs"));
@@ -180,10 +181,10 @@ const parts = {
     await p.close();
   },
   async "two phones"() {
+    const live = await standIn();
     const ctx = await browser.newContext(PHONE);
-    await offlineAccount(ctx);
     const [A, B] = [await ctx.newPage(), await ctx.newPage()];
-    for (const page of [A, B]) await page.goto(`${BASE}/check/pair?transport=local`, { waitUntil: "load" });
+    for (const [page, name] of [[A, "first"], [B, "second"]]) await page.goto(`${(await opened(BASE, live, name)).url}/check/pair`, { waitUntil: "load" });
     const save = async (page, name) => {
       made.add(name);
       if (only && !only.includes(name)) return;
@@ -194,13 +195,12 @@ const parts = {
     await save(A, "pair-1");
     await A.getByRole("button", { name: "Get a code" }).click();
     const code = (await A.locator('[aria-label^="Code "]').innerText()).trim();
-    await B.getByText("From the bowler's end", { exact: true }).click();
     await B.getByLabel("Or type the other phone's code").fill(code);
     await B.getByRole("button", { name: "Join" }).click();
-    await A.getByText(/A phone wants to join/).waitFor({ timeout: 10000 });
+    await A.getByText("Does the other phone show this number?").waitFor({ timeout: 10000 });
     await save(A, "pair-2");
     await A.getByRole("button", { name: "Yes, join them" }).click();
-    await B.getByText(/The first phone starts the countdown/).waitFor({ timeout: 10000 });
+    await B.getByText(/Get your camera ready/).waitFor({ timeout: 10000 });
     await A.waitForTimeout(1500);
     await A.getByRole("button", { name: "Start", exact: true }).click();
     await A.getByText("Record now").waitFor({ timeout: 9000 });
@@ -354,3 +354,5 @@ const unused = kept.filter((id) => !wanted.has(id));
 if (missing.length) console.log("Not captured here, but on the map:", missing.join(", "));
 if (unused.length) console.log("A picture of a screen no longer on the map (delete it):", unused.join(", "));
 if (missing.length) process.exitCode = 1;
+// The stand-in for the live connection would keep this open.
+process.exit(process.exitCode ?? 0);

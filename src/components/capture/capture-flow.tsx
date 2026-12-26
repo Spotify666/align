@@ -41,7 +41,7 @@ import {
 } from "@/lib/capture/pose";
 import { batterCandidates, boxAt, findWindows, MAX_SCAN_SEC, scanVideo, verifyWindows, type BatterCandidate, type ScanResult } from "@/lib/capture/scan";
 import { visionPool } from "@/lib/capture/vision-pool";
-import { guessView, twoAngleView } from "@/lib/capture/view-guess";
+import { guessView, twoAngleView, viewFor } from "@/lib/capture/view-guess";
 import { strokeSegment } from "@/lib/capture/segments";
 import { linkBack } from "@/lib/capture/link";
 import { LumaTrack } from "@/lib/capture/picture-cuts";
@@ -54,6 +54,8 @@ import { feetHandedness, gripHandedness } from "@/lib/capture/grip";
 import { buildObservation, EMPTY_MARKS, type Marks, type TrackingResult } from "@/lib/capture/build-observation";
 import { checkedAgain, getAnalysis, getTracks, loadProfile, saveAnalysis, saveProfile, updateAnalysis, type LocalProfile } from "@/lib/store";
 import { angleFamily, otherAngleView, type AngleFamily } from "@/engine/angles";
+import { packSound } from "@/lib/pair";
+import { clipForPairing, placeInPairing } from "@/lib/pair-kept";
 import { handsHeight, sameBallTwoVideos, shotTime, type Movement } from "@/engine/same-ball";
 import { soundEnvelope } from "@/lib/capture/audio";
 import { holdUpdates } from "@/lib/fresh";
@@ -64,7 +66,7 @@ import { MarkEvidence } from "./mark-evidence";
 import { MomentPicker } from "./moment-picker";
 import { BatterPicker } from "./batter-picker";
 import { ViewPicker } from "./view-picker";
-import { Check } from "../icons";
+import { Check, Chevron } from "../icons";
 import { timeEnd, timeFlush, timeStart } from "@/lib/capture/timing";
 import {
   GATE_SAMPLES,
@@ -139,6 +141,8 @@ export function CaptureFlow() {
   // The shot to analyse: the back-foot defence when opened with ?shot=back, else the front-foot
   // defence. Follows the address when a link changes it while the page stays open.
   const params = useSearchParams();
+  /** Checking this phone's clip for two phones filming one ball: the answer goes back to them. */
+  const forPair = params.get("for") === "pair";
   const urlParam = params.get("shot");
   const urlShot: TargetShot = urlParam === "back" ? "back_foot_defence" : "front_foot_defence";
   const [shot, setShotState] = useState<TargetShot>(urlShot);
@@ -565,7 +569,7 @@ export function CaptureFlow() {
       // The top hand on the handle is the front-side hand: this batter's own hand, whatever the profile says.
       j.hand = gripHandedness(frames.map((f) => f.body), j.meta.width / j.meta.height, 1)?.handedness ?? null;
       const g = guessView(frames, j.hand ?? profile.handedness);
-      const choice: ViewChoice = g && (g.view === "front_on" || g.view === "behind") ? g.view : "side_on";
+      const choice = viewFor(g, forPair ? placeInPairing() : null);
       setGuess(g ? choice : null);
       j.view = choice;
       j.viewConfident = !!g?.confident;
@@ -944,7 +948,7 @@ export function CaptureFlow() {
       const watching = (stroke >= 5 ? out.body.slice(0, stroke) : out.body).map((b, i) => ({ body: b, world: out.world[i] ?? [] }));
       const g = j.viewChosen ? null : guessView(watching, grip ?? j.hand ?? profile.handedness);
       if (g) {
-        const choice: ViewChoice = g.view === "front_on" || g.view === "behind" ? g.view : "side_on";
+        const choice = viewFor(g, forPair ? placeInPairing() : null);
         const two = choice !== "behind" && twoAngleView(g, choice);
         if (choice !== j.view) {
           j.view = choice;
@@ -1209,6 +1213,11 @@ export function CaptureFlow() {
         router.push(`/angles?a=${pairWith.id}&b=${id}`);
         return;
       }
+      // Checked for two phones filming one ball: back to them, with this as the phone's clip of it.
+      if (forPair && tr.kind === "video") {
+        const sound = await soundEnvelope(fileRef.current);
+        if (clipForPairing(id, sound && packSound(sound))) return router.push("/check/pair");
+      }
       router.push(`/report/${id}`);
     } catch (e) {
       fail(...plainFailure("Couldn't finish the report", e));
@@ -1270,6 +1279,11 @@ export function CaptureFlow() {
       <video ref={bindVideo} muted playsInline preload="auto" aria-hidden className="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0" />
       <div className={`mx-auto px-4 py-6 sm:px-6 sm:py-10 ${phase === "add" || phase === "working" ? "max-w-xl" : "max-w-3xl"}`}>
         <div key={phase} data-step={phase} ref={stepBox} tabIndex={-1} className="page-in space-y-6 outline-none">
+            {phase === "add" && forPair && (
+              <Link href="/check/pair" className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
+                <Chevron size={18} className="rotate-180" /> Back to your two phones
+              </Link>
+            )}
             {phase === "add" && (
               <AddScreen
                 profile={profile}

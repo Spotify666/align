@@ -13,7 +13,7 @@ const KEPT: Array<{ title: string; hint: string; says: string[] }> = [
   { title: "Your profile", hint: "On your device, with the basics in your account if you sign in", says: ["Which way you bat, height, age and level, and any body measurements you give.", "Body measurements stay on this device."] },
   { title: "Shot models", hint: "On your device only", says: ["Your own picture of a correct shot leaves only as text you take out yourself."] },
   { title: "Your coach's notes", hint: "You and that coach, nobody else", says: ["Their view of a shot you shared, what to work on, and any drill they set.", "Every change is written in a history you can both read. A coach can never change Aline's result."] },
-  { title: "Two phones, one ball", hint: "Passed between the phones, never stored", says: ["The code, the start signal, the phones' clocks, and the second phone's result: numbers and body points, never video or pictures."] },
+  { title: "Two phones, one ball", hint: "Passed between the phones, never stored", says: ["The code, the start signal, the phones' clocks, and the second phone's result: numbers, body points and when the sound got louder, never video, pictures or the sound itself."] },
   { title: "Reference players", hint: "Shown only while their permission lasts", says: ["Their numbers, with the permission they signed: what, where and until when. Withdrawing it hides them for everyone at once."] },
   {
     title: "Visits",
