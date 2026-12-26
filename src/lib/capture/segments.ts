@@ -20,21 +20,47 @@ function box(body: ImgPoint[], aspect: number): Box | null {
   return { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, h };
 }
 
-/** Frame indices where a new camera shot starts (a jump in the batter's position or size). */
+/** Frames read on each side of a jump, and how many joints both sides must share to be compared on those alone. */
+const AROUND = 6;
+const SHARED = 6;
+
+const median = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
+/** Where each joint was over some frames (the middle of what was seen), for those seen in at least half of the frames with a batter. */
+function settled(frames: ImgPoint[][], aspect: number): Array<[number, number] | null> {
+  const seen = frames.filter((b) => box(b, aspect));
+  return Array.from({ length: seen[0]?.length ?? 0 }, (_, k) => {
+    const at = seen.map((b) => b[k]).filter((p): p is NonNullable<ImgPoint> => !!p && p[2] >= 0.4);
+    return at.length * 2 >= seen.length ? [median(at.map((p) => p[0])), median(at.map((p) => p[1]))] : null;
+  });
+}
+const jumped = (a: Box, b: Box, tol: number) => {
+  const scale = b.h / Math.max(1e-3, a.h);
+  const shift = Math.hypot(b.cx - a.cx, b.cy - a.cy) / Math.max(b.h, a.h);
+  return scale > 1.35 * tol || scale < 1 / (1.35 * tol) || shift > 0.45 * tol;
+};
+/** Does the batter stay where a jump put them? A new camera does that; a frame or two misread, or feet the tracker stops being sure of, doesn't. */
+function stays(body: ImgPoint[][], i: number, aspect: number): boolean {
+  const before = settled(body.slice(Math.max(0, i - AROUND), i), aspect);
+  const after = settled(body.slice(i, i + AROUND), aspect);
+  const both = before.map((p, k) => !!p && !!after[k]);
+  if (both.filter(Boolean).length < SHARED) return true;
+  const over = (pts: typeof before) => {
+    const kept = pts.filter((p, k): p is [number, number] => both[k]! && !!p);
+    const [xs, ys] = [kept.map((p) => p[0] * aspect), kept.map((p) => p[1])];
+    return { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, h: Math.max(...ys) - Math.min(...ys) };
+  };
+  return jumped(over(before), over(after), 1);
+}
+
+/** Frame indices where a new camera shot starts (a jump in the batter's position or size that lasts). */
 export function cutsIn(body: ImgPoint[][], aspect: number): number[] {
   const cuts: number[] = [];
   let last: { b: Box; i: number } | null = null;
   for (let i = 0; i < body.length; i++) {
     const b = box(body[i]!, aspect);
     if (!b) continue;
-    if (last) {
-      const gap = i - last.i;
-      const scale = b.h / Math.max(1e-3, last.b.h);
-      const shift = Math.hypot(b.cx - last.b.cx, b.cy - last.b.cy) / Math.max(b.h, last.b.h);
-      // Smooth zooms change size a few percent per frame; a cut changes it at once.
-      const tol = 1 + 0.05 * Math.min(gap, 6);
-      if (scale > 1.35 * tol || scale < 1 / (1.35 * tol) || shift > 0.45 * tol) cuts.push(i);
-    }
+    // Smooth zooms change size a few percent per frame; a cut changes it at once.
+    if (last && jumped(last.b, b, 1 + 0.05 * Math.min(i - last.i, 6)) && stays(body, i, aspect)) cuts.push(i);
     last = { b, i };
   }
   return cuts;

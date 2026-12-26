@@ -2,7 +2,7 @@
 // batter is identified at the stroke, and every earlier frame is linked back from there.
 import { describe, expect, it } from "vitest";
 import { linkBack } from "@/lib/capture/link";
-import { strokeSegment } from "@/lib/capture/segments";
+import { cutsIn, strokeSegment } from "@/lib/capture/segments";
 import { spikeCuts } from "@/lib/capture/picture-cuts";
 import type { Box } from "@/lib/capture/pose";
 import { analyze } from "@/engine/analyze";
@@ -77,5 +77,23 @@ describe("back knee hidden at contact (filmed along the pitch)", () => {
     };
     const p = analyze(hidden, opts);
     expect(p.features.find((f) => f.id === "feat_back_knee_height")).toBeDefined();
+  });
+});
+
+describe("a jump of the tracked body is a camera cut only when it lasts", () => {
+  type Pt = [number, number, number];
+  const person = (tall = 0.6, x = 0.5, y = 0.2): Pt[] => Array.from({ length: 17 }, (_, j) => [x + ((j % 3) - 1) * 0.05, y + (j / 16) * tall, 0.9]);
+  const clip = (at: (i: number) => Pt[]) => Array.from({ length: 60 }, (_, i) => at(i));
+  it("leaves a frame or two misread alone", () => {
+    const body = clip((i) => (i === 30 || i === 31 ? person(0.3) : person()));
+    expect(cutsIn(body, 1)).toEqual([]);
+    expect(strokeSegment(body, 1, 28, 30)).toEqual([0, 60]);
+  });
+  it("leaves feet the tracker stops being sure of alone", () => {
+    expect(cutsIn(clip((i) => person().map(([x, y, c], j) => [x, y, i >= 30 && j > 9 ? 0.2 : c])), 1)).toEqual([]);
+  });
+  it("still ends at a new camera or another person", () => {
+    expect(strokeSegment(clip((i) => (i < 30 ? person() : person(0.3))), 1, 10, 25)).toEqual([0, 30]);
+    expect(strokeSegment(clip((i) => (i < 30 ? person(0.4, 0.2) : person(0.4, 0.8))), 1, 10, 25)).toEqual([0, 30]);
   });
 });

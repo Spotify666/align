@@ -295,6 +295,31 @@ What it costs: filmed from behind with nothing marked, a defence whose downswing
 
 Not checked: a real clip of a drive. None was available.
 
+## Engine 0.9.3 (2026-12-26): whole films through the app, and what they found
+
+28 drawn films (a lifelike batter playing the movements above and six other shots, from the side, the leg side, either end, both hands,
+30 fps, nothing marked) were uploaded to the real app in a browser and each report marked against the known answer.
+
+| | Right | Can't tell | Wrong | Defences confirmed |
+|---|---|---|---|---|
+| 0.9.2 | 18 | 10 | 0 | 2 of 12 |
+| 0.9.3 | 20 | 8 | 0 | 4 of 12 |
+
+Two faults of the app's own, fixed:
+
+- **A camera cut that wasn't there** (6 of the 28). A frame or two misread, or feet the tracker stopped being sure of, changed the size of the
+  tracked body, and everything after it was thrown away. A cut now has to last: the six frames before against the
+  six after, on the joints both sides saw (`cutsIn`, `src/lib/capture/segments.ts`).
+- **Leaning over the ball read as turning round.** From the side, the shoulders' turn was read from how close together they look. Leaning brings
+  them together too (in the owner's own traced clip the gap halves by contact, 0.21 to 0.11 of height), so a defence scored like a pull
+  (0.75 to 0.89 against 0.84 to 1.0). The 3D estimate says 11 to 39 degrees for the defences and 50 to 61 for the pulls. The reading is now
+  the smaller of the two. No band or limit changed.
+
+The slice report, the 156 golden verdicts and reasons, the population and the three real tracks are the same as in 0.9.2.
+The eight still not confirmed are filmed from an end or from the leg side, where the tracker loses the legs of a drawn batter; whether it does
+with a real one can only be seen on real clips, so nothing was changed for them. The films are drawings: they show the path from a file to
+the answer holds on to a known answer, not that Aline is right about real batters.
+
 ## Next
 
 1. Label 20–30 real clips from at least 3 athletes (`scripts/eval/dataset/README.md`). Nothing
