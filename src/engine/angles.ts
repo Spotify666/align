@@ -13,6 +13,9 @@ import { SHOT_DISPLAY } from "./classify";
 import { fixSentence, plainSummary, simpleGood, type AngleLabel, type PlainSummary, type ReadingLevel, type SummaryLine } from "./summary";
 import type { AnalysisPayload, Metric, TargetShot } from "./types";
 
+/** A sentence carried on after a colon: its first letter small, unless it is Aline's name. */
+const midSentence = (v: string) => (v.startsWith("Aline") ? v : v[0]!.toLowerCase() + v.slice(1));
+
 export type AngleFamily = "side" | "end";
 
 /**
@@ -90,7 +93,7 @@ export function combineMeasures(side: AnalysisPayload, end: AnalysisPayload): An
 }
 
 /** The two clips' results as one answer, in at most five plain sentences. */
-export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: ReadingLevel = "plain"): CombinedAngles {
+export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: ReadingLevel = "plain", unchosen = false): CombinedAngles {
   const shot = shotOf(a);
   const name = SHOT_NAME[shot];
   const fa = angleFamily(a);
@@ -105,6 +108,8 @@ export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: Rea
   });
 
   if (shotOf(b) !== shot) {
+    // Nobody asked for either shot: each angle is sure of a different one.
+    if (unchosen) return none("disagree", "The two angles disagree.", [{ kind: "tip", text: "Check that both clips show the same ball." }]);
     return none("different_shots_asked", "These two clips were checked as different shots.", [
       { kind: "tip", text: `Check both as a ${name}, then add the other angle again.` },
     ]);
@@ -123,7 +128,7 @@ export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: Rea
   const one = (p: AnalysisPayload) => plainSummary(p, { level });
   const said = (p: AnalysisPayload) => {
     const v = one(p).verdict.replace(/\.$/, "");
-    return v[0]!.toLowerCase() + v.slice(1);
+    return midSentence(v);
   };
   const st = [side.analysis_status, end.analysis_status];
   const valid = st.filter((x) => x === "valid").length;
@@ -180,10 +185,10 @@ export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: Rea
     }
     const fs = first(side);
     const fe = first(end);
-    if (fs) lines.push({ kind: "info", text: `From the side: ${fs[0]!.toLowerCase()}${fs.slice(1)}` });
-    if (fe) lines.push({ kind: "info", text: `From the front: ${fe[0]!.toLowerCase()}${fe.slice(1)}` });
-    lines.push({ kind: "tip", text: "Film from the side, with your whole body in the picture." });
-    return { status, shot, side, end, measures: [], summary: { verdict: `Aline can't tell if this is a ${name}.`, tone: "warn", lines: cap(lines), angle } };
+    if (fs) lines.push({ kind: "info", text: `From the side: ${midSentence(fs)}` });
+    if (fe) lines.push({ kind: "info", text: `From the front: ${midSentence(fe)}` });
+    lines.push({ kind: "tip", text: "Film it again, with your whole body in both pictures." });
+    return { status, shot, side, end, measures: [], summary: { verdict: unchosen ? "Aline can't tell which shot this is." : `Aline can't tell if this is a ${name}.`, tone: "warn", lines: cap(lines), angle } };
   }
 
   // Confirmed: each check from the angle that sees it.

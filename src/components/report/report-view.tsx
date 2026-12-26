@@ -211,7 +211,7 @@ export function ReportView({
             body: () => (
               <div className="space-y-10">
                 {confirmed && !photo && <SideBySide p={p} obs={obs} keyframes={keyframes} previous={reference ?? null} age={age} />}
-                {otherAngle && angleLink && <BothAngles payload={p} other={otherAngle} level={level} href={angleLink.href} />}
+                {otherAngle && angleLink && <BothAngles payload={p} other={otherAngle} level={level} href={angleLink.href} unchosen={unchosen} />}
                 <ComparePanel payload={p} fps={obs.media.fps} analysisId={analysisId} numbers={level !== "simple"} withYours={!answerHref} />
               </div>
             ),

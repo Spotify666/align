@@ -34,6 +34,8 @@ export interface FeatureSet {
   values: Partial<Record<FeatureId, number>>;
   /** Features derived from speeds at < 60 fps carry wider tolerance. */
   coarseTiming: boolean;
+  /** How far above its lowest point the hands are 0.7 s after it (× stature), when the clip shows them: a drive is still rising then, a defence isn't. */
+  handsStillUp: number | null;
   refFrame: number;
   list: ShotFeature[];
 }
@@ -53,6 +55,30 @@ function ballSeenThroughStroke(scene: Scene, events: EventSet): boolean {
   return seen / (end - start + 1) >= 0.7;
 }
 
+/** How far the shoulders turn round from the stance by `to`, by the 3D estimate (a share of 90°, each frame read with those round it); null without one. */
+function estimatedTurn(scene: Scene, early: number, to: number): number | null {
+  if (!scene.estimate || !scene.dt) return null;
+  const line = Array.from({ length: to + 1 }, (_, i): [number, number] | null => {
+    const [a, b] = [scene.estimate!(i, "front_shoulder"), scene.estimate!(i, "back_shoulder")];
+    if (!a || !b) return null;
+    const long = Math.hypot(a[0] - b[0], a[2] - b[2]);
+    return long > 0.05 ? [(a[0] - b[0]) / long, (a[2] - b[2]) / long] : null;
+  });
+  const facing = (from: number, upTo: number): [number, number] | null => {
+    const got = line.slice(Math.max(0, from), upTo).filter((v): v is [number, number] => !!v);
+    return got.length ? [got.reduce((t, v) => t + v[0], 0), got.reduce((t, v) => t + v[1], 0)] : null;
+  };
+  const stance = facing(0, early);
+  if (!stance) return null;
+  const r = Math.max(1, Math.round(0.07 / scene.dt));
+  let most: number | null = null;
+  for (let i = early; i <= to; i++) {
+    const now = facing(i - r, i + r + 1);
+    if (now) most = Math.max(most ?? 0, Math.abs(Math.atan2(stance[0] * now[1] - stance[1] * now[0], stance[0] * now[0] + stance[1] * now[1])));
+  }
+  return most === null ? null : Math.min(1, most / (Math.PI / 2));
+}
+
 export function extractFeatures(scene: Scene, events: EventSet, delivery: DeliveryContext): FeatureSet {
   const S = scene.stature;
   const n = scene.n;
@@ -69,6 +95,7 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
   const refFrame = Math.min(n - 1, contact?.frame ?? plant?.frame ?? Math.round(n * 0.6));
   const dt = scene.dt;
   const coarseTiming = !dt || 1 / dt < 60;
+  let handsStillUp: number | null = null;
   const early = Math.max(2, Math.round(n * 0.15));
 
   // --- Body ---
@@ -189,7 +216,11 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
       if (Number.isFinite(w)) wMin = Math.min(wMin, w);
     }
     if (Number.isFinite(w0) && w0 > 0.05 * S && Number.isFinite(wMin)) {
-      const rot = Math.max(0, Math.min(1, 1 - wMin / w0));
+      const narrowed = Math.max(0, Math.min(1, 1 - wMin / w0));
+      // The shoulders also close up in the picture when a batter only leans over the ball, and the tracker loses the far one
+      // behind the body: a defence read like a pull. A turn shows in the 3D estimate too, so it is as far as both say.
+      const turned = estimatedTurn(scene, early, Math.min(n - 1, refFrame + Math.round(n * 0.15)));
+      const rot = turned === null ? narrowed : Math.min(narrowed, turned);
       add("rotation", rot, {
         label: "Trunk rotation (2D proxy)",
         unit: "fraction",
@@ -364,6 +395,8 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
       let low = -1;
       for (let i = from; i <= Math.min(n - 1, refFrame + k3); i++)
         if (Number.isFinite(hs[i]!) && (low < 0 || hs[i]! < hs[low]!)) low = i;
+      const end = low < 0 ? [] : hs.slice(low + Math.round(0.6 / dt), low + Math.round(0.8 / dt) + 1).filter(Number.isFinite);
+      if (end.length) handsStillUp = (end.reduce((a, b) => a + b, 0) / end.length - hs[low]!) / S;
       const later = low >= 0 ? hs.slice(low, Math.min(n, low + win)).filter(Number.isFinite) : [];
       if (low >= 0 && later.length > win * 0.5) {
         const rise = (Math.max(...later) - hs[low]!) / S;
@@ -425,8 +458,10 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
   const ballCount = scene.ball.filter(Boolean).length;
   if (ballCount >= 4 && dt) {
     // Filmed along the pitch the ball leaves mostly toward or away from the camera, so
-    // its image speed would understate a drive: not observed rather than biased.
-    if (contactReliable && !coarseTiming && scene.plane === "sagittal") {
+    // its image speed would understate a drive: not observed rather than biased. At any frame rate:
+    // a ball that leaves the bat crosses the picture over whole frames, so 30 a second say it as well as 120, and without it
+    // a drive at 30 fps read as a defence (tests/real-movement.test.ts).
+    if (contactReliable && scene.plane === "sagittal") {
       const pts: { f: number; u: number; i: number }[] = [];
       for (let i = contact.frame + 1; i <= Math.min(n - 1, contact.frame + Math.round(0.08 / dt) + 1); i++) {
         const b = scene.ball[i];
@@ -464,5 +499,5 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
     }
   }
 
-  return { values, coarseTiming, refFrame, list };
+  return { values, coarseTiming, handsStillUp, refFrame, list };
 }

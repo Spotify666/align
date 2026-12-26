@@ -8,6 +8,9 @@ import { argmax, argmin, derivative, len2, smooth } from "./math";
 import { type P, type Scene, sweetSpot } from "./scene";
 import type { CaptureObservation, EventType, MotionEvent } from "./types";
 
+/** How contact is said to be found when no downswing of the hands was: from the head alone. */
+export const HEAD_ONLY = "estimated from the lowest head position (bat and ball not seen)";
+
 export interface EventSet {
   list: MotionEvent[];
   byType: Partial<Record<EventType, MotionEvent>>;
@@ -259,7 +262,7 @@ export function segmentEvents(obs: CaptureObservation, scene: Scene): EventSet {
       contactConf = 0.5;
     } else if (arrive >= 0 || lowest >= 0) {
       contact = arrive >= 0 ? arrive : lowest;
-      contactMethod = "estimated from the lowest head position (bat and ball not seen)";
+      contactMethod = HEAD_ONLY;
       contactConf = 0.4;
     }
   }

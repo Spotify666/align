@@ -274,6 +274,71 @@ written for the side view, and the measure's own note already said so.
   in the list of measures not graded from along the pitch. Applied to Supabase, its content the file's own.
 - Not checked on real clips: none were in the session. A bat is only tracked once the batter marks it.
 
+## Engine 0.9.2 (2026-12-26): a drive that passed as a defence
+
+The generated movements every gate used are scripted poses. Played a real batter's own movement instead
+(`src/engine/fixtures/examples.ts`: the owner's traced defence, and a drive and a back-foot defence built from it),
+filmed 36 ways (three camera positions, 30, 60 and 120 fps, ball and bat marked or not) with twelve lots of tracking
+noise each, a drive was accepted as a front-foot defence in 9 of 432 clips. Standing rule 1 allows none.
+
+| Filmed | Accepted before | Now | Why it passed |
+|---|---|---|---|
+| Side-on, 30 fps, ball marked, bat not | 6 of 12 | 0 | The ball's speed off the bat was not read under 60 fps. It is now, at any rate |
+| Bowler's end, 30 fps, neither marked | 1 of 12 | 0 | The hands' speed can't be read from there. If the hands are still up 0.7 s after their lowest point, the bar is 0.9 (was 0.8) |
+| Behind, 30 and 60 fps, neither marked | 2 of 24 | 0 | Contact was guessed from the head alone, half a second early, in the stance. No downswing seen: not confirmed from the body |
+
+Kept: the same batter's front-foot defence is accepted 288 of 288 from the side and the bowler's end, the back-foot
+defence 144 of 144 from the side (`tests/real-movement.test.ts`, which fails on 0.9.1). The slice report is the same
+before and after, no golden verdict or reason changes, and the three real tracks answer as before.
+What it costs: filmed from behind with nothing marked, a defence whose downswing isn't seen is no longer confirmed
+(it was, by luck, in about 1 of 12).
+
+Not checked: a real clip of a drive. None was available.
+
+## Engine 0.9.3 (2026-12-26): whole films through the app, and what they found
+
+28 drawn films (a lifelike batter playing the movements above and six other shots, from the side, the leg side, either end, both hands,
+30 fps, nothing marked) were uploaded to the real app in a browser and each report marked against the known answer.
+
+| | Right | Can't tell | Wrong | Defences confirmed |
+|---|---|---|---|---|
+| 0.9.2 | 18 | 10 | 0 | 2 of 12 |
+| 0.9.3 | 20 | 8 | 0 | 4 of 12 |
+
+Two faults of the app's own, fixed:
+
+- **A camera cut that wasn't there** (6 of the 28). A frame or two misread, or feet the tracker stopped being sure of, changed the size of the
+  tracked body, and everything after it was thrown away. A cut now has to last: the six frames before against the
+  six after, on the joints both sides saw (`cutsIn`, `src/lib/capture/segments.ts`).
+- **Leaning over the ball read as turning round.** From the side, the shoulders' turn was read from how close together they look. Leaning brings
+  them together too (in the owner's own traced clip the gap halves by contact, 0.21 to 0.11 of height), so a defence scored like a pull
+  (0.75 to 0.89 against 0.84 to 1.0). The 3D estimate says 11 to 39 degrees for the defences and 50 to 61 for the pulls. The reading is now
+  the smaller of the two. No band or limit changed.
+
+The slice report, the 156 golden verdicts and reasons, the population and the three real tracks are the same as in 0.9.2.
+The eight still not confirmed are filmed from an end or from the leg side, where the tracker loses the legs of a drawn batter; whether it does
+with a real one can only be seen on real clips, so nothing was changed for them. The films are drawings: they show the path from a file to
+the answer holds on to a known answer, not that Aline is right about real batters.
+
+## Engine 0.9.4 (2026-12-26): "your front foot landed late", when it hadn't
+
+The films' true joints were put through the same analysis as the tracked ones, to check what the batter is told and not only the shot's name.
+In 8 of the 11 confirmed front-foot defences filmed from the side (both hands, 30 and 60 fps, a phone held upright, hand-held, 25 degrees
+off, a second person in view) the front foot was read as landing 0.2 to 0.5 s after it did, and in all 8 that became the one thing to fix.
+
+- **Cause**: once the foot is down the tracker still misreads it for a frame, or takes one leg for the other. The landing was the end of the
+  foot's *last* fast movement, so a one-frame leap counted as the foot still travelling, and the line was then read at that frame.
+- **Now**: timing is read from each part's path, the middle of the frames within 100 ms (`withoutMisreads`); a joint over a tenth of a stature
+  off its path is read from the path (`reader`), other frames exactly as before; legs changed over for a frame or two are put right once, for
+  every measure (`legsSorted`, `scene.ts`).
+- **Measured**: landing within 0.04 s of the truth in all of them. `tests/real-movement.test.ts` puts both faults in and fails on 0.9.3 by 0.3 s.
+- No verdict or reason changes in the 156 golden cases (37 change in their timing numbers) or on the three real tracks. One known break
+  fewer in the slice report (half frame rate 43 to 44 of 50); none new.
+
+How it was filmed, tried on the same defence: upright either way, hand-held, far away, 25 degrees off, two balls, someone else in view,
+60 fps, a short step (told to take a bigger one): all right. A small, heavily compressed film and a head tipped well back: can't tell.
+Not checked: real clips.
+
 ## Next
 
 1. Label 20–30 real clips from at least 3 athletes (`scripts/eval/dataset/README.md`). Nothing

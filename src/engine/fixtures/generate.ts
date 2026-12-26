@@ -5,6 +5,8 @@
 
 import { clamp, gaussian, rng } from "../math";
 import { GRIP, armToGrip } from "../rig";
+import type { Pose } from "../pose-model";
+import type { SemanticJoint } from "../scene";
 import { JOINTS, type CameraPoint, type CaptureObservation, type ImgPoint, type Joint, type TrackSource, type WorldPoint } from "../types";
 
 type V3 = [number, number, number]; // forward (toward bowler), up, lateral (+ = off side), metres
@@ -139,7 +141,15 @@ export interface ShotScript {
   ball: BallScript;
 }
 
+/** A person's own movement (examples.ts): every joint by role and the bat at a time, in body heights on the pitch's axes. */
+export interface PlayedShot {
+  played: (t: number) => Pose;
+  ball: BallScript;
+}
+
 export interface GenerateOptions {
+  /** Plays this movement instead of the script's own; the script gives only the ball. */
+  played?: PlayedShot["played"];
   id: string;
   label: string;
   seed: number;
@@ -277,6 +287,16 @@ function ballAt(b: BallScript, t: number, contactT: number, contactP: V3): V3 | 
   return [p0[0] + v[0] * tt, Math.max(0.036, p0[1] + v[1] * tt - 0.5 * G * tt * tt), p0[2] + v[2] * tt];
 }
 
+/** Whose joint each one is as generated, a right-hander's: the front side is their left. */
+const PLAYED = Object.fromEntries(JOINTS.map((j) => [j, j === "nose" ? "head" : j.replace("left_", "front_").replace("right_", "back_")])) as Record<Joint, SemanticJoint>;
+/** Every joint and the bat of a played movement (metres): the top hand's grip on the handle, and which way the bat points. */
+function playedAt(played: PlayedShot["played"], t: number, H: number): { world: Record<Joint, V3>; hd: V3; bd: V3 } {
+  const p = played(t);
+  const [h, toe] = [[...p.bat_handle!] as V3, [...p.bat_toe!] as V3];
+  const bd = unit(sub(toe, h));
+  return { world: Object.fromEntries(JOINTS.map((j) => [j, mul([...p[PLAYED[j]]] as V3, H)])) as Record<Joint, V3>, hd: mul(sub(h, mul(bd, GRIP.top)), H), bd };
+}
+
 export function generate(opts: GenerateOptions): CaptureObservation {
   const H = opts.statureM;
   const s = opts.script;
@@ -341,6 +361,9 @@ export function generate(opts: GenerateOptions): CaptureObservation {
 
   // The rigid grip's state from frame to frame: each elbow's bend plane, kept on its side.
   const armNormals: { front: V3 | null; back: V3 | null } = { front: null, back: null };
+  // The ball meets the middle of the blade, wherever a played bat turned out to be.
+  const met = opts.played ? playedAt(opts.played, contactT, H) : null;
+  const metAt: V3 = met ? add(met.hd, mul(met.bd, BAT_LEN * SWEET)) : contactP;
   for (const t of times) {
     const fa = interpV(s.frontAnkle, t, sm);
     const lift = s.backHeelLift ? interp(s.backHeelLift, t, sm) : 0;
@@ -368,8 +391,8 @@ export function generate(opts: GenerateOptions): CaptureObservation {
     let bKnee = ik(bHip, ba, seg.thigh, seg.shank, [1, 0, 0.3]);
     if (kneeDrop) bKnee = [bKnee[0] + kneeDrop * 0.4, Math.max(0.05, bKnee[1] - kneeDrop), bKnee[2]];
 
-    const hd = interpV(hands, t, sm);
-    const bd = unit(interpV(batDir, t, sm));
+    let hd = interpV(hands, t, sm);
+    let bd = unit(interpV(batDir, t, sm));
     const fPole: V3 = s.frontElbowPole ? interpV(s.frontElbowPole, t, sm) : [0.2, -1, 0.6];
     const bPole: V3 = s.backElbowPole ? interpV(s.backElbowPole, t, sm) : [-0.3, -1, 0.5];
     let fWrist: V3, bWrist: V3, fElbow: V3, bElbow: V3;
@@ -402,7 +425,7 @@ export function generate(opts: GenerateOptions): CaptureObservation {
     const heel = (a: V3): V3 => [a[0] - 0.05, Math.max(0.02, a[1] - 0.05), a[2]];
     const foot = (a: V3, dir: V3): V3 => [a[0] + dir[0] * 0.15, Math.max(0.02, a[1] - 0.06), a[2] + dir[2] * 0.15];
 
-    const world: Record<Joint, V3> = {
+    let world: Record<Joint, V3> = {
       nose,
       left_shoulder: fSh,
       right_shoulder: bSh,
@@ -422,13 +445,15 @@ export function generate(opts: GenerateOptions): CaptureObservation {
       right_foot: lift ? [ba[0] + 0.03, 0.02, ba[2] + 0.147] : foot(ba, [0.2, 0, 0.98]),
     };
 
-    opts.onFrame?.(t, world, { handle: hd, toe: add(hd, mul(bd, BAT_LEN)) }, ballAt(s.ball, t, contactT, contactP), contactT);
+    if (opts.played) ({ world, hd, bd } = playedAt(opts.played, t, H));
+
+    opts.onFrame?.(t, world, { handle: hd, toe: add(hd, mul(bd, BAT_LEN)) }, ballAt(s.ball, t, contactT, metAt), contactT);
     const occluded = (j: Joint) =>
       !!opts.occlusion && t >= opts.occlusion.fromT && t <= opts.occlusion.toT && opts.occlusion.joints.includes(j);
     const frame: ImgPoint[] = [];
     const frame3d: WorldPoint[] = [];
     const frameCam: CameraPoint[] = [];
-    const hipMid = mul(add(fHip, bHip), 0.5);
+    const hipMid = mul(add(world.left_hip, world.right_hip), 0.5);
     for (const j of JOINTS) {
       const w = world[j];
       const farSide = j.startsWith("right_") && !j.includes("shoulder");
@@ -460,7 +485,7 @@ export function generate(opts: GenerateOptions): CaptureObservation {
       toe.push(jitter(proj(add(hd, mul(bd, BAT_LEN))), 0.8));
     }
 
-    const bp = ballAt(s.ball, t, contactT, contactP);
+    const bp = ballAt(s.ball, t, contactT, metAt);
     const ballOccluded = !!opts.occlusion?.dropBall && t >= opts.occlusion.fromT && t <= contactT + 0.05;
     const offStage = behind
       ? bp !== null && bp[0] < -0.4

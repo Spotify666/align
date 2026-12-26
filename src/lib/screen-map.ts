@@ -342,7 +342,7 @@ export const SCREENS: Screen[] = [
     id: "library", name: "Reference library", route: "/library", href: "/library",
     says: "What a shot can be set beside, and where each one comes from.",
     options: [
-      ["Yours", "Your usual, after three shots filmed the same way."],
+      ["Yours", "Your shots so far, after three filmed the same way."],
       ["Built in", "Generated textbook defences, and a research line whose licence isn't confirmed."],
     ],
   },

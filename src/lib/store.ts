@@ -148,7 +148,7 @@ export async function saveAnalysis(a: StoredAnalysis, tracks: Uint8Array, keyfra
   } catch (e) {
     // The check itself worked: it is shown, and the report says it won't last.
     console.warn("[align] this browser didn't store the report", e);
-    unkept.set(a.id, { stored: a, tracks, pictures: keyframes });
+    unkept.set(a.id, { stored: a, tracks, pictures: { ...unkept.get(a.id)?.pictures, ...keyframes } });
   }
 }
 

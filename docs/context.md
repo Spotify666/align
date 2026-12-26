@@ -3,6 +3,35 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2026-12-26 · "First focus on testing flows of core functionality"
+
+> functionality wise every flow should be right. Not only UI. Functionality terms matter a lot. The core
+> solution is that. If that's not being tested in end to end, what's the point
+
+> First focus on testing flows of core functionality. Illustrations part is still poor. Lot of tokens but not fruitful
+
+- **A drive could pass as a defence** (9 of 432 filmed ways, mostly at 30 frames a second with the ball marked).
+  Fixed at its three causes, none left, and no defence lost: engine 0.9.2, docs/12, `tests/real-movement.test.ts`.
+- **Whole films through the app** (28, each with a known answer; engine 0.9.3, docs/12): no wrong answer. Two faults fixed: a "camera
+  cut" that wasn't there threw away half of some clips, and leaning over the ball read as turning round, so good side-on defences
+  weren't confirmed. Both hands are now, from the side.
+- **Wrong advice, fixed** (engine 0.9.4): most good side-on defences were told "your front foot landed late" when it hadn't. The
+  advice is now checked against what the filmed batter really did, not only the shot's name.
+- **Two videos of one ball**: chosen front first, a front view that couldn't tell forced the clear side view to be checked as the wrong
+  shot, and a confirmed defence was lost; side first, the same two could be refused as different balls. Each is now read on its own, and
+  the angle that is sure names the shot for both (`sharedShot`, `src/engine/identify.ts`). Tried in the app in both orders.
+- **Photos** (9 tries, known moments): defences for both hands and both shots read right, a stance and a pull told what is off. A photo of
+  a drive reads as a good position: one moment can't show the shot, and the report asks for a video.
+- **After the answer** (five films by one batter, each row of the report opened): on the 11 confirmed side-on front-foot films every number
+  was set beside the true movement: the line within 4% of height, the step within 2% on most (7% at worst), each fix named a real fault. Your shots, Progress,
+  rename, share, print, PDF, "Download my data", deleting one and everything, and a shot model all did what they say. Two
+  wordings fixed: a drive's hands both "stayed" and "lifted", and "your usual" came after 3 shots in Comparison but 6 in Progress (the first is now "Your shots so far").
+- **Tapping the ball and bat** had only ever been tested by skipping it. Tapped for real, right taps keep or confirm the answer, but one slip
+  gave "172% of your height behind" as a fact. A tap no bat can reach, or out of order, is now asked for again (`src/lib/capture/check-mark.ts`).
+- **"Add the front angle" from a report** refused a video that "Two angles of one ball" takes. Both now ask the same questions.
+- Next: a coach's and an account's flows; then the two phones; the
+  illustrations after that.
+
 ## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"
 
 > the site feels info heavy. try to remove the noise and test all flows where 1000 users at once
