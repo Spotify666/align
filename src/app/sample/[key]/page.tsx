@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 import { SAMPLE_ORDER, sampleWithBaseline } from "@/lib/demo";
 import { ReportView } from "@/components/report/report-view";
 
+/** Only the samples that are listed: nothing is worked out on the server when someone opens a page. */
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return SAMPLE_ORDER.map((key) => ({ key }));
 }

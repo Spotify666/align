@@ -2,7 +2,7 @@
 // never a usual from too few shots, one rule for which shots it is made from.
 import { describe, expect, it } from "vitest";
 import { analyze } from "@/engine/analyze";
-import { baselineSeries } from "@/engine/fixtures";
+import { exampleSeries } from "@/lib/demo";
 import type { Metric } from "@/engine/types";
 import { demoTrends } from "@/lib/demo-trends";
 import type { StoredAnalysis } from "@/lib/store";
@@ -50,7 +50,7 @@ describe("a measure over time", () => {
 });
 
 describe("the batter's own usual", () => {
-  const kept = baselineSeries(8).map((o, i) => {
+  const kept = exampleSeries(8).map((o, i) => {
     const at = new Date(Date.UTC(2026, 9, 1 + i)).toISOString();
     return { id: `k${i}`, createdAt: at, recordedAt: at, payload: analyze(o, { analysisId: `k${i}`, createdAt: at }), title: "", notes: "", tags: [], representative: false, cloud: null } as unknown as StoredAnalysis;
   });

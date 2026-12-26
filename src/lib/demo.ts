@@ -1,54 +1,83 @@
-// Server-side helpers that run the real engine over the DEMO DATA fixtures.
+// The samples a visitor can open, and the example player behind "your usual" and Progress: made-up recordings of a
+// real batter's own movement (src/engine/fixtures/examples.ts), each answered by the real analysis. DEMO DATA, worked
+// out while the site is built.
 import type { CompareReference } from "@/components/report/evidence-viewer";
 import { analyze } from "@/engine/analyze";
-import { baselineSeries, bfdScript, ffdScript, fixture, FIXTURE_SPECS, type FixtureSpec } from "@/engine/fixtures";
-import { generate } from "@/engine/fixtures/generate";
 import { buildBaseline, compareToBaseline } from "@/engine/baseline";
+import { tooSmallAndShaky } from "@/engine/fixtures";
+import { exampleShot } from "@/engine/fixtures/examples";
+import { generate, type GenerateOptions } from "@/engine/fixtures/generate";
 import { quantise } from "@/engine/tracks-codec";
+import type { CaptureObservation } from "@/engine/types";
+import { SAMPLES } from "./sample-names";
 
 const CREATED = "2026-10-01T09:00:00.000Z";
 
-/** Back-foot defence samples: generated clips analysed as a back-foot defence (DEMO DATA). */
+export interface SampleSpec {
+  key: string;
+  title: string;
+  options: GenerateOptions;
+  target?: CaptureObservation["target"];
+  /** What happened to the recording afterwards. */
+  mutate?: (obs: CaptureObservation) => CaptureObservation;
+}
+
 const common = { statureM: 1.75, durationS: 2, fps: 120, handedness: "right" } as const;
-export const BACK_FOOT_SAMPLES: FixtureSpec[] = [
+/** One thing to fix: the head and the upper body left behind the line. */
+const ATTEMPT = exampleShot("front_foot_defence", { back: 12, head: 24 });
+export const SAMPLE_SPECS: SampleSpec[] = [
+  { key: "valid_ffd", title: "Front-foot defence, from the side", options: { ...common, id: "fx_valid_ffd", label: "Front-foot defence", seed: 11, script: ATTEMPT } },
+  { key: "front_on_ffd", title: "Front-foot defence, from the bowler's end", options: { ...common, id: "fx_front_on_ffd", label: "Front-foot defence, bowler's end", seed: 13, script: ATTEMPT, view: "front_on" } },
+  // Another thing to fix: the front foot left out in front.
+  { key: "valid_bfd", title: "Back-foot defence, from the side", target: "back_foot_defence", options: { ...common, id: "fx_valid_bfd", label: "Back-foot defence", seed: 11, script: exampleShot("back_foot_defence", { foot: 0.2 }) } },
+  { key: "front_on_bfd", title: "Back-foot defence, from the bowler's end", target: "back_foot_defence", options: { ...common, id: "fx_front_on_bfd", label: "Back-foot defence, bowler's end", seed: 13, script: exampleShot("back_foot_defence"), withBat: false, view: "front_on" } },
+  { key: "left_handed", title: "A left-hander's front-foot defence", options: { ...common, id: "fx_left_handed", label: "Left-handed defence", seed: 11, handedness: "left", script: ATTEMPT } },
+  { key: "drive", title: "A drive", options: { ...common, id: "fx_drive", label: "Front-foot drive", seed: 33, script: exampleShot("drive") } },
+  { key: "ffd_as_bfd", title: "A front-foot defence, checked as a back-foot one", target: "back_foot_defence", options: { ...common, id: "fx_ffd_as_bfd", label: "Front-foot defence", seed: 21, script: exampleShot("front_foot_defence") } },
   {
-    key: "valid_bfd",
-    title: "Valid back-foot defence",
-    expectation: "valid: front foot left out in front, coached to bring it alongside",
-    options: { ...common, id: "fx_valid_bfd", label: "Valid back-foot defence", seed: 11, script: bfdScript({ backStep: 0.2, frontBack: 0.12, hold: true }) },
+    key: "occluded",
+    title: "Someone stood in the way",
+    options: {
+      ...common, id: "fx_occluded", label: "Defence, hidden at the ball", seed: 44, script: ATTEMPT, maxPeople: 2,
+      occlusion: { fromT: 0.82, toT: 1.02, joints: ["left_knee", "left_ankle", "left_heel", "left_foot", "right_knee", "right_ankle"], dropBat: true, dropBall: true },
+    },
   },
-  {
-    key: "front_on_bfd",
-    title: "Back-foot defence from the bowler's end",
-    expectation: "valid: head and hands read sideways; going back can't be seen from this end",
-    options: { ...common, id: "fx_front_on_bfd", label: "Back-foot defence, bowler's end", seed: 13, script: bfdScript({ backStep: 0.2, frontBack: 0.27, hold: true }), view: "front_on" },
-  },
-  {
-    key: "ffd_as_bfd",
-    title: "Front-foot defence submitted as a back-foot defence",
-    expectation: "invalid_for_requested_analysis: named as a front-foot defence, no score",
-    options: { ...common, id: "fx_ffd_as_bfd", label: "Front-foot defence", seed: 21, script: ffdScript() },
-  },
+  { key: "capture_failed", title: "Too small and too shaky", options: { ...common, fps: 30, id: "fx_capture_failed", label: "Shaky low-resolution clip", seed: 88, script: ATTEMPT }, mutate: tooSmallAndShaky },
+  { key: "photo", title: "A photo of a front-foot defence", options: { ...common, id: "fx_photo", label: "Photo of a forward defence", seed: 55, script: ATTEMPT, photoAtContact: true, withBall: false, withBat: false } },
 ];
 
+const filmed = new Map<string, CaptureObservation>();
 export function sampleAnalysis(key: string) {
-  const bfd = BACK_FOOT_SAMPLES.find((s) => s.key === key);
-  if (bfd) {
-    const obs = quantise({ ...generate(bfd.options), target: "back_foot_defence" });
-    return { spec: bfd, obs, payload: analyze(obs, { analysisId: `sample_${key}`, createdAt: CREATED }) };
-  }
-  const spec = FIXTURE_SPECS.find((s) => s.key === key);
+  const spec = SAMPLE_SPECS.find((s) => s.key === key);
   if (!spec) return null;
-  const obs = quantise(fixture(key));
-  const payload = analyze(obs, { analysisId: `sample_${key}`, createdAt: CREATED });
-  return { spec, obs, payload };
+  let obs = filmed.get(key);
+  if (!obs) {
+    const raw = generate(spec.options);
+    obs = quantise({ ...(spec.mutate ? spec.mutate(raw) : raw), ...(spec.target ? { target: spec.target } : {}) });
+    filmed.set(key, obs);
+  }
+  return { spec, obs, payload: analyze(obs, { analysisId: `sample_${key}`, createdAt: CREATED }) };
+}
+
+/** The first sample with where every joint was in space too, for the drawing to scale on the Science page. */
+export function sampleInSpace() {
+  const obs = generate({ ...SAMPLE_SPECS[0]!.options, include3d: true });
+  return { obs, payload: analyze(obs, { analysisId: "sample_in_space", createdAt: CREATED }) };
+}
+
+/** An example player's earlier front-foot defences, each a little different: how far the head gets over the ball, how long the step is. */
+export function exampleSeries(count = 8): CaptureObservation[] {
+  return Array.from({ length: count }, (_, k) => {
+    const wobble = (a: number, b: number) => a + ((((k * 7919) % 13) / 12) * 2 - 1) * b;
+    return generate({ ...common, id: `fx_baseline_${k + 1}`, label: `Earlier delivery ${k + 1}`, seed: 100 + k, script: exampleShot("front_foot_defence", { back: wobble(4, 4), foot: wobble(0, 0.05) }) });
+  });
 }
 
 let cachedBaseline: ReturnType<typeof buildBaseline> | null = null;
-let cachedSeries: ReturnType<typeof baselineSeries> | null = null;
+let cachedSeries: CaptureObservation[] | null = null;
 export function demoBaseline() {
   if (!cachedBaseline) {
-    cachedSeries = baselineSeries(8).map(quantise);
+    cachedSeries = exampleSeries(8).map(quantise);
     const payloads = cachedSeries.map((o, i) => analyze(o, { analysisId: `baseline_${i + 1}`, createdAt: `2026-09-${String(10 + i * 2).padStart(2, "0")}T18:00:00.000Z` }));
     cachedBaseline = buildBaseline(payloads, { version: 1, createdAt: "2026-09-28T00:00:00.000Z" });
   }
@@ -74,4 +103,5 @@ export function sampleWithBaseline(key: string) {
   return { ...s, comparisons, reference };
 }
 
-export const SAMPLE_ORDER = ["valid_ffd", "pull", "occluded", "capture_failed", "front_on_ffd", "front_on_pull", "drive", "photo", "no_ball", "no_bat", "left_handed", "low_fps", "front_on_drive", "session3d", "valid_bfd", "front_on_bfd", "ffd_as_bfd"];
+/** The samples, in the order they are listed. */
+export const SAMPLE_ORDER = SAMPLES.flatMap((group) => group.items.map((item) => item.key));

@@ -146,15 +146,28 @@ export interface Held {
   face: V3;
 }
 
-/** The arms that make a hold from these shoulders. */
-export function reachFor(h: Hold, shoulders: Both<V3>, bones: Bones): Held & { short: Both<number> } {
+/** The arms that make a hold from these shoulders, and how far (and which way) each falls short of its hand's place on the handle. */
+export function reachFor(h: Hold, shoulders: Both<V3>, bones: Bones): Held & { short: Both<V3> } {
   const arms = both((s) => {
     const hand = handOn(h.dir, h.face, s, h.round[s], h.lie[s]);
     const wrist = wristOf(gripPoint(h.handle, h.dir, s), hand);
     const r = twoBone(shoulders[s], bones[s][0], bones[s][1], wrist, h.pole[s]);
-    return { elbow: r.mid, wrist, hand, short: distance(r.end, wrist) };
+    return { elbow: r.mid, wrist, hand, short: sub(r.end, wrist) };
   });
   return { arms, handle: h.handle, dir: h.dir, face: h.face, short: both((s) => arms[s].short) };
+}
+/** A hold these arms can reach: where either hand would be out of reach, the bat comes to the hands. No arm is ever made longer. */
+function withinReach(h: Hold, shoulders: Both<V3>, bones: Bones): { hold: Hold; arms: Held["arms"] } {
+  let hold = h;
+  let held = reachFor(hold, shoulders, bones);
+  for (let i = 0; i < 60; i++) {
+    const out = SIDES.filter((s) => len(held.short[s]) > 1e-5);
+    if (!out.length) break;
+    const by = mul(out.reduce<V3>((t, s) => add(t, held.short[s]), [0, 0, 0]), 1 / out.length);
+    hold = { ...hold, handle: add(hold.handle, by) };
+    held = reachFor(hold, shoulders, bones);
+  }
+  return { hold, arms: held.arms };
 }
 
 const CM = 1 / 175;
@@ -220,7 +233,7 @@ function problem(seen: Seen, trust: Trust, was: Hold, steady: number) {
         (w.back - rest.back) / 60, past(w.back, can.back) / 3,
         (w.side - rest.side) / 40, past(w.side, can.side) / 3,
         w.turn / 110, past(w.turn, can.turn) / 5,
-        past(bend, ELBOW) / 4, held.short[s] / 0.002,
+        past(bend, ELBOW) / 4, len(held.short[s]) / 0.002,
       );
       off(sub(a.elbow, seen.elbows[s]), trust.arms * CM, seen.sure?.elbows[s]);
       off(sub(a.wrist, seen.wrists[s]), trust.arms * CM, seen.sure?.wrists[s]);
@@ -428,12 +441,12 @@ export function holdOf(p: Pose): Hold | null {
   };
 }
 
-/** The pose with its arms and its bat in this hold; everything else as it was. */
+/** The pose with its arms and its bat in this hold, its bones the length they are; everything else as it was. */
 export function inHold(p: Pose, h: Hold, bones: Bones): Pose {
-  const { arms } = reachFor(h, { front: p.front_shoulder, back: p.back_shoulder }, bones);
+  const { hold, arms } = withinReach(h, { front: p.front_shoulder, back: p.back_shoulder }, bones);
   return {
     ...p, front_elbow: arms.front.elbow, front_wrist: arms.front.wrist, back_elbow: arms.back.elbow, back_wrist: arms.back.wrist,
-    bat_handle: h.handle, bat_toe: add(h.handle, mul(h.dir, BAT.handsToToe)), bat_face: h.face,
+    bat_handle: hold.handle, bat_toe: add(hold.handle, mul(hold.dir, BAT.handsToToe)), bat_face: hold.face,
   };
 }
 

@@ -5,7 +5,7 @@ import { mkdir } from "node:fs/promises";
 
 const base = process.argv[2] ?? "http://localhost:3000";
 const out = process.argv[3] ?? "screenshots";
-const pages = process.argv.slice(4).length ? process.argv.slice(4) : ["/", "/sample/valid_ffd", "/sample/pull"];
+const pages = process.argv.slice(4).length ? process.argv.slice(4) : ["/", "/sample/valid_ffd", "/sample/drive"];
 await mkdir(out, { recursive: true });
 
 const browser = await chromium.launch({

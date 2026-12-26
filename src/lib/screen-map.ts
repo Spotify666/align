@@ -210,7 +210,7 @@ export const SCREENS: Screen[] = [
     options: [["Check as front-foot defence", "On your own clip, without filming again."]],
   },
   {
-    id: "sample-pull", name: "Another shot", route: "/report/…", href: "/sample/pull",
+    id: "sample-drive", name: "Another shot", route: "/report/…", href: "/sample/drive",
     says: "A shot Aline doesn't grade yet is named where it can be, and never passed as a defence.",
     options: [["Check your shot", "Film a defence to get a full answer."]],
   },
@@ -443,7 +443,7 @@ export const FLOWS: Flow[] = [
   {
     id: "answers", name: "When it isn't a clear defence", who: "The batter",
     goal: "An honest answer and what to do next, never a confident wrong one.",
-    steps: ["sample-ffd_as_bfd", "sample-pull", "sample-occluded", "sample-photo", "sample-capture_failed"],
+    steps: ["sample-ffd_as_bfd", "sample-drive", "sample-occluded", "sample-photo", "sample-capture_failed"],
   },
   {
     id: "two-angles", name: "Two angles of one ball", who: "A batter with a helper or a second phone",

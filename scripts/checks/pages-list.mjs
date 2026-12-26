@@ -2,7 +2,7 @@
 // NOT_CHECKED with the reason; tests/standards.test.ts holds the lists to the app.
 
 export const PAGES = [
-  "/", "/home", "/check", "/check/pair", "/sample", "/sample/valid_ffd", "/sample/pull", "/sample/valid_ffd/print", "/sessions", "/progress",
+  "/", "/home", "/check", "/check/pair", "/sample", "/sample/valid_ffd", "/sample/drive", "/sample/valid_ffd/print", "/sessions", "/progress",
   "/profile", "/coach", "/library", "/models", "/models/motion", "/guide", "/science", "/privacy", "/signin", "/design", "/design-system", "/visitors", "/angles",
 ];
 

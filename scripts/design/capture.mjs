@@ -159,7 +159,7 @@ const parts = {
   },
   async "other answers"() {
     const p = await phone({ fresh: true });
-    for (const key of ["ffd_as_bfd", "pull", "occluded", "photo", "capture_failed"]) {
+    for (const key of ["ffd_as_bfd", "drive", "occluded", "photo", "capture_failed"]) {
       await p.go(`/sample/${key}`, 1200);
       await p.save(`sample-${key}`);
     }

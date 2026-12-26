@@ -4,14 +4,11 @@ import { Logo } from "@/components/brand/logo";
 import { Chevron } from "@/components/icons";
 import { BatterFigure } from "@/components/landing/batter-figure";
 import { AnswerLines, Angle } from "@/components/report/answer";
-import { analyze } from "@/engine/analyze";
-import { fixture } from "@/engine/fixtures";
 import { plainSummary } from "@/engine/summary";
+import { sampleAnalysis } from "@/lib/demo";
 import { forDisplay } from "@/lib/display-text";
 
 export const metadata: Metadata = { title: { absolute: "Aline · Every shot, explained" } };
-
-const AT = { analysisId: "landing-sample", createdAt: "2026-01-01T00:00:00.000Z" };
 
 const STEPS = [
   { name: "Film", text: "One defence, from the side, head to feet." },
@@ -29,10 +26,10 @@ const TRUE_TODAY: Array<{ id?: string; text: string; link?: [href: string, label
 ];
 
 // The landing page: what Aline does, shown on a real batter, and one button. Under it, what comes
-// back (made by the engine from a generated example, on the server), how it works in three lines,
+// back (the first sample's own answer, worked out while the site is built), how it works in three lines,
 // and what is true today. It has its own header and footer (the app shell steps aside on "/").
 export default function Landing() {
-  const sample = plainSummary(forDisplay(analyze(fixture("valid_ffd"), AT)));
+  const sample = plainSummary(forDisplay(sampleAnalysis("valid_ffd")!.payload));
   return (
     <main id="main" className="landing flex min-h-svh flex-col bg-bg text-fg">
       <header className="mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 pt-[env(safe-area-inset-top)] sm:min-h-16 sm:px-6">

@@ -4,7 +4,7 @@
 //
 // Until 2026-12-26 they were scripted by numbers, and it showed: knees that bent down the pitch, a chin in the
 // air, shoulders wider than any batter's, hands where no arm reaches. Nobody moves like that. Now:
-// - the front-foot defence is the owner's filmed one (public/motion/takes/real-ffd-side.json): the front foot down
+// - the front-foot defence is the owner's filmed one (scripts/motion/filmed): the front foot down
 //   sooner and a little further, everything still by the time the ball arrives, the bat straight;
 // - the back-foot defence starts from the same stance and pick-up, the feet, hips and hands going where the shot is
 //   coached and the owner's back-foot clip has them;
@@ -19,7 +19,8 @@ import { add, distance, lerp, mid, mul, perpTo, rotate, sub, twoBone, unit, type
 import { fitTake, poseAt, type Fitted } from "@/lib/motion/fit";
 import type { Shot, Take } from "@/lib/motion/types";
 
-const FPS = 60;
+/** Moments a second the movement is worked out at. */
+const FPS = 80;
 /** Seconds from the start to the ball, and to the end. */
 const [BALL, SECONDS] = [0.95, 2];
 type Key<T> = ReadonlyArray<readonly [t: number, v: T]>;
@@ -59,7 +60,7 @@ const ramp = (t: number, from: number, to: number) => through([[from, 0], [to, 1
 
 // ---------- The real batter
 
-const real: Fitted = fitTake(read("public/motion/takes/real-ffd-side.json") as Take, read("public/motion/shots/front_foot_defence.json") as Shot);
+export const real: Fitted = fitTake(read("scripts/motion/filmed/take.json") as Take, read("scripts/motion/filmed/shot.json") as Shot);
 const L = real.lengths;
 const filmed = (t: number): Pose => poseAt(real, t).pose;
 /** Seconds of the owner's clip: still in the stance, the front foot setting off, the bat's top, the foot down, the ball, and leaning right into it. */
@@ -154,6 +155,8 @@ export interface Example {
   shot: string;
   /** When the bat meets the ball, seconds from the start. */
   contact: number;
+  /** Seconds between poses. */
+  every: number;
   poses: Pose[];
 }
 /** The whole movement: a body and its hands at every moment, held as a person can. */
@@ -168,7 +171,7 @@ function played(shot: string, contact: number, seconds: number, at: (t: number) 
     const elbows = both((s) => add(p[`${s}_shoulder`], hands.elbows[s]));
     return { shoulders: both((s) => p[`${s}_shoulder`]), hips: mid(p.front_hip, p.back_hip), elbows, wrists: both(() => handle), bones: BONES, sure: { elbows: both(() => 1), wrists: both(() => 0) }, bat: { handle, dir: hands.dir, face: hands.face } };
   });
-  return { shot, contact, poses: holdThrough(wanted, times, ASKED).map((h, i) => inHold(stood[i]!, h, BONES)) };
+  return { shot, contact, every: 1 / FPS, poses: holdThrough(wanted, times, ASKED).map((h, i) => inHold(stood[i]!, h, BONES)) };
 }
 
 // ---------- The front-foot defence

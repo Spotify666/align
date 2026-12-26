@@ -2,7 +2,8 @@
 // the tracker had it, from every camera position and for both hands), to the generator's truth in
 // depth, and to what smoothing for the eye may and may not do.
 import { describe, expect, it } from "vitest";
-import { FIXTURE_SPECS, bfdScript, ffdScript } from "@/engine/fixtures";
+import { FIXTURE_SPECS } from "@/engine/fixtures";
+import { exampleShot } from "@/engine/fixtures/examples";
 import { generate } from "@/engine/fixtures/generate";
 import { GRIP, distance, gripPoint, sub, type V3 } from "@/engine/rig";
 import { semanticToJoint, type SemanticJoint } from "@/engine/scene";
@@ -12,14 +13,14 @@ import { toScreen } from "@/lib/motion/view";
 import { BONES } from "@/engine/pose-model";
 
 const base = { statureM: 1.75, durationS: 2, fps: 60, seed: 5, include3d: true } as const;
-const clip = (o: Partial<Parameters<typeof generate>[0]>): CaptureObservation => generate({ ...base, id: "t", label: "t", handedness: "right", script: ffdScript({ hold: true }), ...o } as Parameters<typeof generate>[0]);
+const clip = (o: Partial<Parameters<typeof generate>[0]>): CaptureObservation => generate({ ...base, id: "t", label: "t", handedness: "right", script: exampleShot("front_foot_defence"), ...o } as Parameters<typeof generate>[0]);
 const FILMED = [
   ["side-on", {}],
   ["side-on, left-handed", { handedness: "left" }],
   ["from the bowler's end", { view: "front_on" }],
   ["from the bowler's end, left-handed", { view: "front_on", handedness: "left" }],
   ["from behind", { view: "behind" }],
-  ["back foot, side-on", { script: bfdScript({ backStep: 0.2 }) }],
+  ["back foot, side-on", { script: exampleShot("back_foot_defence") }],
 ] as Array<[string, Partial<Parameters<typeof generate>[0]>]>;
 const PARTS: SemanticJoint[] = ["head", "front_shoulder", "back_shoulder", "front_hip", "back_hip", "front_knee", "back_knee", "front_ankle", "back_ankle", "front_foot", "back_heel"];
 const v3 = (f: (k: 0 | 1 | 2) => number): V3 => [f(0), f(1), f(2)];

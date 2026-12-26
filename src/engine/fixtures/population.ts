@@ -5,7 +5,7 @@
 
 import { rng } from "../math";
 import type { CaptureObservation, TargetShot } from "../types";
-import { generate, type GenerateOptions, type ShotScript } from "./generate";
+import { generate, type GenerateOptions, type ScriptedShot } from "./generate";
 import { bfdScript, cutScript, driveScript, ffdScript, halfDriveScript, pullScript } from "./index";
 
 export type Family = "ffd" | "drive" | "half_drive" | "pull" | "cut" | "bfd";
@@ -22,7 +22,7 @@ const pick = <T,>(r: () => number, xs: readonly T[]) => xs[Math.floor(r() * xs.l
 const between = (r: () => number, lo: number, hi: number) => lo + (hi - lo) * r();
 
 /** A front-foot defence with randomised technique: stride, head, trunk lean (forward and sideways), knee bend, contact point. */
-export function ffdVariant(r: () => number): ShotScript {
+export function ffdVariant(r: () => number): ScriptedShot {
   return ffdScript({
     stride: between(r, 0.3, 0.85), // metres: a short beginner's step to a long reach (1.75 m batter)
     headFwd: between(r, -0.12, 0.25), // head well behind to well ahead of the front knee
@@ -34,7 +34,7 @@ export function ffdVariant(r: () => number): ShotScript {
   });
 }
 
-function scaleHands(s: ShotScript, rise: number): ShotScript {
+function scaleHands(s: ScriptedShot, rise: number): ScriptedShot {
   // Vary how high the follow-through finishes (drives).
   const hands = s.hands.map(([t, p]) => [t, t > 0.95 ? [p[0], p[1] + rise, p[2]] : p] as [number, [number, number, number]]);
   return { ...s, hands };
@@ -72,7 +72,7 @@ export function population(n: number, seed = 1): PopulationCase[] {
 }
 
 /** A back-foot defence with randomised technique: how far each foot goes back, head, sinking, hands, follow-through. */
-export function bfdVariant(r: () => number): ShotScript {
+export function bfdVariant(r: () => number): ScriptedShot {
   return bfdScript({
     backStep: between(r, 0.05, 0.4), // metres: barely back to a big step toward the stumps
     frontBack: between(r, 0.05, 0.4), // front foot left out in front to fully alongside

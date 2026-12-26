@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       { source: "/levels", destination: "/#levels", permanent: false },
       { source: "/players", destination: "/#coaches", permanent: false },
       { source: "/coaches", destination: "/#coaches", permanent: false },
+      // Samples that were taken down (2026-12-26): their batters moved as no person does.
+      ...["pull", "front_on_pull", "front_on_drive", "no_ball", "no_bat", "low_fps", "session3d"].map((key) => ({ source: `/sample/${key}`, destination: "/sample", permanent: false })),
     ];
   },
   async headers() {

@@ -39,7 +39,7 @@ const Block = ({ title, rule, children }: { title: string; rule: string; childre
 /** The parts every screen is built from, drawn with the app's own components, so this page can't fall behind them. */
 export default function DesignSystemPage() {
   const valid = forDisplay(sampleAnalysis("valid_ffd")!.payload);
-  const pull = forDisplay(sampleAnalysis("pull")!.payload);
+  const drive = forDisplay(sampleAnalysis("drive")!.payload);
   const unread = forDisplay(sampleAnalysis("capture_failed")!.payload);
   const photo = forDisplay(sampleAnalysis("photo")!.payload);
   const sum = plainSummary(valid, { mediaKind: "video" });
@@ -105,7 +105,7 @@ export default function DesignSystemPage() {
 
       <Block title="Results" rule="The unsure ones are as finished as the sure ones, and always say what to do next.">
         <div className="flex flex-wrap gap-2">
-          {[valid, pull, unread, photo].map((p) => (
+          {[valid, drive, unread, photo].map((p) => (
             <StatusPill key={p.analysis_id} payload={p} />
           ))}
         </div>

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_ORDER, sampleAnalysis } from "@/lib/demo";
-import { SAMPLES, SAMPLE_PREVIEW } from "@/lib/sample-names";
+import { SAMPLES } from "@/lib/sample-names";
 
 // The samples page groups each sample by the answer it gets. If the analysis ever answers one
 // differently, the group it stands in would be wrong: this notices.
 describe("the samples page", () => {
   const listed = SAMPLES.flatMap((g) => g.items.map((i) => i.key));
 
-  it("lists every sample once, but the preview of something the app doesn't offer", () => {
+  it("lists every sample once", () => {
     expect(new Set(listed).size).toBe(listed.length);
-    expect([...listed, SAMPLE_PREVIEW].sort()).toEqual([...SAMPLE_ORDER].sort());
+    expect(SAMPLE_ORDER).toEqual(listed);
   });
 
   it("puts each sample under the kind of answer it really gets", () => {
