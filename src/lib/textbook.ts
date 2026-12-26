@@ -23,11 +23,12 @@ export function textbookShot(shot: TargetShot, hand: "right" | "left"): DrawnSho
   const key = `${shot} ${hand}`;
   let hit = made.get(key);
   if (!hit) {
+    const script = exampleShot(shot);
     const obs: CaptureObservation = {
-      ...generate({ statureM: 1.75, durationS: 2, fps: 60, seed: 5, noise: 0, id: `textbook ${key}`, label: "Textbook", handedness: hand, include3d: true, script: exampleShot(shot) }),
+      ...generate({ statureM: 1.75, durationS: 2, fps: 60, seed: 5, noise: 0, id: `textbook ${key}`, label: "Textbook", handedness: hand, include3d: true, script }),
       target: shot,
     };
-    hit = { obs, payload: analyze(obs, { analysisId: obs.id, createdAt: "2026-01-01T00:00:00.000Z" }), track: batterTrack(obs) };
+    hit = { obs, payload: analyze(obs, { analysisId: obs.id, createdAt: "2026-01-01T00:00:00.000Z" }), track: batterTrack(obs, script.played) };
     made.set(key, hit);
   }
   return hit;

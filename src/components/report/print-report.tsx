@@ -21,12 +21,12 @@ import { WholeWords } from "../common/whole-words";
 import { Chevron, Download } from "../icons";
 import { momentsOf, type Moment } from "./moments";
 import { ShotStill, TRY_THIS, YouAndRight } from "./shot-picture";
-import { useAgeView } from "./use-age-view";
+import { DrawnAs, useAgeView } from "./use-age-view";
 
 /** Made from the same stored result as the screen, in the daylight theme, readable in black and white. */
 export function PrintReport({ payload: stored, obs, keyframes, title, filmed, backHref, unchosen, session }: { payload: AnalysisPayload; obs: CaptureObservation; keyframes: Record<number, string>; title?: string; filmed?: string; backHref: string; unchosen?: boolean; session?: StoredAnalysis["session"] }) {
   const p = useMemo(() => forDisplay(stored), [stored]);
-  const { age, level } = useAgeView({ session, sample: !!stored.demo });
+  const { age, level, who } = useAgeView({ session, sample: !!stored.demo });
   const paper = useMemo(() => reportOnPaper(p, { age, level, mediaKind: obs.media.kind, unchosen, filmed }), [p, age, level, obs.media.kind, unchosen, filmed]);
   const track = useMemo(() => batterTrack(obs), [obs]);
   const mark = useMemo(() => fixMark(p, obs), [p, obs]);
@@ -65,6 +65,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
   };
 
   return (
+    <DrawnAs value={who}>
     <main id="main" className="print-report mx-auto max-w-3xl bg-bg px-4 py-4 text-fg sm:px-8 sm:py-8">
       <div className="no-print mb-6">
         <Link href={backHref} className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
@@ -180,6 +181,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
         <p className="pt-2 text-xs">{paper.version}</p>
       </footer>
     </main>
+    </DrawnAs>
   );
 }
 

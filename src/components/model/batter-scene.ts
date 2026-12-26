@@ -10,25 +10,10 @@
 
 import * as THREE from "three";
 import type { Handle, Pose, V3 } from "@/engine/pose-model";
+import type { AgeView } from "@/lib/age-view";
 import { BATTER_FILES } from "@/lib/batter-files";
 import { BONES, bonesMovedBy, poseBones, type Rest } from "@/lib/batter-rig";
-
-export interface Camera {
-  /** viewBox width and height, the scale (viewBox units per body height) and the ground's y. */
-  W: number;
-  H: number;
-  scale: number;
-  groundY: number;
-  right: V3;
-  up: V3;
-  toward: V3;
-  /** The point (forward, across) kept in the middle of the picture. */
-  centre: readonly [number, number];
-  /** -1 for a left-hander: the picture is seen from their own off side (nothing is mirrored in the pose). */
-  flip: number;
-}
-
-export type Person = "adult" | "teen" | "child";
+import type { Camera } from "@/lib/motion/view";
 
 // ---------- The file: a header in JSON, then the numbers and the pictures it points to.
 
@@ -64,7 +49,7 @@ export interface BatterFile {
   start: number;
 }
 
-export const batterUrl = (who: Person) => `/art/batter/${BATTER_FILES[who]}`;
+export const batterUrl = (who: AgeView) => `/art/batter/${BATTER_FILES[who]}`;
 
 /** The file as it was before it was packed. */
 export async function unpacked(raw: ArrayBuffer): Promise<ArrayBuffer> {
@@ -83,8 +68,8 @@ export function readBatter(data: ArrayBuffer): BatterFile {
   return { head, data, start: 4 + size };
 }
 
-const fetched = new Map<Person, Promise<BatterFile>>();
-export function fetchBatter(who: Person): Promise<BatterFile> {
+const fetched = new Map<AgeView, Promise<BatterFile>>();
+export function fetchBatter(who: AgeView): Promise<BatterFile> {
   let f = fetched.get(who);
   if (!f) {
     f = fetch(batterUrl(who))
@@ -290,8 +275,8 @@ function room(light: boolean): THREE.Scene {
 
 /** A batter in his studio: draw him for a pose, a camera and a pick, as often as asked. */
 export interface BatterScene {
-  /** Draws now, or as soon as he has arrived. False while he is on his way. */
-  draw: (pose: Pose, camera: Camera, selected?: Handle | null) => boolean;
+  /** Draws now, or as soon as he has arrived; `ground`: with his shadow under him. False while he is on his way. */
+  draw: (pose: Pose, camera: Camera, selected?: Handle | null, ground?: boolean) => boolean;
   /** What it draws on: in `el`, or on its own, for drawing the figure into another picture. */
   canvas: HTMLCanvasElement;
   /** True once he can be drawn; false if his file couldn't be fetched. */
@@ -300,18 +285,17 @@ export interface BatterScene {
 }
 
 export interface SceneOptions {
-  /** For a light page (the theme's, when not said). */
+  /** For a light page. */
   light?: boolean;
-  who?: Person;
-  /** His shadow and the pool of light he stands in; off for an outline or a picture with its own ground. */
-  ground?: boolean;
+  /** Whose body: a child's, a teenager's or a grown player's. */
+  who?: AgeView;
   /** The canvas's pixels for each unit of its size, at most. */
   sharp?: number;
 }
 
 /** With an element, it fills it; without one it is the camera's own size. */
 export function createBatterScene(el: HTMLElement | null, options: SceneOptions = {}): BatterScene | null {
-  const { light = document.documentElement.dataset.theme === "light", who = "adult", ground = true, sharp = 2 } = options;
+  const { light = false, who = "adult", sharp = 2 } = options;
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "default" });
@@ -348,8 +332,8 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
   const face = new THREE.DirectionalLight(0xfff4e6, light ? 0.35 : 0.75);
   scene.add(key, key.target, rim, rim.target, kick, kick.target, face, face.target);
   const pool = { value: 0.9 };
-  const floor = ground ? floorOf(light, pool) : null;
-  if (floor) scene.add(floor);
+  const floor = floorOf(light, pool);
+  scene.add(floor);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20);
 
   let batter: Batter | null = null;
@@ -357,8 +341,8 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
   let last: Parameters<BatterScene["draw"]> | null = null;
   let size = "";
 
-  const draw: BatterScene["draw"] = (pose, camera, selected = null) => {
-    last = [pose, camera, selected];
+  const draw: BatterScene["draw"] = (pose, camera, selected = null, ground = true) => {
+    last = [pose, camera, selected, ground];
     const w = el ? el.clientWidth : Math.round(camera.W);
     const h = el ? el.clientHeight : Math.round(camera.H);
     if (!batter || gone || !w || !h) return false;
@@ -398,13 +382,12 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
     stand(rim, 1.7, 1.5, -1.9);
     stand(kick, -2.2, 0.9, -1.2);
     stand(face, 1.4, 0.25, 2.4);
-    if (floor) {
-      pool.value = Math.min(0.92, halfW * 1.02);
-      // Seen level, flat ground is only a line: it is tipped a little toward the camera, enough to show his shadow.
-      const tip = Math.max(0, FLOOR_SEEN - Math.asin(Math.min(1, Math.max(0, toward.y))));
-      floor.position.set(middle.x, 0, middle.z);
-      floor.quaternion.setFromAxisAngle(side, tip).multiply(flatOnGround);
-    }
+    floor.visible = ground;
+    pool.value = Math.min(0.92, halfW * 1.02);
+    // Seen level, flat ground is only a line: it is tipped a little toward the camera, enough to show his shadow.
+    const tip = Math.max(0, FLOOR_SEEN - Math.asin(Math.min(1, Math.max(0, toward.y))));
+    floor.position.set(middle.x, 0, middle.z);
+    floor.quaternion.setFromAxisAngle(side, tip).multiply(flatOnGround);
 
     batter.pose(pose, camera.flip);
     batter.pick(selected, camera.flip, light ? 0xb54700 : 0xff6a00);
@@ -431,9 +414,10 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
     batter?.dispose();
     scene.environment?.dispose();
     key.shadow.map?.dispose();
-    floor?.geometry.dispose();
-    (floor?.material as THREE.Material | undefined)?.dispose();
+    floor.geometry.dispose();
+    (floor.material as THREE.Material).dispose();
     renderer.dispose();
+    renderer.forceContextLoss(); // a phone allows only a few of these at once
     canvas.remove();
   };
   return { draw, canvas, ready, dispose };

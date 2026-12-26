@@ -8,14 +8,15 @@
 // round it and named in `hidden`, so the page can say so. How near or far a joint is comes from two
 // cameras where there were two, else it is the pose model's estimate from one.
 
-import type { Camera } from "@/components/model/mannequin-view";
 import { frameSize } from "@/engine/alignment";
 import { JOINT_LABEL, type Pose, type V3 } from "@/engine/pose-model";
-import { between, bonesOf, holdThrough, inHold, type Bones, type Trust } from "@/engine/hold";
-import { GRIP, add, distance, mid, mul, sub, twoBone, unit } from "@/engine/rig";
+import { between, holdThrough, inHold, type Hold, type Seen, type Trust } from "@/engine/hold";
+import { GRIP, add, carry, distance, dot, lerp, mid, mul, sub, twoBone, unit } from "@/engine/rig";
 import { buildScene, semanticToJoint, type Scene, type SemanticJoint } from "@/engine/scene";
 import { J, type CaptureObservation } from "@/engine/types";
-import { cameraFor, toScreen } from "./motion/view";
+import { ARMS, built } from "./batter-build";
+import { stood } from "./batter-stand";
+import { cameraFor, toScreen, type Camera } from "./motion/view";
 import { SEEN_MIN } from "./viz";
 
 const PARTS = Object.keys(JOINT_LABEL) as SemanticJoint[];
@@ -33,8 +34,8 @@ export interface BatterTrack {
   ball: Array<V3 | null>;
   /** How the picture lies on those axes: the batter's standing height as a share of the picture's, the ground's place in it, and its shape. */
   picture: { tall: number; ground: number; aspect: number };
-  /** The same standing height in each frame: `picture.tall` all through, unless the camera moved or zoomed. */
-  tall: number[];
+  /** Where each frame's own picture has the front ankle (shares of it), and how tall the batter stands in it: `picture.tall` all through, unless the camera moved or zoomed. */
+  inPicture: Array<{ ankle: readonly [number, number]; tall: number } | null>;
   /** The stumps' place along the pitch and a metre's length, in body heights, when the clip was marked with them. */
   pitch: { stumps: number; metre: number } | null;
   /** Whether depth was seen by two cameras or is an estimate from one. */
@@ -60,15 +61,15 @@ const across = (yaw: number) => {
   return { right: c.right, toward: c.toward };
 };
 
-/** Worked out once for each clip, however many pictures of it a page shows. */
+/** Worked out once for each clip, however many pictures of it a page shows. `known`: the movement itself, where the clip was made from one ("Try this"). */
 const made = new WeakMap<CaptureObservation, BatterTrack>();
-export function batterTrack(obs: CaptureObservation): BatterTrack {
+export function batterTrack(obs: CaptureObservation, known: ((t: number) => Pose) | null = null): BatterTrack {
   let track = made.get(obs);
-  if (!track) made.set(obs, (track = trackOf(obs)));
+  if (!track) made.set(obs, (track = trackOf(obs, known)));
   return track;
 }
 
-function trackOf(obs: CaptureObservation): BatterTrack {
+function trackOf(obs: CaptureObservation, known: ((t: number) => Pose) | null): BatterTrack {
   const scene = buildScene(obs);
   const aspect = obs.media.width / obs.media.height;
   const ground = scene.toImage({ f: 0, u: 0 })[1];
@@ -98,7 +99,7 @@ function trackOf(obs: CaptureObservation): BatterTrack {
   }
   fillIn(at);
   const steady = [SMOOTH.body * fps, SMOOTH.body * fps, (deep.kind === "seen" ? SMOOTH.body : SMOOTH.depth) * fps] as const;
-  for (const part of PARTS) at[part] = smooth(at[part]!, seen[part]!.map((c) => Math.max(0.05, c * c)), steady, Math.round(BLINK * fps));
+  for (const part of PARTS) at[part] = still(smooth(at[part]!, seen[part]!.map((c) => Math.max(0.05, c * c)), steady, Math.round(BLINK * fps)), fps);
 
   const world = (p: V3): V3 => add(add(mul(right, p[0] * flip), [0, p[1], 0]), mul(toward, p[2]));
   const batted = obs.bat.source !== "none";
@@ -107,30 +108,67 @@ function trackOf(obs: CaptureObservation): BatterTrack {
     return a && b ? (a[2] + b[2]) / 2 : 0;
   });
   const end = (xs: CaptureObservation["bat"]["handle"]) => smooth(xs.map((p, i) => (usable && batted && p ? place(i, p, hands[i]!) : null)), null, SMOOTH.bat * fps);
-  const handle = end(obs.bat.handle);
-  const toe = end(obs.bat.toe);
+  const [handle, toe] = [end(obs.bat.handle), end(obs.bat.toe)];
 
-  const poses = Array.from({ length: n }, (_, i): Pose | null => {
+  // Where the points say each joint is; where that person stood (batter-stand.ts); and the drawn batter standing there.
+  const sight = deep.kind === "seen" ? null : toward;
+  const times = Array.from({ length: n }, (_, i) => i / (fps || 1));
+  const points = Array.from({ length: n }, (_, i): Pose | null => {
     if (PARTS.some((part) => !at[part]![i])) return null;
-    return Object.fromEntries(PARTS.map((part) => [part, world(at[part]![i]!)])) as Pose;
+    const [h, t] = [handle[i], toe[i]];
+    return Object.fromEntries([...PARTS.map((part) => [part, world(at[part]![i]!)]), ...(h && t ? [["bat_handle", world(h)], ["bat_toe", world(t)]] : [])]) as Pose;
   });
-  holdBats(poses, fps, {
-    bat: handle.map((h, i) => (h && toe[i] ? { handle: world(h), toe: world(toe[i]!) } : null)),
-    sure: (part, i) => Math.max(0.1, seen[part]![i]!), sight: deep.kind === "seen" ? null : toward, deep: deep.kind === "none" ? 12 : 5,
+  const stand = known ? { poses: times.map(known), sizes: times.map(() => 1), moved: (_: number, p: V3) => p } : stood(points, times, sight, scene.cameraMoving);
+  const bats: Array<{ handle: V3; toe: V3 } | null> = Array.from({ length: n }, () => null);
+  const held: Array<((p: V3) => V3) | null> = Array.from({ length: n }, () => null);
+  const poses = stand.poses.map((p, i): Pose | null => {
+    if (!p) return null;
+    const { bat_handle: h, bat_toe: t, ...body } = p;
+    const drawn = built(known ? p : (body as Pose), { sight: known ? null : sight });
+    held[i] = drawn.held;
+    if (known) return drawn.pose;
+    if (h && t) bats[i] = { handle: drawn.held(h), toe: add(drawn.held(h), sub(t, h)) };
+    return drawn.pose;
   });
+  if (!known) holdBats(poses, fps, { bat: bats, sure: (part, i) => Math.max(0.1, seen[part]![i]!), sight, deep: deep.kind === "none" ? 12 : 5 });
   const hidden = Array.from({ length: n }, (_, i) => PARTS.filter((part) => seen[part]![i]! < SEEN_MIN));
-  const ball = smoothBall(obs.ball.points.map((p, i) => (usable && p ? world(place(i, p, 0)) : null)), fps || 30);
+
+  // The ball, and the bat it meets, together: it goes wherever the drawn hands have the bat from where the points had it.
+  const flown = smoothBall(obs.ball.points.map((p, i) => (usable && p ? stand.moved(i, world(place(i, p, 0))) : null)), fps || 30);
+  const met = meets(flown, stand.poses);
+  const aside = met !== null && held[met] ? sub(held[met]!(flown[met]!), flown[met]!) : ([0, 0, 0] as V3);
+  const ball = flown.map((p) => p && add(p, aside));
 
   // The stumps and creases, only where they were marked on a side-on picture.
   const metre = scene.unit === "m" ? 1 / scene.stature : null;
   const stumps = scene.toImage({ f: 0, u: 0 })[0];
+  const size = stand.sizes[0] ?? 1;
   return {
     scene, yaw, flip, poses, hidden, ball,
-    picture: { tall, ground, aspect },
-    tall: sizes,
-    pitch: metre && scene.plane !== "frontal" && usable ? { stumps: world(place(0, [stumps, ground], 0))[0], metre } : null,
+    picture: { tall: scene.cameraMoving ? tall : tall / size, ground, aspect },
+    inPicture: points.map((p, i) => {
+      const a = at.front_ankle![i];
+      return p && a ? { ankle: [0.5 + (a[0] * sizes[i]!) / aspect, ground - a[1] * sizes[i]!], tall: sizes[i]! / stand.sizes[i]! } : null;
+    }),
+    pitch: metre && scene.plane !== "frontal" && usable ? { stumps: world(place(0, [stumps, ground], 0))[0] * size, metre: metre * size } : null,
     depth: deep.kind,
   };
+}
+
+/** The frame the ball is nearest the bat in; null when it never comes near one. */
+function meets(ball: Array<V3 | null>, poses: Array<Pose | null>): number | null {
+  let [best, at] = [0.15, null as number | null];
+  ball.forEach((p, i) => {
+    const q = poses[i];
+    if (!p || !q?.bat_handle || !q.bat_toe) return;
+    // In the picture: neither one's depth was seen.
+    const [a, b, c] = [q.bat_handle, q.bat_toe, p];
+    const along = sub(b, a);
+    const u = Math.max(0, Math.min(1, dot(sub(c, a), along) / (dot(along, along) || 1)));
+    const off = distance(c, add(a, mul(along, u)));
+    if (off < best) [best, at] = [off, i];
+  });
+  return at;
 }
 
 /** How far each joint is toward the camera from the middle of the hips, in body heights. */
@@ -231,8 +269,8 @@ function fillIn(at: Record<string, Array<V3 | null>>) {
   }
 }
 
-/** Moments a second the hold is worked out at: a hand moves little between two of them, and a phone has a report to open. */
-const HOLDS_PER_S = 30;
+/** Moments a second the hold is worked out at: hands turn little on a handle between two of them, and a phone has a report to open. */
+const HOLDS_PER_S = 20;
 /**
  * Both hands on a bat that was followed, held as a person can through each stretch it was (src/engine/hold.ts): where the
  * picture shows the arms and the bat, they stay; how near each hand is, which one camera only guesses, is
@@ -244,17 +282,17 @@ function holdBats(
 ): void {
   const with_ = poses.flatMap((p, i) => (p && o.bat[i] ? [i] : []));
   if (!with_.length) return;
-  const bones = ownBones(with_.map((i) => poses[i]!), !o.sight);
   // The mark is at the top hand's grip. A bat is as long as it is ever seen; shorter, it points toward the lens or away.
   const lengths = with_.map((i) => distance(o.bat[i]!.handle, o.bat[i]!.toe)).sort((a, b) => a - b);
   const long = Math.min(0.6, Math.max(0.36, lengths[Math.floor(lengths.length * 0.95)]!));
-  const seen = (i: number) => {
-    const p = poses[i]!;
+  const body = [...poses];
+  const seen = (i: number): Seen => {
+    const p = body[i]!;
     const { handle, toe } = o.bat[i]!;
     const [way, share] = [unit(sub(toe, handle)) ?? ([0, -1, 0] as V3), distance(handle, toe) / long];
     const both = (part: "elbow" | "wrist") => ({ front: o.sure(`front_${part}`, i), back: o.sure(`back_${part}`, i) });
     return {
-      shoulders: { front: p.front_shoulder, back: p.back_shoulder }, hips: mid(p.front_hip, p.back_hip), bones,
+      shoulders: { front: p.front_shoulder, back: p.back_shoulder }, hips: mid(p.front_hip, p.back_hip), bones: ARMS,
       elbows: { front: p.front_elbow, back: p.back_elbow }, wrists: { front: p.front_wrist, back: p.back_wrist },
       sure: { elbows: both("elbow"), wrists: both("wrist") },
       bat: { handle: add(handle, mul(way, GRIP.top)), dir: mul(way, o.sight && share < 0.9 ? Math.max(0.05, share) : 1) },
@@ -267,28 +305,26 @@ function holdBats(
     while (b + 1 < with_.length && with_[b + 1] === with_[b]! + 1) b++;
     const span = with_.slice(a, b + 1);
     const at = span.filter((_, k) => k % every === 0 || k === span.length - 1);
-    const holds = holdThrough(at.map(seen), at.map((i) => i / (fps || 1)), trust);
+    const from = at.map(seen);
+    const holds = holdThrough(from, at.map((i) => i / (fps || 1)), trust);
     for (const i of span) {
       const k = Math.min(at.length - 1, Math.max(0, at.findLastIndex((x) => x <= i)));
       const next = Math.min(at.length - 1, k + 1);
       const u = next > k ? (i - at[k]!) / (at[next]! - at[k]!) : 0;
-      poses[i] = inHold(poses[i]!, u > 0 ? between(holds[k]!, holds[next]!, u) : holds[k]!, bones);
+      if (u <= 0) {
+        poses[i] = inHold(poses[i]!, holds[k]!, ARMS);
+        continue;
+      }
+      // Between two of them the bat goes where it was seen, moved by as much as they moved it.
+      const { bat } = seen(i);
+      const moved = (f: (h: Hold) => V3, g: (s: Seen) => V3) => lerp(sub(f(holds[k]!), g(from[k]!)), sub(f(holds[next]!), g(from[next]!)), u);
+      const hold = between(holds[k]!, holds[next]!, u);
+      const dir = unit(add(bat.dir, moved((h) => h.dir, (x) => x.bat.dir))) ?? hold.dir;
+      poses[i] = inHold(poses[i]!, { ...hold, handle: add(bat.handle, moved((h) => h.handle, (x) => x.bat.handle)), dir, face: carry(hold.face, hold.dir, dir) }, ARMS);
     }
     a = b + 1;
   }
 }
-/** The batter's own arm bones, body heights: as seen where depth was; from one camera, which only ever shortens one, as long as either is nearly at its longest. */
-function ownBones(poses: Pose[], seen: boolean): Bones {
-  const all = poses.map(bonesOf);
-  const of = (side: "front" | "back", k: 0 | 1) => {
-    const xs = all.map((b) => b[side][k]).sort((x, y) => x - y);
-    return Math.min(k ? 0.18 : 0.2, Math.max(k ? 0.12 : 0.13, xs[Math.floor((xs.length - 1) * (seen ? 0.5 : 0.8))]!));
-  };
-  if (seen) return { front: [of("front", 0), of("front", 1)], back: [of("back", 0), of("back", 1)] };
-  const one = [Math.max(of("front", 0), of("back", 0)), Math.max(of("front", 1), of("back", 1))] as const;
-  return { front: one, back: one };
-}
-
 // ---------- Cameras ----------
 
 /** The camera that stands the figure exactly where this part of the picture, drawn at this size, has the batter. */
@@ -338,12 +374,11 @@ export function framedAlike(you: Standing, them: Standing | null, size: { w: num
   };
   // The same place in the first one's own picture.
   const { aspect } = track.picture;
-  const tall = track.tall[frame] ?? track.picture.tall;
+  const { ankle, tall } = track.inPicture[frame]!;
   const w = (tall * size.w) / (aspect * scale);
   const h = (w * aspect * size.h) / size.w;
-  const [ankle] = toScreen(from(track.flip), mine.front_ankle);
   return {
-    view: { x: 0.5 + (ankle * tall) / aspect - (foot / size.w) * w, y: track.picture.ground - (ground / size.h) * h, w, h },
+    view: { x: ankle[0] - (foot / size.w) * w, y: ankle[1] + mine.front_ankle[1] * tall - (ground / size.h) * h, w, h },
     you: camera(mine, track.flip),
     them: them && theirs ? camera(theirs, them.track.flip) : null,
   };
@@ -390,6 +425,9 @@ function smooth(xs: Array<V3 | null>, weight: number[] | null, sigma: number | r
   const sigmas = typeof sigma === "number" ? ([sigma, sigma, sigma] as const) : sigma;
   const reach = Math.max(blink, Math.ceil(Math.max(...sigmas) * 2.5));
   const bell = (k: number, s: number) => (s < 0.5 ? (k === 0 ? 1 : 0) : Math.exp(-(k * k) / (2 * s * s)));
+  const seen = sigmas.map((s) => Array.from({ length: reach + 1 }, (_, k) => bell(k, s)));
+  // A frame that blinked leans on its neighbours, however light the smoothing.
+  const blinked = sigmas.map((s) => Array.from({ length: reach + 1 }, (_, k) => bell(k, Math.max(1, blink / 2, s))));
   const near = (i: number, way: 1 | -1) => {
     for (let k = 1; k <= blink; k++) if (xs[i + way * k]) return k;
     return Infinity;
@@ -402,14 +440,41 @@ function smooth(xs: Array<V3 | null>, weight: number[] | null, sigma: number | r
       for (let k = -reach; k <= reach; k++) {
         const q = xs[i + k];
         if (!q) continue;
-        // A frame that blinked leans on its neighbours, however light the smoothing.
-        const w = (weight?.[i + k] ?? 1) * bell(k, p ? sigmas[axis] : Math.max(1, blink / 2, sigmas[axis]));
+        const w = (weight?.[i + k] ?? 1) * (p ? seen : blinked)[axis]![Math.abs(k)]!;
         sum += q[axis] * w;
         by += w;
       }
       return sum / by;
     };
     return [one(0), one(1), one(2)];
+  });
+}
+
+/** How long a point that hardly moves is evened over (seconds), and what hardly moving is (body heights: a tracker's own tremble). */
+const STILL = { s: 0.12, by: 0.007 } as const;
+/**
+ * Someone standing still, trembling because the tracker does: each point leans on the ones near it in time only as far as
+ * they are near it in the picture too, so a stance is still and a swing keeps its speed.
+ */
+function still(xs: Array<V3 | null>, fps: number): Array<V3 | null> {
+  const sigma = STILL.s * fps;
+  const reach = Math.ceil(sigma * 2.5);
+  if (reach < 1) return xs;
+  return xs.map((p, i) => {
+    if (!p) return null;
+    const sum: [number, number, number] = [0, 0, 0];
+    let by = 0;
+    for (const way of [1, -1]) for (let k = way > 0 ? 0 : 1; k <= reach; k++) {
+      const q = xs[i + way * k];
+      if (!q) break;
+      const off = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;
+      const w = Math.exp(-0.5 * ((k / sigma) ** 2 + off / STILL.by ** 2));
+      // Gone from here: what comes back later is another stay.
+      if (off > (5 * STILL.by) ** 2) break;
+      by += w;
+      for (const a of [0, 1, 2] as const) sum[a] += q[a] * w;
+    }
+    return [sum[0] / by, sum[1] / by, sum[2] / by];
   });
 }
 

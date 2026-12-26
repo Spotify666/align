@@ -5,6 +5,8 @@
 import { reader } from "@/engine/fixtures/kept";
 import type { Pose } from "@/engine/pose-model";
 import filmed from "./filmed.json";
+import { built } from "../batter-build";
+import { cameraFor, framing } from "./view";
 
 export type ShotInMotion = "front_foot_defence" | "back_foot_defence" | "drive";
 
@@ -22,6 +24,7 @@ export interface Moving {
   to: number;
   moments: ReadonlyArray<{ id: string; label: string; t: number }>;
   phaseAt: (t: number) => Phase;
+  /** The batter at a time, on the drawn body's own bones (lib/batter-build.ts). */
   poseAt: (t: number) => Pose;
 }
 
@@ -46,9 +49,10 @@ const PHASES: Record<ShotInMotion, readonly [Phase, Phase, Phase]> = {
 };
 
 export function moving(id: string, name: string, shot: ShotInMotion, o: { filmed: boolean; from: number; to: number; at: Record<(typeof MOMENTS)[number][0], number>; poseAt: Moving["poseAt"] }): Moving {
-  const { filmed, from, to, poseAt } = o;
+  const { filmed, from, to } = o;
   return {
-    id, name, filmed, from, to, poseAt,
+    id, name, filmed, from, to,
+    poseAt: (t) => built(o.poseAt(t)).pose,
     moments: MOMENTS.map(([key, label]) => ({ id: key, label, t: o.at[key] })),
     phaseAt: (t) => PHASES[shot][t < o.at.backlift_top ? 0 : t < o.at.contact ? 1 : 2],
   };
@@ -58,3 +62,9 @@ export const FILMED: Moving = (() => {
   const s = filmed.shots.front_foot_defence;
   return moving("filmed", "A real front-foot defence", "front_foot_defence", { filmed: true, from: s.from, to: s.from + (s.poses.length - 1) * filmed.every, at: s.moments, poseAt: reader(filmed, "front_foot_defence") });
 })();
+
+/** The whole of a shot, a few poses a second: enough to say how much room it needs. */
+export const wholeOf = (m: Moving): Pose[] => Array.from({ length: Math.ceil((m.to - m.from) / 0.05) + 1 }, (_, i) => m.poseAt(Math.min(m.to, m.from + i * 0.05)));
+const HOME = { W: 360, H: 380 } as const;
+/** The home page's picture of the filmed shot, from where it was filmed. */
+export const HOME_VIEW = cameraFor({ ...HOME, ...framing(wholeOf(FILMED), HOME, 0), yaw: 0, pitch: 0 });

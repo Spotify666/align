@@ -26,13 +26,15 @@ import { BAT, add, batFrame, carry, cross, distance, dot, gripPoint, len, lerp, 
 
 const DEG = 180 / Math.PI;
 const SIDES = ["front", "back"] as const;
-type Both<T> = Record<GripSide, T>;
+export type Both<T> = Record<GripSide, T>;
 const both = <T>(f: (s: GripSide) => T): Both<T> => ({ front: f("front"), back: f("back") });
 
 // ---------- A hand on the handle ----------
 
 /** A gloved hand closed on a handle: from the wrist to the handle's middle, along the hand and out of its palm (body heights). */
 export const HAND = { reach: 0.055, deep: 0.0175 } as const;
+/** From the wrist to the middle of the handle, straight. */
+export const HAND_SIZE = Math.hypot(HAND.reach, HAND.deep);
 
 /** A hand's own directions: along it from the wrist to the knuckles, out of its palm, and toward its thumb. */
 export interface Hand {
@@ -69,8 +71,7 @@ const wristOf = (grip: V3, h: Hand): V3 => sub(grip, add(mul(h.along, HAND.reach
 export function handAt(o: { wrist: V3; grip: V3; dir: V3; side: GripSide }): Hand {
   const dir = unit(o.dir) ?? ([0, -1, 0] as V3);
   const line = unit(sub(o.grip, o.wrist)) ?? ([1, 0, 0] as V3);
-  const size = Math.hypot(HAND.reach, HAND.deep);
-  const lie = Math.asin(Math.min(0.94, Math.max(-0.94, (dot(line, dir) * size) / HAND.reach))) * DEG;
+  const lie = Math.asin(Math.min(0.94, Math.max(-0.94, (dot(line, dir) * HAND_SIZE) / HAND.reach))) * DEG;
   // How the hand lies is settled; what is left is how it is turned round the handle.
   const [c, s] = [Math.cos(lie / DEG) * HAND.reach, HAND.deep];
   const out = unit(perpTo(line, dir)) ?? unit(perpTo([1, 0, 0], dir)) ?? ([0, 0, 1] as V3);
@@ -156,14 +157,22 @@ export function reachFor(h: Hold, shoulders: Both<V3>, bones: Bones): Held & { s
   });
   return { arms, handle: h.handle, dir: h.dir, face: h.face, short: both((s) => arms[s].short) };
 }
+/** How far off straight an arm at full reach still is (degrees): nobody holds a bat with a locked elbow, and one a tracker puts there trembles. */
+const SOFT = 15;
 /** A hold these arms can reach: where either hand would be out of reach, the bat comes to the hands. No arm is ever made longer. */
 function withinReach(h: Hold, shoulders: Both<V3>, bones: Bones): { hold: Hold; arms: Held["arms"] } {
   let hold = h;
   let held = reachFor(hold, shoulders, bones);
+  const longest = both((s) => Math.sqrt(bones[s][0] ** 2 + bones[s][1] ** 2 + 2 * bones[s][0] * bones[s][1] * Math.cos(SOFT / DEG)));
   for (let i = 0; i < 60; i++) {
-    const out = SIDES.filter((s) => len(held.short[s]) > 1e-5);
+    const short = both((s) => {
+      const back = sub(shoulders[s], held.arms[s].wrist);
+      const over = len(back) - longest[s];
+      return over > 1e-5 ? mul(unit(back)!, over) : null;
+    });
+    const out = SIDES.filter((s) => short[s]);
     if (!out.length) break;
-    const by = mul(out.reduce<V3>((t, s) => add(t, held.short[s]), [0, 0, 0]), 1 / out.length);
+    const by = mul(out.reduce<V3>((t, s) => add(t, short[s]!), [0, 0, 0]), 1 / out.length);
     hold = { ...hold, handle: add(hold.handle, by) };
     held = reachFor(hold, shoulders, bones);
   }
@@ -324,21 +333,20 @@ function fresh(seen: Seen, dir: V3, turned = 0): Hold {
 }
 const ZERO = Array.from({ length: N }, () => 0);
 
+/** Steps every way of taking a bat up is given before the most promising are carried on with, and how many those are. */
+const [LOOK, PROMISING] = [5, 4];
 /** The hold for one moment: from `was` when it follows on from one, else the best of the ways a batter could take it up. */
 export function holdBat(seen: Seen, trust: Trust, was: Hold | null = null): { hold: Hold; cost: number } {
-  let best: { hold: Hold; cost: number } | null = null;
-  const tried = (p: ReturnType<typeof problem>, x: readonly number[], steps: number) => {
-    const r = settle(p, x, steps);
-    if (!best || r.cost < best.cost) best = { hold: p.at(r.x), cost: r.cost };
-  };
-  for (const dir of waysOf(seen, trust)) {
-    if (was) tried(problem(seen, trust, { ...was, handle: seen.bat.handle, dir, face: carry(was.face, was.dir, dir) }, 0.35), ZERO, 12);
-    else
-      for (const turned of seen.bat.face ? [0] : [0, 45, -45, 90, -90, 180])
-        for (const [f, b] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]] as const)
-          tried(problem(seen, trust, fresh(seen, dir, turned), 0), ZERO.map((_, k) => (k === 8 ? f : k === 11 ? b : 0)), 25);
-  }
-  return best!;
+  type Try = { p: ReturnType<typeof problem>; x: number[]; cost: number };
+  const from = (p: Try["p"], x: readonly number[], steps: number): Try => ({ p, ...settle(p, x, steps) });
+  const ways = waysOf(seen, trust);
+  const tries = was
+    ? ways.map((dir) => from(problem(seen, trust, { ...was, handle: seen.bat.handle, dir, face: carry(was.face, was.dir, dir) }, 0.35), ZERO, 12))
+    : ways.flatMap((dir) => (seen.bat.face ? [0] : [0, 45, -45, 90, -90, 180]).flatMap((turned) =>
+        ([[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]] as const).map(([f, b]) => from(problem(seen, trust, fresh(seen, dir, turned), 0), ZERO.map((_, k) => (k === 8 ? f : k === 11 ? b : 0)), LOOK)),
+      )).sort((a, b) => a.cost - b.cost).slice(0, PROMISING).map((t) => from(t.p, t.x, 25 - LOOK));
+  const best = tries.reduce((a, b) => (b.cost < a.cost ? b : a));
+  return { hold: best.p.at(best.x), cost: best.cost };
 }
 
 /** A hold part of the way from one to another. */

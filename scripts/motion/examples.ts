@@ -184,9 +184,9 @@ const between = (from: V3, to: V3, k: number) => unit(lerp(from, to, k))!;
 const openBy = (deg: number, up: number): V3 => [Math.cos((deg * Math.PI) / 180), up, -Math.sin((deg * Math.PI) / 180)];
 
 /**
- * The front-foot body at a time: the owner's own stride, the front foot 14 cm further and on the ball's line, the shoulders
- * more side-on, everything still before the ball comes. How far across the head and the chest are is what one side-on
- * camera guesses: they are brought over the front foot.
+ * The front-foot body at a time: the owner's own stride, the front foot 14 cm further and across to the ball's line, so
+ * bat and pad come together, the shoulders more side-on, everything still before the ball comes. How far across the
+ * head and the chest are is what one side-on camera guesses: they are brought over the front foot.
  */
 function strideTo(ball: number): (t: number) => Body {
   const start = bodyOf(filmed(CLIP.still));
@@ -195,13 +195,13 @@ function strideTo(ball: number): (t: number) => Body {
   return (t) => {
     const b = bodyOf(filmed(through(clip, t)));
     const k = ramp(t, ball - 0.52, ball - 0.16);
-    const chest = add(chestOf(b), cm(-5 * k, 0, -15 * k));
+    const chest = add(chestOf(b), cm(-5 * k, 0, -17 * k));
     const hips = add(b.hips, cm(3.5 * k, 0, 0));
     // The back foot turns on its toe and stays on its spot; how far it seems to slide toward the camera is a guess too.
     const slid = add(b.ankle.back, b.toe.back)[2] - spot;
     return onLegs({
-      ...b, hips, trunk: unit(sub(chest, hips))!, shoulders: between(b.shoulders, openBy(40, 0.12), k),
-      ankle: { back: sub(b.ankle.back, [0, 0, slid]), front: add(b.ankle.front, cm(13.8 * k, 0, 5 * k)) },
+      ...b, hips, trunk: unit(sub(chest, hips))!, shoulders: between(b.shoulders, openBy(36, 0.12), k),
+      ankle: { back: sub(b.ankle.back, [0, 0, slid]), front: add(b.ankle.front, cm(13.8 * k, 0, 12 * k)) },
     });
   };
 }
@@ -213,8 +213,9 @@ export function frontFoot(ball = BALL, seconds = SECONDS): Example {
   const lean = (32 * Math.PI) / 180;
   return played("front_foot_defence", ball, seconds, (t) => {
     const own = handsOf(filmed(through(clip, t)));
-    // Straight by the time it meets the ball: how far a bat leans across is what one side-on camera shows least.
-    const met: Hands = { ...own, at: add(own.at, cm(-2.5, -4, 7.5)), dir: [-Math.sin(lean), -Math.cos(lean), 0.05], face: [0.95, -0.28, 0.15] };
+    // Straight, and beside the front pad with no way through between them, by the time it meets the ball: how far across
+    // the hands are and how a bat leans that way is what one side-on camera shows least.
+    const met: Hands = { ...own, at: add(own.at, cm(-2.5, -4, -5.5)), dir: [-Math.sin(lean), -Math.cos(lean), 0.03], face: [0.95, -0.28, 0.15] };
     return { body: body(t), hands: blend(own, met, ramp(t, ball - 0.32, ball - 0.03)) };
   });
 }

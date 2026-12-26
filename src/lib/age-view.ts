@@ -19,6 +19,9 @@ export const AGE_VIEWS: ReadonlyArray<{ id: AgeView; label: string }> = [
 
 export const ageView = (age: AgeBand | null): AgeView => (age === "u13" ? "child" : age === "adult" || age === "masters" ? "adult" : "teen");
 
+/** Whose body the batter is drawn with when no report says who it is for: a grown player's, unless the batter said they are younger. */
+export const drawnAs = (age: AgeBand | null): AgeView => (age ? ageView(age) : "adult");
+
 /** The words that go with a view: always the plainest for under 13; the level the batter chose decides them for everyone else. */
 export const readingFor = (view: AgeView, level: AnalysisLevel | null | undefined): ReadingLevel => readingLevel(view === "child" ? "u13" : view === "adult" ? "adult" : null, level);
 

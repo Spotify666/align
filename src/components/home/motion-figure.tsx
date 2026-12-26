@@ -1,32 +1,28 @@
 "use client";
-// A real front-foot defence, played on Aline's mannequin: the owner's own side-on clip, traced frame
-// by frame (scripts/trace/rig.py), fitted to the one rig every figure uses (src/lib/motion: every
-// bone one length, the hands on the bat's grip, the planted feet held, the frames between tracked
-// ones solved too), at half speed. The orange line joins the head, front shoulder, front knee and
-// front toe, the line Aline reads; the moments and their cues come from the shot's own file
-// (public/motion/shots), and light up exactly at the take's events. Pressing one stops there.
-//
-// The clip was filmed by one camera, so its depth is an estimate: it plays from where that camera
-// stood, never turned round (src/lib/motion/view.ts, `canOrbit`), and says so.
+// A real front-foot defence, played by Aline's batter at half speed: the owner's own side-on clip, traced frame by
+// frame and fitted to one body beforehand (lib/motion/moving.ts). The orange line joins the head, front
+// shoulder, front knee and front toe, the line Aline reads; the moments light up as the shot comes to them,
+// and pressing one stops there. One camera filmed it, so it plays from where that camera stood, and says so.
 //
 // Like the landing's batter: a still first (contact), and the movement only while on screen, in a
 // visible tab and with motion allowed; it stops on contact after three plays and plays again on a tap.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Hold } from "@/components/common/hold";
 import { MomentLine } from "@/components/common/moment-line";
-import { AnswerLines, type AnswerLine } from "@/components/report/answer";
-import { createMannequinScene, type MannequinScene } from "@/components/model/mannequin-view";
 import { Play } from "@/components/icons";
-import { fitTake, phaseAt, poseAt, type Fitted } from "@/lib/motion/fit";
-import { cameraFor, HOME_FRAME, loadTake, toScreen, VIEW_YAW } from "@/lib/motion/view";
+import { AnswerLines, type AnswerLine } from "@/components/report/answer";
+import { drawnAs, type AgeView } from "@/lib/age-view";
+import { FILMED, HOME_VIEW as camera } from "@/lib/motion/moving";
+import { toScreen } from "@/lib/motion/view";
+import { loadProfile } from "@/lib/store";
 
-const { W, H, groundY: GROUND } = HOME_FRAME;
+const BatterView = dynamic(() => import("@/components/model/batter-view").then((m) => m.BatterView), { ssr: false });
+const noSubscribe = () => () => {};
+
 const SPEED = 0.5; // half speed: the movement is quick
 const PLAYS = 3;
-/** The moments of the shot before its file has arrived: the same three, so the points are there from the start. */
-const EVENTS = [{ id: "backlift_top", label: "Top of the backlift" }, { id: "foot_down", label: "Foot down" }, { id: "contact", label: "Contact" }];
-const TAKE = "real-ffd-side";
 /** What Aline read on this clip, in the words a report uses. */
 const READ: AnswerLine[] = [
   { kind: "good", text: "The front knee bent." },
@@ -35,76 +31,49 @@ const READ: AnswerLine[] = [
 ];
 /** Shorter names for the three moments, to sit under their points on a phone. */
 const SHORT: Record<string, string> = { "Top of the backlift": "Backlift" };
-const camera = cameraFor({ ...HOME_FRAME, yaw: VIEW_YAW.source, pitch: 0 });
+const { moments, from, to } = FILMED;
+const contact = moments[moments.length - 1]!.t;
 
 export function MotionFigure({ children }: { children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<Fitted | null>(null);
-  /** Where the shot has got to while it plays; it rests on contact. */
-  const [playing, setTime] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
+  /** Near the screen: only then is he fetched. */
+  const [near, setNear] = useState(false);
+  const [drawn, setDrawn] = useState<boolean | null>(null);
   const [plays, setPlays] = useState(0);
+  /** Where the shot has got to while it plays; it rests on contact. */
+  const [playing, setTime] = useState(contact);
   /** The moment the batter is stopped on, or null while the shot plays. */
   const [held, setHeld] = useState<number | null>(null);
-  const scene = useRef<MannequinScene | null>(null);
+  const who = useSyncExternalStore(noSubscribe, () => drawnAs(loadProfile().ageBand), () => "adult" as AgeView);
+  const time = held === null ? playing : moments[held]!.t;
+  const pose = useMemo(() => FILMED.poseAt(time), [time]);
 
-  // Fetch and fit the take once the panel is near the screen.
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
     const io = new IntersectionObserver((es) => {
       if (!es.some((e) => e.isIntersecting)) return;
       io.disconnect();
-      loadTake(TAKE)
-        .then(({ take, shot }) => {
-          setFit(fitTake(take, shot));
-          setTime(take.events.contact!);
-        })
-        .catch(() => setFailed(true));
+      setNear(true);
     }, { rootMargin: "200px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
-  const contact = fit ? fit.take.events.contact! : 0;
-  /** The time the figure shows: the held moment's, or where the shot has got to. */
-  const time = fit && held !== null ? fit.take.events[fit.shot.events[held]!.id]! : playing;
-
-  // The 3D scene, once, resting on contact. The figure is drawn from `time` (below), in the same
-  // paint as the line over it.
-  useEffect(() => {
-    const el = box.current;
-    if (!el || !fit) return;
-    const s = createMannequinScene(el);
-    if (!s) {
-      setFailed(true);
-      return;
-    }
-    scene.current = s;
-    s.draw(poseAt(fit, contact).pose, camera);
-    return () => {
-      s.dispose();
-      scene.current = null;
-    };
-  }, [fit, contact]);
-
   // The movement: only while on screen, in a visible tab, with motion allowed and no moment held.
   useEffect(() => {
-    const el = box.current;
-    if (!el || !fit || failed || held !== null || plays >= PLAYS) return;
+    const el = wrap.current;
+    if (!el || !drawn || held !== null || plays >= PLAYS) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t0 = fit.times[0]!;
-    const end = fit.times[fit.times.length - 1]!;
     let raf = 0;
     let visible = false;
     let start = 0;
     let played = plays;
     const loop = (now: number) => {
       if (!start) start = now;
-      // The take's own clock, slowed: a moment lights up at its event whatever the speed.
-      const t = t0 + ((now - start) / 1000) * SPEED;
-      if (t >= end + 0.4) {
+      // The clip's own clock, slowed: a moment lights up when it comes, whatever the speed.
+      const t = from + ((now - start) / 1000) * SPEED;
+      if (t >= to + 0.4) {
         // A breath at the end, then again; after the last play, rest on contact.
         played += 1;
         if (played >= PLAYS) {
@@ -114,7 +83,7 @@ export function MotionFigure({ children }: { children: ReactNode }) {
         }
         start = now;
       }
-      setTime(Math.min(t, end));
+      setTime(Math.min(t, to));
       if (visible && !document.hidden) raf = requestAnimationFrame(loop);
     };
     const go = () => {
@@ -135,25 +104,13 @@ export function MotionFigure({ children }: { children: ReactNode }) {
       io.disconnect();
       document.removeEventListener("visibilitychange", go);
     };
-  }, [fit, contact, plays, held, failed]);
+  }, [drawn, plays, held]);
 
-  // Figure and line from one time, in one paint. Drawn straight from the animation loop, the
-  // figure ran a frame ahead of the line, and on each restart the line hung beside the batter.
-  useLayoutEffect(() => {
-    if (fit && time !== null) scene.current?.draw(poseAt(fit, time).pose, camera);
-  }, [fit, time]);
-
-  // The line Aline reads, over the figure: head, front shoulder, front knee, front toe.
-  const line = useMemo(() => {
-    if (!fit || time === null) return null;
-    const p = poseAt(fit, time).pose;
-    return [p.head, p.front_shoulder, p.front_knee, p.front_foot].map((q) => toScreen(camera, q));
-  }, [fit, time]);
-  const events = fit?.shot.events ?? EVENTS;
+  // The line Aline reads, over the batter: head, front shoulder, front knee, front toe.
+  const line = [pose.head, pose.front_shoulder, pose.front_knee, pose.front_foot].map((q) => toScreen(camera, q));
   // The moment the shot has reached: the last one whose time has come.
-  const current = fit && time !== null ? events.reduce<number | null>((at, e, i) => (time >= fit.take.events[e.id]! ? i : at), null) : null;
-  const phase = fit && held !== null ? phaseAt(fit.shot, { events: fit.take.events, times: fit.times }, fit.take.events[events[held]!.id]!) : null;
-  const atContact = fit !== null && time !== null && time >= contact;
+  const current = moments.reduce<number | null>((at, m, i) => (time >= m.t - 1e-6 ? i : at), null);
+  const phase = held === null ? null : FILMED.phaseAt(time);
 
   return (
     <>
@@ -162,23 +119,19 @@ export function MotionFigure({ children }: { children: ReactNode }) {
         <AnswerLines lines={READ} className="mt-6 max-lg:hidden" />
       </div>
       <div ref={wrap}>
-        <div className="relative mx-auto w-full max-w-sm" style={{ aspectRatio: `${W} / ${H}` }}>
-          <div ref={box} className="absolute inset-0" aria-hidden />
-          <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-            <line x1={8} y1={GROUND} x2={W - 8} y2={GROUND} stroke="var(--line-strong)" strokeWidth={1.2} />
-            {line && (
-              <>
-                <polyline points={line.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} fill="none" stroke="var(--brand)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" opacity={atContact ? 1 : 0.55} />
-                {line.map(([x, y], i) => (
-                  <circle key={i} cx={x} cy={y} r={3.5} fill="var(--brand)" />
-                ))}
-              </>
-            )}
+        <div className="relative mx-auto w-full max-w-sm" style={{ aspectRatio: `${camera.W} / ${camera.H}` }}>
+          {near && <BatterView pose={pose} camera={camera} who={who} onReady={setDrawn} />}
+          <svg viewBox={`0 0 ${camera.W} ${camera.H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+            <line x1={8} y1={camera.groundY} x2={camera.W - 8} y2={camera.groundY} stroke="var(--line-strong)" strokeWidth={1.2} />
+            <polyline points={line.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} fill="none" stroke="var(--brand)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" opacity={time >= contact - 1e-6 ? 1 : 0.55} />
+            {line.map(([x, y], i) => (
+              <circle key={i} cx={x} cy={y} r={3.5} fill="var(--brand)" />
+            ))}
           </svg>
-          {failed && <p className="absolute inset-0 grid place-items-center text-sm text-fg-muted">The figure couldn&apos;t be drawn on this device.</p>}
+          {drawn === false && <p className="absolute inset-x-0 bottom-0 text-center text-sm text-fg-muted">This device can&apos;t draw the batter.</p>}
         </div>
         <MomentLine
-          moments={events.map((e) => SHORT[e.label] ?? e.label)}
+          moments={moments.map((m) => SHORT[m.label] ?? m.label)}
           current={current}
           held={held}
           onPick={(i) => {

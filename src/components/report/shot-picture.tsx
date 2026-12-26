@@ -4,17 +4,18 @@
 // two are framed alike (lib/batter-track.ts), so what looks different is the batter. Drawn by
 // shot-stage.ts, like every other picture of a shot.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { JOINT_LABEL } from "@/engine/pose-model";
 import type { AnalysisPayload, CaptureObservation } from "@/engine/types";
 import { SHOWN, type AgeView, type Shown } from "@/lib/age-view";
 import { framedAlike, type BatterTrack, type Standing, type View } from "@/lib/batter-track";
+import type { Camera } from "@/lib/motion/view";
 import type { ShotMark } from "@/lib/shot-mark";
 import { textbookShot } from "@/lib/textbook";
-import type { Camera } from "../model/mannequin-view";
 import { batterPainter, type Paint } from "./batter-painter";
 import { sameMoment } from "./moments";
 import { drawShot } from "./shot-stage";
+import { DrawnAs } from "./use-age-view";
 
 /** The shape of a still (width over height): a batter standing up. */
 const SHAPE = 0.8;
@@ -28,6 +29,7 @@ const PAPER_DOTS = 720;
 export function useParts(src: string | null | undefined, light = false): { picture: { image: HTMLImageElement; w: number; h: number } | null; paint: Paint | null | undefined; ready: boolean } {
   const [kept, setKept] = useState<{ src: string; image: HTMLImageElement | null } | null>(null);
   const [paint, setPaint] = useState<Paint | null | undefined>(undefined);
+  const who = useContext(DrawnAs);
   useEffect(() => {
     if (!src) return;
     let live = true;
@@ -42,9 +44,9 @@ export function useParts(src: string | null | undefined, light = false): { pictu
   useEffect(() => {
     if (!figure) return;
     let live = true;
-    void batterPainter(light).then((x) => live && setPaint(() => x));
+    void batterPainter(who, light).then((x) => live && setPaint(() => x));
     return () => void (live = false);
-  }, [figure, light]);
+  }, [figure, light, who]);
   const image = loaded?.image;
   return { picture: image ? { image, w: image.naturalWidth, h: image.naturalHeight } : null, paint, ready: !!image || (figure && paint !== undefined) };
 }

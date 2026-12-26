@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MOMENTS, type ModelAngles, type PoseModel } from "@/engine/pose-model";
 import type { Handedness, TargetShot } from "@/engine/types";
-import { chooseModel, chosenModelId, importModel, listModels, newModel, saveModel } from "@/lib/pose-models";
+import { chooseModel, chosenModelId, listModels, saveModel } from "@/lib/pose-models";
+import { importModel, newModel } from "@/lib/pose-starters";
 import { SHOT_NAME } from "@/lib/shot-words";
 import { loadProfile } from "@/lib/store";
 import { Fold } from "../common/fold";
@@ -76,7 +77,7 @@ export function ModelsPage() {
             <span className="text-sm font-semibold">Name</span>
             <input className="field mt-1.5" value={name} maxLength={80} placeholder={usual} onChange={(e) => setName(e.target.value)} />
           </label>
-          <p className="text-fg-muted">It starts from a real batter at contact, for you to move.</p>
+          <p className="text-fg-muted">It starts from a real batter's movement at contact, for you to move.</p>
           <div className="flex flex-wrap gap-3">
             <button className="btn btn-primary btn-lg">Start placing joints</button>
             <button type="button" className="btn btn-ghost btn-lg" onClick={() => setMode("list")}>Cancel</button>

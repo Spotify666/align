@@ -1,38 +1,55 @@
-// The batter in kit, painted into any picture of a report: one drawing engine shared by every picture
-// on the page (a phone allows only a few), fetched the first time a picture needs it. A clip that is
-// still open, or a kept picture, never fetches it.
+// The batter, painted into any picture of a report: one drawing engine shared by every picture on the page (a
+// phone allows only a few), and the batter's file, both fetched the first time a picture needs them. A clip that
+// is still open, or a kept picture, never fetches them.
 
-import type { Camera, MannequinScene } from "@/components/model/mannequin-view";
+import type { BatterScene } from "@/components/model/batter-scene";
 import type { Pose } from "@/engine/pose-model";
+import type { AgeView } from "@/lib/age-view";
+import type { Camera } from "@/lib/motion/view";
 
-/** Paints the batter over what a canvas already holds, `camera.W` by `camera.H` in the canvas's own units: the whole batter, or only their outline. */
+/** Paints the batter over what a canvas already holds, `camera.W` by `camera.H` in the canvas's own units: the whole batter with the shadow under them, or only their outline. */
 export type Paint = (ctx: CanvasRenderingContext2D, pose: Pose, camera: Camera, outline?: boolean) => void;
 
-const made: { light?: Promise<Paint | null>; dark?: Promise<Paint | null> } = {};
+interface Made {
+  who: AgeView;
+  paint: Promise<Paint | null>;
+  scene: BatterScene | null;
+}
+const made: { light?: Made; dark?: Made } = {};
 
-/** Null where the device can't draw it; the picture then shows the body's points instead. */
-export function batterPainter(light = false): Promise<Paint | null> {
+/** `who`: whose body it is drawn with. Null where the device can't draw it; the picture then shows the body's points instead. */
+export function batterPainter(who: AgeView, light = false): Promise<Paint | null> {
   const key = light ? "light" : "dark";
-  return (made[key] ??= import("@/components/model/mannequin-view")
-    .then(({ createMannequinScene }) => {
-      const scene = createMannequinScene(null, light);
+  const before = made[key];
+  if (before?.who === who) return before.paint;
+  before?.scene?.dispose(); // one of each at a time
+  const mine: Made = { who, scene: null, paint: Promise.resolve(null) };
+  const forget = () => {
+    if (made[key] === mine) delete made[key];
+  };
+  mine.paint = import("@/components/model/batter-scene")
+    .then(async ({ createBatterScene }) => {
+      if (made[key] !== mine) return null;
+      const scene = (mine.scene = createBatterScene(null, { light, who }));
       // A phone may take the graphics away from a page left open: the next picture starts again.
-      scene?.canvas.addEventListener("webglcontextlost", () => delete made[key], { once: true });
-      return scene && paintWith(scene, light);
+      scene?.canvas.addEventListener("webglcontextlost", forget, { once: true });
+      return scene && (await scene.ready) ? paintWith(scene, light) : null;
     })
     .catch(() => {
-      delete made[key];
+      forget(); // asked for again next time
       return null;
-    }));
+    });
+  made[key] = mine;
+  return mine.paint;
 }
 
-function paintWith(scene: MannequinScene, light: boolean): Paint {
+function paintWith(scene: BatterScene, light: boolean): Paint {
   const sheets = { ink: null as HTMLCanvasElement | null, edge: null as HTMLCanvasElement | null, rim: null as HTMLCanvasElement | null };
   return (ctx, pose, camera, outline = false) => {
-    scene.draw(pose, camera);
     const { W, H } = camera;
     const figure = scene.canvas;
     if (outline) {
+      if (!scene.draw(pose, camera, null, false)) return;
       // Only the edge of this batter, chalk with a dark line outside it, so it reads over the other one's whites and on a dark page.
       const rim = (sheets.rim ??= document.createElement("canvas"));
       const to = rim.getContext("2d");
@@ -48,7 +65,8 @@ function paintWith(scene: MannequinScene, light: boolean): Paint {
       return;
     }
     // White kit on white paper: a thin line of ink round the whole batter keeps their shape.
-    const ink = light && filled((sheets.ink ??= document.createElement("canvas")), figure, "#4a463e");
+    const ink = light && scene.draw(pose, camera, null, false) && filled((sheets.ink ??= document.createElement("canvas")), figure, "#4a463e");
+    if (!scene.draw(pose, camera)) return;
     if (ink) around(ctx, ink, 0.9, W, H);
     ctx.drawImage(figure, 0, 0, W, H);
   };

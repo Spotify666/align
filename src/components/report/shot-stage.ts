@@ -14,11 +14,10 @@ import { semanticToJoint, type SemanticJoint } from "@/engine/scene";
 import { J, type CaptureObservation, type ImgPoint } from "@/engine/types";
 import type { Shown } from "@/lib/age-view";
 import { asFilmed, poseAt, standsAt, turnedTo, type BatterTrack, type View } from "@/lib/batter-track";
-import { headCentre } from "@/lib/mannequin";
-import { toScreen } from "@/lib/motion/view";
+import { headMiddle } from "@/lib/batter-rig";
+import { toScreen, type Camera } from "@/lib/motion/view";
 import type { ShotMark, Spot } from "@/lib/shot-mark";
 import { drawPart, handOnBat, SEEN_MIN, SURE_MIN } from "@/lib/viz";
-import type { Camera } from "../model/mannequin-view";
 import type { Paint } from "./batter-painter";
 
 export interface ShotDrawing {
@@ -112,7 +111,7 @@ export function drawShot(ctx: CanvasRenderingContext2D, d: ShotDrawing): void {
     return p?.bat_handle && p.bat_toe ? [inSpace(p.bat_handle), inSpace(p.bat_toe)] : null;
   };
   /** Pixels to a body height, here. */
-  const scale = camera.scale * (picture && !d.camera ? (track.tall[frame] ?? track.picture.tall) / track.picture.tall : 1);
+  const scale = camera.scale * (picture && !d.camera ? (track.inPicture[frame]?.tall ?? track.picture.tall) / track.picture.tall : 1);
 
   // The batter.
   if (!picture) {
@@ -148,7 +147,7 @@ export function drawShot(ctx: CanvasRenderingContext2D, d: ShotDrawing): void {
       const q = place(s);
       if (s !== "head" || !q || !pose) return q;
       // The tracked point is the nose: the ring goes round the head.
-      const [n, c] = [toScreen(camera, pose.head), toScreen(camera, headCentre(pose))];
+      const [n, c] = [toScreen(camera, pose.head), toScreen(camera, headMiddle(pose))];
       const k = scale / camera.scale;
       return [q[0] + (c[0] - n[0]) * k, q[1] + (c[1] - n[1]) * k, q[2]];
     });

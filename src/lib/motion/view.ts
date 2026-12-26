@@ -1,27 +1,23 @@
-// Where a played motion is seen from, for every screen that plays one (the home page's batter, the
-// motion inspector): the camera the take was filmed from, side-on, from the bowler's end, or turned
-// anywhere round the batter. A turn away from the filmed camera is offered only when the take saw
-// depth (two or more calibrated cameras, or measured depth): with one camera its depth is an
-// estimate, and turning round it would show more than was seen (`canOrbit`).
+// Where a batter is seen from, for every screen that draws one: a camera turned any way round them, and where it
+// puts a point. The 3D drawing (components/model/batter-scene.ts) and whatever is drawn over it use the same one.
 
-import type { Camera } from "@/components/model/mannequin-view";
+import type { Pose } from "@/engine/pose-model";
 import type { V3 } from "@/engine/rig";
-import type { Fitted } from "./fit";
-import { SHOT_SCHEMA, TAKE_SCHEMA, type Shot, type Take } from "./types";
 
-export const VIEWS = [
-  { id: "source", label: "Filmed camera" },
-  { id: "side", label: "Side-on" },
-  { id: "end", label: "Bowler's end" },
-  { id: "orbit", label: "Turn round" },
-] as const;
-export type ViewId = (typeof VIEWS)[number]["id"];
-
-/** Whether a fit may be turned round: only when its depth was seen, not estimated. */
-export const canOrbit = (fit: Pick<Fitted, "depth">) => fit.depth !== "estimated";
-
-/** The yaw (degrees) of each fixed view; the filmed camera of a one-camera take is side-on here. */
-export const VIEW_YAW: Record<Exclude<ViewId, "orbit">, number> = { source: 0, side: 0, end: 90 };
+export interface Camera {
+  /** viewBox width and height, the scale (viewBox units per body height) and the ground's y. */
+  W: number;
+  H: number;
+  scale: number;
+  groundY: number;
+  right: V3;
+  up: V3;
+  toward: V3;
+  /** The point (forward, across) kept in the middle of the picture. */
+  centre: readonly [number, number];
+  /** -1 for a left-hander: the picture is seen from their own off side (nothing is mirrored in the pose). */
+  flip: number;
+}
 
 /**
  * A camera turned `yaw` degrees round the batter from side-on (0: from the off side; 90: from the
@@ -37,8 +33,6 @@ export function cameraFor(o: { W: number; H: number; scale: number; groundY: num
     toward: [Math.cos(p) * Math.sin(t), Math.sin(p), Math.cos(p) * Math.cos(t)],
   };
 }
-/** The home page's picture (viewBox units), framed on the whole movement: the bat's toe in the stance to the gloves at contact. */
-export const HOME_FRAME = { W: 360, H: 380, scale: 305, groundY: 350, centre: [-0.116, 0] } as const;
 /** A point of the pose on the picture (viewBox units), as the 3D drawing places it. */
 export function toScreen(c: Camera, p: V3): readonly [number, number] {
   const q: V3 = [p[0] - c.centre[0], p[1], p[2] - c.centre[1]];
@@ -46,11 +40,31 @@ export function toScreen(c: Camera, p: V3): readonly [number, number] {
   return [c.W / 2 + dot(q, c.right) * c.scale * c.flip, c.groundY - dot(q, c.up) * c.scale];
 }
 
-/** Fetches a take and its shot file (public/motion), checking they are what they say. */
-export async function loadTake(id: string): Promise<{ take: Take; shot: Shot }> {
-  const take = (await (await fetch(`/motion/takes/${encodeURIComponent(id)}.json`)).json()) as Take;
-  if (take.schema !== TAKE_SCHEMA) throw new Error("not a take");
-  const shot = (await (await fetch(`/motion/shots/${encodeURIComponent(take.shot)}.json`)).json()) as Shot;
-  if (shot.schema !== SHOT_SCHEMA) throw new Error("not a shot");
-  return { take, shot };
+/** Room kept round a movement, body heights: a helmet's top above the nose, a glove, a shoe, the blade's own width. */
+const ROOM = { nose: 0.14, top: 0.05, side: 0.06, bottom: 0.07 } as const;
+/**
+ * The size, the ground and the middle that keep a whole movement in a picture, so nothing is cut off and nobody shifts
+ * or grows as it plays: seen from `yaw`, or (null) from wherever round the batter it is turned to.
+ */
+export function framing(poses: readonly Pose[], size: { W: number; H: number }, yaw: number | null): { scale: number; groundY: number; centre: readonly [number, number] } {
+  const points = poses.flatMap((p) => Object.entries(p).flatMap(([part, q]) => (part === "bat_face" || !q ? [] : [q as V3])));
+  const spread = (at: (p: V3) => number) => {
+    const xs = points.map(at);
+    const [lo, hi] = [xs.reduce((a, b) => Math.min(a, b)), xs.reduce((a, b) => Math.max(a, b))];
+    return { middle: (lo + hi) / 2, half: (hi - lo) / 2 };
+  };
+  let centre: readonly [number, number];
+  let half: number;
+  if (yaw === null) {
+    centre = [spread((p) => p[0]).middle, spread((p) => p[2]).middle];
+    half = points.reduce((a, p) => Math.max(a, Math.hypot(p[0] - centre[0], p[2] - centre[1])), 0);
+  } else {
+    const { right } = cameraFor({ ...size, scale: 1, groundY: 0, yaw, pitch: 0, centre: [0, 0] });
+    const across = spread((p) => p[0] * right[0] + p[2] * right[2]);
+    centre = [right[0] * across.middle, right[2] * across.middle];
+    half = across.half;
+  }
+  const tall = Math.max(points.reduce((a, p) => Math.max(a, p[1]), 0) + ROOM.top, poses.reduce((a, p) => Math.max(a, p.head[1]), 0) + ROOM.nose) + ROOM.bottom;
+  const scale = Math.min(size.W / 2 / (half + ROOM.side), size.H / tall);
+  return { scale, centre, groundY: size.H - (size.H - tall * scale) / 2 - ROOM.bottom * scale };
 }

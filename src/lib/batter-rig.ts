@@ -115,6 +115,14 @@ export function bonesMovedBy(handle: Handle | null, flip: number): Set<string> {
   return new Set((moved[part] ?? []).map((b) => `${b}.${side}`));
 }
 
+/** Which way a head faces that isn't looking at anything known: down the pitch, and a little the way it is held out from the neck. */
+const facing = (fromNape: V3): V3 => {
+  const flatly = Math.hypot(fromNape[0], fromNape[2]) || 1;
+  return unit([0.8 + (0.2 * fromNape[0]) / flatly, 0, (0.2 * fromNape[2]) / flatly])!;
+};
+/** The middle of the head: a pose has the nose. */
+export const headMiddle = (p: Pose): V3 => add(sub(p.head, mul(facing(sub(p.head, mid(p.front_shoulder, p.back_shoulder))), 0.058)), [0, 0.022, 0]);
+
 /** Where the batter is looking, when that is known (the ball); else worked out from how they stand. */
 export interface Looks {
   at?: V3 | null;
@@ -195,7 +203,7 @@ export function poseBones(pose: Pose, rest: Rest, flip: 1 | -1 | number, looks: 
   const nose = w(pose.head);
   const nape = gone("spine1", r("neck1"));
   const toNose = sub(nose, nape);
-  const ahead = unit([0.8 + 0.2 * (toNose[0] / (Math.hypot(toNose[0], toNose[2]) || 1)), 0, 0.2 * (toNose[2] / (Math.hypot(toNose[0], toNose[2]) || 1))])!;
+  const ahead = facing(toNose);
   const target = looks.at ? w(looks.at) : null;
   const seen = target && target[0] > nose[0] - 0.1 && distance(target, nose) > 0.25 ? unit(sub(target, nose)) : null;
   const heading = seen ? (unit([seen[0] + 0.35 * ahead[0], 0, seen[2] + 0.35 * ahead[2]]) ?? ahead) : ahead;

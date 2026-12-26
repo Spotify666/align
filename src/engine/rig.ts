@@ -509,17 +509,30 @@ export function footAt(seen: SeenFoot, shape: FootShape, foot: FootWay): SeenFoo
  * picture is one turned toward the camera or away, on the side the guess says; it is never a short foot.
  */
 export function footWay(seen: SeenFoot, shape: FootShape, sight: V3 | null, from: FootWay | null = null): FootWay {
-  const turned = ([yaw, pitch, roll]: readonly number[]): FootWay => ({ way: [Math.cos(pitch!) * Math.cos(yaw!), Math.sin(pitch!), Math.cos(pitch!) * Math.sin(yaw!)], roll: roll! });
-  const off = (x: readonly number[]) => {
-    const foot = turned(x);
-    const p = footAt(seen, shape, foot);
-    const over = rotate(unit(perpTo([0, 1, 0], foot.way)) ?? [0, 1, 0], foot.way, foot.roll);
-    let sum = (ROLL.cost * foot.roll) ** 2;
-    for (const d of [sub(p.ankle, seen.ankle), sub(add(p.heel, mul(over, shape.heelMark)), seen.heel), sub(p.toe, seen.toe)]) {
-      const deep = sight ? dot(d, sight) : 0;
-      sum += dot(d, d) - deep * deep * (1 - GUESSED * GUESSED);
-    }
-    return Math.abs(foot.roll) > ROLL.most ? Infinity : sum;
+  // The three marks from their own middle: where the foot is falls out, so only its turn is looked for. Plain numbers, not
+  // points: this runs a few hundred times for each foot in each frame of a clip, on a phone.
+  const middle = mul(add(add(seen.ankle, seen.heel), seen.toe), 1 / 3);
+  const [[ax, ay, az], [hx, hy, hz], [tx, ty, tz]] = [sub(seen.ankle, middle), sub(seen.heel, middle), sub(seen.toe, middle)];
+  const [along, up] = [(shape.ankle[0] + shape.sole) / 3, (shape.ankle[1] + shape.heelMark) / 3];
+  const [a1, a2, h2, t1] = [shape.ankle[0] - along, shape.ankle[1] - up, shape.heelMark - up, shape.sole - along];
+  const [sx, sy, sz] = sight ?? [0, 0, 0];
+  const less = 1 - GUESSED * GUESSED;
+  const off = (yaw: number, pitch: number, roll: number) => {
+    if (Math.abs(roll) > ROLL.most) return Infinity;
+    const [cy, siny, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
+    // Along the foot, and up from its sole.
+    const wx = cp * cy, wy = sp, wz = cp * siny;
+    const f = cp < 0 ? -1 : 1;
+    const ox = f * (-sp * cy * cr - siny * sr), oy = f * cp * cr, oz = f * (-sp * siny * cr + cy * sr);
+    let sum = (ROLL.cost * roll) ** 2;
+    const one = (x: number, y: number, z: number) => {
+      const deep = x * sx + y * sy + z * sz;
+      sum += x * x + y * y + z * z - deep * deep * less;
+    };
+    one(wx * a1 + ox * a2 - ax, wy * a1 + oy * a2 - ay, wz * a1 + oz * a2 - az);
+    one(-wx * along + ox * h2 - hx, -wy * along + oy * h2 - hy, -wz * along + oz * h2 - hz);
+    one(wx * t1 - ox * up - tx, wy * t1 - oy * up - ty, wz * t1 - oz * up - tz);
+    return sum;
   };
   const guess = unit(sub(seen.toe, sub(seen.heel, [0, shape.heelMark, 0]))) ?? [1, 0, 0];
   const starts: FootWay[] = [{ way: guess, roll: 0 }];
@@ -529,23 +542,23 @@ export function footWay(seen: SeenFoot, shape: FootShape, sight: V3 | null, from
     starts.push({ way: add(flat, mul(sight, rest)), roll: 0 }, { way: add(flat, mul(sight, -rest)), roll: 0 });
   }
   if (from) starts.push(from);
-  let best = { x: [0, 0, 0], off: Infinity };
+  let best = [0, 0, 0, Infinity];
   for (const { way, roll } of starts) {
-    let x = [Math.atan2(way[2], way[0]), Math.asin(Math.max(-1, Math.min(1, way[1]))), roll];
-    let now = off(x);
+    let [yaw, pitch, turn] = [Math.atan2(way[2], way[0]), Math.asin(Math.max(-1, Math.min(1, way[1]))), roll];
+    let now = off(yaw, pitch, turn);
     for (let step = 0.3; step > 0.004; step /= 2) {
       for (let moved = true; moved; ) {
         moved = false;
-        for (const k of [0, 1, 2]) {
-          for (const d of [step, -step]) {
-            const next = x.map((v, i) => (i === k ? v + d : v));
-            const o = off(next);
-            if (o < now - 1e-12) [x, now, moved] = [next, o, true];
-          }
+        for (let k = 0; k < 6; k++) {
+          const d = k % 2 ? -step : step;
+          const [y, p, r] = [k < 2 ? yaw + d : yaw, k > 1 && k < 4 ? pitch + d : pitch, k > 3 ? turn + d : turn];
+          const o = off(y, p, r);
+          if (o < now - 1e-12) [yaw, pitch, turn, now, moved] = [y, p, r, o, true];
         }
       }
     }
-    if (now < best.off) best = { x, off: now };
+    if (now < best[3]!) best = [yaw, pitch, turn, now];
   }
-  return turned(best.x);
+  const [yaw, pitch, roll] = best as [number, number, number, number];
+  return { way: [Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw)], roll };
 }
