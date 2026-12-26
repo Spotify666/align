@@ -15,6 +15,8 @@ change that answers a new ask, so the next session starts from the same page.
 - **Whole films through the app** (28, each with a known answer; engine 0.9.3, docs/12): no wrong answer. Two faults fixed: a "camera
   cut" that wasn't there threw away half of some clips, and leaning over the ball read as turning round, so good side-on defences
   weren't confirmed. Both hands are now, from the side.
+- **Wrong advice, fixed** (engine 0.9.4): most good side-on defences were told "your front foot landed late" when it hadn't. The
+  advice is now checked against what the filmed batter really did, not only the shot's name.
 - Next: the other flows (photos, two videos, the report's sections); then the two phones; the
   illustrations after that.
 

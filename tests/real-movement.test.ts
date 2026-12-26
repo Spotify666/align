@@ -62,6 +62,37 @@ describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
       expect(p.analysis_status, `${handedness}: ${p.status_reason}`).toBe("valid");
     }
   });
+  // After the front foot has landed the tracker can misread it for a frame, or take one leg for the other: the foot then
+  // "landed" at the misread frame, and the batter was told to land it sooner.
+  it("a front foot misread for a frame after it has landed has not landed late", () => {
+    const { played, ball } = exampleShot("front_foot_defence");
+    const legs = ["knee", "ankle", "heel", "foot"] as const;
+    for (const handedness of ["right", "left"] as const) for (const fps of [30, 60]) {
+      const obs = generate({ id: "m", label: "m", seed: 3, fps, durationS: 2, statureM: 1.75, handedness, view: "side_on", played, script: { ...ffdScript(), ball }, withBat: false, withBall: false });
+      const read = (body: typeof obs.body) => {
+        const p = analyze({ ...obs, body }, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" });
+        const of = (id: string) => p.metrics.find((m) => m.id === id)?.value;
+        return { status: p.analysis_status, landed: obs.t[p.line!.arrivals!.foot.frame!]!, spread: of("sync_spread"), stride: of("stride_length"), knee: of("line_knee") };
+      };
+      const [front, back] = handedness === "right" ? ["left", "right"] as const : ["right", "left"] as const;
+      const at = obs.t.findIndex((t) => t >= 880);
+      const swapped = obs.body.map((b, i) => {
+        if (i !== at && i !== at + 1) return b;
+        const c = [...b];
+        for (const part of legs) [c[J[`${front}_${part}`]], c[J[`${back}_${part}`]]] = [b[J[`${back}_${part}`]]!, b[J[`${front}_${part}`]]!];
+        return c;
+      });
+      const leapt = obs.body.map((b, i) => (i === at ? b.map((p, j) => (p && legs.some((part) => j === J[`${front}_${part}`]) ? ([p[0] - 0.06, p[1] - 0.06, p[2]] as const) : p)) : b));
+      const clean = read(obs.body);
+      for (const [what, body] of [["legs swapped", swapped], ["foot misread", leapt]] as const) {
+        const got = read(body);
+        expect(got.status, what).toBe("valid");
+        expect(Math.abs(got.landed - clean.landed), `${what}, ${handedness}, ${fps}: landed`).toBeLessThanOrEqual(40);
+        expect(got.spread, `${what}, ${handedness}, ${fps}: together`).toBeLessThanOrEqual(150);
+        expect(Math.abs(got.knee! - clean.knee!), `${what}, ${handedness}, ${fps}: line`).toBeLessThan(0.03);
+      }
+    }
+  });
   it("a back-foot defence is accepted every time from the side", () => {
     each((view, fps, marked) => {
       if (view === "side_on") expect(accepted("back_foot_defence", "back_foot_defence", view, fps, marked), `${fps} ${marked}`).toBe(SEEDS);
