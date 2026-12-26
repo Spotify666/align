@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_ORDER, sampleAnalysis } from "@/lib/demo";
-import { ownTitle, shotWords } from "@/lib/shot-words";
+import { calledLeft, ownTitle, shotWords } from "@/lib/shot-words";
 import { AGE_BANDS, type LocalProfile, type StoredAnalysis } from "@/lib/store";
 
 // A saved shot in one line on Home and in the list: short, the thing worth knowing, and never a number.
@@ -24,6 +24,14 @@ describe("a saved shot in a list", () => {
 
   it("says what to fix when there is something to fix", () => {
     expect(shotWords(stored("valid_ffd"), profile("adult", null))).toBe("Get your head over your front foot.");
+  });
+
+  it("never calls someone left-handed who said they bat right-handed", () => {
+    expect(calledLeft("left", "right")).toBe(false);
+    expect(calledLeft("left", "left")).toBe(true);
+    // A sample, or a player's shot read by their coach: nobody here to have said.
+    expect(calledLeft("left", null)).toBe(true);
+    for (const said of ["left", "right", null] as const) expect(calledLeft("right", said)).toBe(false);
   });
 
   it("a name the batter gave is theirs; the shot's own name isn't one", () => {

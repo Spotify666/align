@@ -19,7 +19,7 @@ import type { AnalysisPayload, CaptureObservation, TargetShot } from "@/engine/t
 import { AGE_VIEWS, type AgeView } from "@/lib/age-view";
 import { timeEnd, timeStart } from "@/lib/capture/timing";
 import { forDisplay } from "@/lib/display-text";
-import { SHOT_NAME } from "@/lib/shot-words";
+import { calledLeft, SHOT_NAME } from "@/lib/shot-words";
 import { loadProfile, type StoredAnalysis } from "@/lib/store";
 import { Fold } from "../common/fold";
 import { Pills } from "../common/pills";
@@ -105,6 +105,8 @@ export function ReportView({
   // How many checks are listed first: the level they chose, else a short list under 19 and an adult's after.
   const analysisLevel: AnalysisLevel = useSyncExternalStore(noSubscribe, () => session?.level ?? loadProfile().level ?? (age === "adult" ? levelFromReading(level) : "beginner"), () => "beginner" as AnalysisLevel);
   const focusKey = useSyncExternalStore(noSubscribe, () => (session?.focusAreas ?? loadProfile().focusAreas ?? []).join(","), () => "");
+  // Which way the batter said they bat, when this is their own shot.
+  const said = useSyncExternalStore(noSubscribe, () => (stored.demo || answerHref ? null : loadProfile().handedness), () => null);
   const model = useMemo(() => present(p, analysisLevel, focusKey ? (focusKey.split(",") as FocusArea[]) : []), [p, analysisLevel, focusKey]);
 
   // The other defence the same tracks can be checked as, when this result itself points to it.
@@ -222,12 +224,12 @@ export function ReportView({
             id: "technical" as const,
             name: "Technical details",
             hint: "How sure it is, and every measure",
-            body: () => <TechnicalSection p={p} stored={stored} obs={obs} result={result} baseline={baseline} narrative={narrative} open={technical} onSeek={seek} />,
+            body: () => <TechnicalSection p={p} stored={stored} obs={obs} result={result} baseline={baseline} narrative={narrative} said={said} open={technical} onSeek={seek} />,
           },
         ]),
   ];
 
-  const about = [p.demo ? "Sample" : title, p.handedness === "left" ? "left-handed" : null].filter(Boolean).join(", ");
+  const about = [p.demo ? "Sample" : title, calledLeft(p.handedness, said) ? "left-handed" : null].filter(Boolean).join(", ");
   const drill = !!p.plan && showTraining;
   const seeDrill = <button type="button" className="btn btn-ghost btn-lg" onClick={() => choose("training", "training")}>See the drill</button>;
 

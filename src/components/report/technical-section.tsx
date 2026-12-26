@@ -19,7 +19,7 @@ const ORDER: Metric["domain"][] = ["alignment", "footwork", "head_trunk", "bat_c
 export type TechnicalPart = "sure" | "measures";
 
 export function TechnicalSection({
-  p, stored, obs, result, baseline, narrative, open, onSeek,
+  p, stored, obs, result, baseline, narrative, said = null, open, onSeek,
 }: {
   p: AnalysisPayload;
   stored: AnalysisPayload;
@@ -27,6 +27,8 @@ export function TechnicalSection({
   result: AnalysisResult;
   baseline?: BaselineComparison[];
   narrative?: Report;
+  /** Which way the batter said they bat, when this is their own shot. */
+  said?: "right" | "left" | null;
   /** A part to show straight away ("n more checks" opens the measures). */
   open?: TechnicalPart | null;
   onSeek: (frame: number, metricId?: string) => void;
@@ -37,7 +39,7 @@ export function TechnicalSection({
   return (
     <div className="border-t border-line">
       <Part title="How sure each part is" hint="The recording, the batter, the shot, the measures" start={open === "sure"}>
-        <ResultPanel result={result} payload={p} obs={obs} />
+        <ResultPanel result={result} payload={p} obs={obs} said={said} />
       </Part>
       {measures.length > 0 && (
         <Part id="measures" title="Every measure" hint={`${taken} of ${measures.length} read from this ${photo ? "photo" : "clip"}`} start={open === "measures"}>
