@@ -13,6 +13,7 @@
 //   - an internal link that doesn't answer
 //   - a paragraph of 30 words or more showing when the page opens (keep it short; <Hold> the rest)
 //   - with the browser's letters set twice as large: sideways scroll, or a control off the side
+//   - on the landing and Home, the main button below the first screen, upright or on its side
 // The pages that show what a person has kept are opened twice: empty, and with ten shots and a
 // model on the device (made by the engine's own generator, as each age sees them).
 // The database is never called: pages that draw from it get one sample answer, the same on
@@ -229,6 +230,17 @@ try {
       }
     }
     for (const e of new Set(errors)) problems.push(`${theme} ${path}: ${e}`);
+    await ctx.close();
+  });
+  // The one thing to do, "Check your shot", is on the first screen: upright, on its side, small or large.
+  const first = ["/", "/home"].filter((p) => pages.includes(p)).flatMap((at) => [[320, 568], [390, 844], [568, 320], [844, 390], [820, 1180], [1280, 800]].map(([width, height]) => ({ at, width, height })));
+  await each(first, async ({ at, width, height }) => {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    await ctx.route(/supabase\.co/, database);
+    const page = await ctx.newPage();
+    await page.goto(base + at, { waitUntil: "load", timeout: 60000 }).catch(() => null);
+    const end = await page.locator("main .btn-primary").first().evaluate((e) => e.getBoundingClientRect().bottom).catch(() => Infinity);
+    if (end > height) problems.push(`${at} at ${width} by ${height}: the main button is below the first screen`);
     await ctx.close();
   });
   const ctx = await browser.newContext();

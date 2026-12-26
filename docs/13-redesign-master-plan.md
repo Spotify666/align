@@ -1088,7 +1088,9 @@ a model with one long word for a name (a shot starts out named after its video f
 which pushed the report, its printed page and the list of models sideways, and the camera angle off
 the screen. With large letters the landing's headline and buttons, Home, the back-foot sample and the
 design page ran off the side, and the landing took the layout of a phone on its side. All fixed; a
-coach's page with long names too (tried by hand, not in the check).
+coach's page with long names too (tried by hand, not in the check). The check also asks now that
+"Check your shot" is on the first screen of the landing and Home, upright or on its side. At the usual
+letter size nothing moved: every page at six sizes, 204 pictures, identical to the build before.
 
 **Not verified**: real devices. Engines are not iPhones: an iPhone's camera, share sheet, status bar
 and memory, and a screen reader's speech, were not tried. The load was tried on copies, not on the
