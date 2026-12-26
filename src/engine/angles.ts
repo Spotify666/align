@@ -13,6 +13,9 @@ import { SHOT_DISPLAY } from "./classify";
 import { fixSentence, plainSummary, simpleGood, type AngleLabel, type PlainSummary, type ReadingLevel, type SummaryLine } from "./summary";
 import type { AnalysisPayload, Metric, TargetShot } from "./types";
 
+/** A sentence carried on after a colon: its first letter small, unless it is Aline's name. */
+const midSentence = (v: string) => (v.startsWith("Aline") ? v : v[0]!.toLowerCase() + v.slice(1));
+
 export type AngleFamily = "side" | "end";
 
 /**
@@ -123,7 +126,7 @@ export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: Rea
   const one = (p: AnalysisPayload) => plainSummary(p, { level });
   const said = (p: AnalysisPayload) => {
     const v = one(p).verdict.replace(/\.$/, "");
-    return v[0]!.toLowerCase() + v.slice(1);
+    return midSentence(v);
   };
   const st = [side.analysis_status, end.analysis_status];
   const valid = st.filter((x) => x === "valid").length;
@@ -180,8 +183,8 @@ export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: Rea
     }
     const fs = first(side);
     const fe = first(end);
-    if (fs) lines.push({ kind: "info", text: `From the side: ${fs[0]!.toLowerCase()}${fs.slice(1)}` });
-    if (fe) lines.push({ kind: "info", text: `From the front: ${fe[0]!.toLowerCase()}${fe.slice(1)}` });
+    if (fs) lines.push({ kind: "info", text: `From the side: ${midSentence(fs)}` });
+    if (fe) lines.push({ kind: "info", text: `From the front: ${midSentence(fe)}` });
     lines.push({ kind: "tip", text: "Film from the side, with your whole body in the picture." });
     return { status, shot, side, end, measures: [], summary: { verdict: `Aline can't tell if this is a ${name}.`, tone: "warn", lines: cap(lines), angle } };
   }

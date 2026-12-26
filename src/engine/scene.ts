@@ -110,6 +110,39 @@ export function semanticToJoint(s: SemanticJoint, front: "left" | "right"): Join
   return `${side === "front" ? front : back}_${part}` as Joint;
 }
 
+const LEG = ["knee", "ankle", "heel", "foot"] as const;
+/**
+ * The body with its legs the right way round. For a frame or two the tracker can take the left leg for the right; every
+ * measure of the feet then reads the wrong one. A frame's legs are changed over only when both ankles sit on the other
+ * one's path (the middle of the frames within 100 ms), far from their own: legs that really cross do it over many frames.
+ */
+export function legsSorted(body: ImgPoint[][], aspect: number, fps: number, minConf: number): ImgPoint[][] {
+  const r = Math.max(2, Math.round(0.1 * fps));
+  const [L, R] = [J.left_ankle, J.right_ankle];
+  const seen = (i: number, j: number) => { const p = body[i]?.[j]; return p && p[2] >= minConf ? p : null; };
+  const mid = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
+  const path = (i: number, j: number): [number, number] | null => {
+    const at = Array.from({ length: 2 * r + 1 }, (_, k) => seen(i - r + k, j)).filter((p): p is NonNullable<ImgPoint> => !!p);
+    return at.length > r ? [mid(at.map((p) => p[0] * aspect)), mid(at.map((p) => p[1]))] : null;
+  };
+  const off = (p: NonNullable<ImgPoint>, to: [number, number]) => Math.hypot(p[0] * aspect - to[0], p[1] - to[1]);
+  // Most frames need no path: legs just taken for each other sit nearer the other's place than their own a moment before or after.
+  const near = (i: number, k: number) => {
+    const [l, q, a, b] = [seen(i, L), seen(i, R), seen(k, L), seen(k, R)];
+    return !l || !q || !a || !b || off(l, [a[0] * aspect, a[1]]) + off(q, [b[0] * aspect, b[1]]) <= off(l, [b[0] * aspect, b[1]]) + off(q, [a[0] * aspect, a[1]]);
+  };
+  return body.map((b, i) => {
+    if (Array.from({ length: r }, (_, k) => near(i, i - k - 1) && near(i, i + k + 1)).every(Boolean)) return b;
+    const [l, q, lp, rp] = [seen(i, L), seen(i, R), path(i, L), path(i, R)];
+    if (!l || !q || !lp || !rp) return b;
+    const apart = Math.hypot(lp[0] - rp[0], lp[1] - rp[1]);
+    if (off(l, rp) > 0.35 * apart || off(q, lp) > 0.35 * apart || off(l, lp) < 0.65 * apart || off(q, rp) < 0.65 * apart) return b;
+    const out = [...b];
+    for (const part of LEG) [out[J[`left_${part}`]], out[J[`right_${part}`]]] = [b[J[`right_${part}`]]!, b[J[`left_${part}`]]!];
+    return out;
+  });
+}
+
 export function buildScene(obs: CaptureObservation): Scene {
   const minConf = th("tracking.joint_min_conf");
   const aspect = obs.media.width / obs.media.height;
@@ -120,7 +153,8 @@ export function buildScene(obs: CaptureObservation): Scene {
 
   const img = (p: ImgPoint): [number, number, number] | null =>
     p && p[2] >= minConf ? [p[0] * aspect, p[1], p[2]] : null;
-  const rawImg = (frame: number, joint: Joint) => img(obs.body[frame]?.[J[joint]] ?? null);
+  const body = obs.media.kind === "video" && obs.media.fps ? legsSorted(obs.body, aspect, obs.media.fps, minConf) : obs.body;
+  const rawImg = (frame: number, joint: Joint) => img(body[frame]?.[J[joint]] ?? null);
 
   // Filmed along the pitch, where the batter stands along the camera's line of sight moves
   // the feet up and down the image (nearer is lower), so a ground line taken from the
