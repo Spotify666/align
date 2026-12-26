@@ -320,6 +320,25 @@ The eight still not confirmed are filmed from an end or from the leg side, where
 with a real one can only be seen on real clips, so nothing was changed for them. The films are drawings: they show the path from a file to
 the answer holds on to a known answer, not that Aline is right about real batters.
 
+## Engine 0.9.4 (2026-12-26): "your front foot landed late", when it hadn't
+
+The films' true joints were put through the same analysis as the tracked ones, to check what the batter is told and not only the shot's name.
+In 8 of the 11 confirmed front-foot defences filmed from the side (both hands, 30 and 60 fps, a phone held upright, hand-held, 25 degrees
+off, a second person in view) the front foot was read as landing 0.2 to 0.5 s after it did, and in all 8 that became the one thing to fix.
+
+- **Cause**: once the foot is down the tracker still misreads it for a frame, or takes one leg for the other. The landing was the end of the
+  foot's *last* fast movement, so a one-frame leap counted as the foot still travelling, and the line was then read at that frame.
+- **Now**: timing is read from each part's path, the middle of the frames within 100 ms (`withoutMisreads`); a joint over a tenth of a stature
+  off its path is read from the path (`reader`), other frames exactly as before; legs changed over for a frame or two are put right once, for
+  every measure (`legsSorted`, `scene.ts`).
+- **Measured**: landing within 0.04 s of the truth in all of them. `tests/real-movement.test.ts` puts both faults in and fails on 0.9.3 by 0.3 s.
+- No verdict or reason changes in the 156 golden cases (37 change in their timing numbers) or on the three real tracks. One known break
+  fewer in the slice report (half frame rate 43 to 44 of 50); none new.
+
+How it was filmed, tried on the same defence: upright either way, hand-held, far away, 25 degrees off, two balls, someone else in view,
+60 fps, a short step (told to take a bigger one): all right. A small, heavily compressed film and a head tipped well back: can't tell.
+Not checked: real clips.
+
 ## Next
 
 1. Label 20–30 real clips from at least 3 athletes (`scripts/eval/dataset/README.md`). Nothing
