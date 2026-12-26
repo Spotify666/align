@@ -398,11 +398,12 @@ export function holdThrough(moments: readonly Seen[], times: readonly number[], 
 
 /** What a pose has of a hold: its own arms and bat, as they are. Null without a bat. */
 export function seenIn(p: Pose, bones: Bones = bonesOf(p), sure?: Seen["sure"]): Seen | null {
-  if (!p.bat_handle || !p.bat_toe) return null;
+  const dir = p.bat_handle && p.bat_toe ? unit(sub(p.bat_toe, p.bat_handle)) : null;
+  if (!p.bat_handle || !dir) return null;
   return {
     shoulders: { front: p.front_shoulder, back: p.back_shoulder }, hips: mid(p.front_hip, p.back_hip),
     elbows: { front: p.front_elbow, back: p.back_elbow }, wrists: { front: p.front_wrist, back: p.back_wrist },
-    bones, sure, bat: { handle: p.bat_handle, dir: sub(p.bat_toe, p.bat_handle), face: p.bat_face ?? null },
+    bones, sure, bat: { handle: p.bat_handle, dir, face: p.bat_face ?? null },
   };
 }
 export const bonesOf = (p: Pose): Bones =>
@@ -411,8 +412,8 @@ export const bonesOf = (p: Pose): Bones =>
 /** The hold a pose is already in, for one that follows on from it. */
 export function holdOf(p: Pose): Hold | null {
   const seen = seenIn(p);
-  const dir = seen && unit(seen.bat.dir);
-  if (!seen || !dir) return null;
+  if (!seen) return null;
+  const { dir } = seen.bat;
   const face = batFrame(dir, seen.bat.face ?? null).face;
   const off = cross(dir, face);
   const hands = both((s) => handAt({ wrist: seen.wrists[s], grip: gripPoint(seen.bat.handle, dir, s), dir, side: s }));
@@ -439,8 +440,8 @@ export function inHold(p: Pose, h: Hold, bones: Bones): Pose {
 /** The pose with one hand alone on its bat, the other arm as it was: the hand as it rests on a handle, the elbow the way it bends. */
 export function oneHand(p: Pose, side: GripSide, bones: readonly [number, number]): Pose {
   const seen = seenIn(p);
-  const dir = seen && unit(seen.bat.dir);
-  if (!seen || !dir) return p;
+  if (!seen) return p;
+  const { dir } = seen.bat;
   const face = batFrame(dir, seen.bat.face ?? null).face;
   const wrist = wristOf(gripPoint(seen.bat.handle, dir, side), handOn(dir, face, side, RESTS[side].round, RESTS[side].lie));
   const r = twoBone(p[`${side}_shoulder`], bones[0], bones[1], wrist, sub(p[`${side}_elbow`], p[`${side}_shoulder`]));

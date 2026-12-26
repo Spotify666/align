@@ -23,8 +23,8 @@
 import { holdThrough, inHold, oneHand, seenIn, type Bones, type Hold, type Trust } from "@/engine/hold";
 import { elbowPreference, type Pose } from "@/engine/pose-model";
 import {
-  BAT, GRIP, add, carry, cross, handleInHands, onSphere, onTwoSpheres, batFrame, distance, gripPoint, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
-  type GripState, type V3,
+  BAT, FOOT, GRIP, add, carry, cross, dot, footAt, footOf, footWay, handleInHands, onSphere, onTwoSpheres, batFrame, distance, gripPoint, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
+  type FootShape, type FootWay, type GripState, type V3,
 } from "@/engine/rig";
 import type { SemanticJoint } from "@/engine/scene";
 import { reprojectionPx, triangulate } from "./camera";
@@ -72,6 +72,8 @@ export interface Lengths {
   shin: Record<Side, number>;
   heel: Record<Side, number>;
   toe: Record<Side, number>;
+  /** From the heel to the toe. */
+  sole: Record<Side, number>;
 }
 export interface Normals {
   elbow: Record<Side, V3 | null>;
@@ -233,6 +235,17 @@ export function fitLengths(raw: Targets[], depth: Fitted["depth"] = "estimated")
     const v = Math.max(m.front, m.back);
     return { front: v, back: v };
   };
+  // One camera sees a foot that points at it far too short: there a foot is as long as either looks at its longest, and
+  // its ankle is where a person's is. Seen by two, it is measured.
+  const flatSole = () => {
+    const xs = raw.flatMap((t) => SIDES.flatMap((s): Array<[number, number]> => {
+      const [a, b] = [t[J(s, "heel")], t[J(s, "foot")]];
+      return a && b ? [[Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1] + FOOT.heelMark * FOOT.soles[0]), Math.min(a.c, b.c)]] : [];
+    }));
+    return Math.min(FOOT.soles[1], Math.max(FOOT.soles[0], weightedMedian(xs, 0.9)));
+  };
+  const one = depth === "estimated" ? footOf(flatSole()) : null;
+  const both = (x: number) => ({ front: x, back: x });
   return {
     hipWidth: boneLength(raw, (t) => [t.front_hip, t.back_hip]),
     trunk: boneLength(raw, (t) => [midT(t.front_hip, t.back_hip), midT(t.front_shoulder, t.back_shoulder)]),
@@ -242,8 +255,9 @@ export function fitLengths(raw: Targets[], depth: Fitted["depth"] = "estimated")
     fore: per("elbow", "wrist"),
     thigh: per("hip", "knee"),
     shin: per("knee", "ankle"),
-    heel: per("ankle", "heel"),
-    toe: per("ankle", "foot"),
+    heel: one ? both(Math.hypot(...one.ankle)) : per("ankle", "heel"),
+    toe: one ? both(Math.hypot(one.sole - one.ankle[0], one.ankle[1])) : per("ankle", "foot"),
+    sole: one ? both(one.sole) : per("heel", "foot"),
   };
 }
 
@@ -335,8 +349,43 @@ function footStates(times: number[], t: Targets[], flat: boolean): Record<Side, 
   return out;
 }
 
-/** Where each planted point stays: the confidence-weighted median of the stretch it is planted for, on the ground. */
-function footAnchors(t: Targets[], feet: Record<Side, FootState[]>): Array<Record<Side, Anchors>> {
+/**
+ * Each foot as the one solid piece it is (`footWay`): heel, toe and ankle always the same distances apart. The owner's back
+ * foot, toes to the camera, read 13 cm long, and sank to its ankle when it was stood on the ground.
+ */
+function solidFeet(times: number[], t: Targets[], L: Lengths, flat: boolean): Targets[] {
+  const out = t.map((x) => ({ ...x }));
+  for (const s of SIDES) {
+    const along = (L.heel[s] ** 2 - L.toe[s] ** 2 + L.sole[s] ** 2) / (2 * (L.sole[s] || 1));
+    const shape: FootShape = { sole: L.sole[s], ankle: [along, Math.sqrt(Math.max(0, L.heel[s] ** 2 - along * along))], heelMark: flat ? FOOT.heelMark * L.sole[s] : 0 };
+    const parts = t.map((x) => {
+      const [ankle, heel, toe] = [x[J(s, "ankle")], x[J(s, "heel")], x[J(s, "foot")]];
+      return ankle && heel && toe ? { ankle: ankle.p, heel: heel.p, toe: toe.p } : null;
+    });
+    let last: FootWay | null = null;
+    const ways = parts.map((x) => {
+      if (!x) return null;
+      last = footWay(x, shape, flat ? [0, 0, 1] : null, last);
+      return { v: [...last.way, last.roll], c: 1 };
+    });
+    const even = flat ? smoothSeries(times, times.map(() => 0), ways, FIT.smoothS * 2) : ways;
+    parts.forEach((x, f) => {
+      const v = even[f]?.v;
+      const way = v && unit([v[0]!, v[1]!, v[2]!]);
+      if (!x || !way) return;
+      const foot = footAt(x, shape, { way, roll: v[3]! });
+      for (const [part, p] of [["ankle", foot.ankle], ["heel", foot.heel], ["foot", foot.toe]] as const) out[f]![J(s, part)] = { p, c: t[f]![J(s, part)]!.c };
+    });
+  }
+  return out;
+}
+
+/**
+ * Where each planted point stays: the confidence-weighted median of the stretch it is planted for, on the ground. A
+ * foot further from a side-on camera than the other looks higher in its picture (4 cm on the owner's clip, the front
+ * foot in the stance), so what is planted is put down on the ground, not left standing above it.
+ */
+function footAnchors(t: Targets[], feet: Record<Side, FootState[]>, L: Lengths): Array<Record<Side, Anchors>> {
   const out: Array<Record<Side, Anchors>> = t.map(() => ({ front: { heel: null, toe: null }, back: { heel: null, toe: null } }));
   for (const s of SIDES) {
     for (const [point, held] of [["heel", ["planted", "heel"]], ["foot", ["planted", "pivot"]]] as const) {
@@ -357,6 +406,17 @@ function footAnchors(t: Targets[], feet: Record<Side, FootState[]>): Array<Recor
         }
         i = k + 1;
       }
+    }
+    // Down on the ground, and its heel and toe as far apart as they are.
+    for (const a of out.map((x) => x[s])) {
+      if (a.heel && a.toe) {
+        const [low, middle] = [Math.min(a.heel[1], a.toe[1]), mid(a.heel, a.toe)];
+        const way = unit(sub(a.toe, a.heel)) ?? ([1, 0, 0] as V3);
+        [a.heel, a.toe] = [-0.5, 0.5].map((k) => sub(add(middle, mul(way, k * L.sole[s])), [0, low, 0])) as [V3, V3];
+        const sunk = Math.min(a.heel[1], a.toe[1]);
+        [a.heel, a.toe] = [sub(a.heel, [0, sunk, 0]), sub(a.toe, [0, sunk, 0])];
+      } else if (a.toe) a.toe = [a.toe[0], 0, a.toe[2]];
+      else if (a.heel) a.heel = [a.heel[0], 0, a.heel[2]];
     }
   }
   return out;
@@ -424,11 +484,13 @@ export interface FrameInput {
 
 /** How much a guessed depth counts beside the picture when a knee is placed (a pull, so it never hops from side to side). */
 const GUESSED = 0.3;
+/** What a radian between a bent knee and the way its toes point costs beside a body height out of place: 20 degrees is worth 2 cm. */
+const OVER_TOES = 0.033;
 /**
  * Which way a leg bends when its depth is a guess: of the places the knee can be (a circle round the
- * line from the hip to the ankle), the one that looks nearest to where the picture shows it.
+ * line from the hip to the ankle), the one that looks nearest to where the picture shows it, over the toes as a knee is.
  */
-function kneeInPicture(hip: V3, thigh: number, shin: number, ankle: V3, seen: V3): V3 {
+function kneeInPicture(hip: V3, thigh: number, shin: number, ankle: V3, seen: V3, toes: V3): V3 {
   const axis = unit(sub(ankle, hip)) ?? ([0, -1, 0] as V3);
   const d = Math.min(distance(hip, ankle), thigh + shin - 1e-6);
   const x = (thigh * thigh - shin * shin + d * d) / (2 * d);
@@ -436,9 +498,12 @@ function kneeInPicture(hip: V3, thigh: number, shin: number, ankle: V3, seen: V3
   const centre = add(hip, mul(axis, x));
   const u = unit(perpTo([1, 0, 0], axis)) ?? ([0, 0, 1] as V3);
   const v = cross(axis, u);
+  const ahead = unit(perpTo(toes, axis));
   const off = (a: number) => {
-    const q = sub(add(centre, add(mul(u, h * Math.cos(a)), mul(v, h * Math.sin(a)))), seen);
-    return q[0] * q[0] + q[1] * q[1] + (GUESSED * q[2]) ** 2;
+    const way = add(mul(u, Math.cos(a)), mul(v, Math.sin(a)));
+    const q = sub(add(centre, mul(way, h)), seen);
+    const turned = ahead ? Math.acos(Math.max(-1, Math.min(1, dot(way, ahead)))) : 0;
+    return q[0] * q[0] + q[1] * q[1] + (GUESSED * q[2]) ** 2 + (OVER_TOES * turned) ** 2;
   };
   let best = 0;
   for (let i = 1; i < 36; i++) if (off((i * Math.PI) / 18) < off(best)) best = (i * Math.PI) / 18;
@@ -514,7 +579,7 @@ export function solveFrame(L: Lengths, x: FrameInput): { pose: Pose; normals: No
     const footDir = unit(sub(toeGoal[s], heelGoal[s])) ?? ([1, 0, 0] as V3);
     const seen = unit(sub(t[J(s, "knee")].p, hip));
     const w = Math.min(1, t[J(s, "knee")].c);
-    const pole = x.flat && seen ? kneeInPicture(hip, L.thigh[s], L.shin[s], ankleGoal[s], t[J(s, "knee")].p) : add(mul(seen ?? footDir, w), mul(footDir, 1 - w));
+    const pole = x.flat && seen ? kneeInPicture(hip, L.thigh[s], L.shin[s], ankleGoal[s], t[J(s, "knee")].p, footDir) : add(mul(seen ?? footDir, w), mul(footDir, 1 - w));
     const r = twoBone(hip, L.thigh[s], L.shin[s], ankleGoal[s], pole, x.prev?.knee[s] ?? null);
     p[J(s, "knee")] = r.mid;
     p[J(s, "ankle")] = r.end;
@@ -616,7 +681,7 @@ export function fitTake(take: Take, shot: Shot): Fitted {
   const times = take.times;
   const stretch = stretches(times, shot.impacts.map((id) => eventTime(take, id)!).filter((x) => x !== undefined));
   const L = fitLengths(raw, depth);
-  const smooth = take.smoothed ? raw : smoothTargets(times, stretch, raw);
+  const smooth = solidFeet(times, take.smoothed ? raw : smoothTargets(times, stretch, raw), L, depth === "estimated");
   const along = (key: keyof BatTarget): Array<V3 | null> =>
     take.smoothed ? bat.map((b) => b[key]) : smoothSeries(times, stretch, bat.map((b) => (b[key] ? { v: [...b[key]!], c: 1 } : null)), FIT.smoothS).map((x) => (x ? (x.v as unknown as V3) : null));
   const handles = along("handle");
@@ -626,7 +691,7 @@ export function fitTake(take: Take, shot: Shot): Fitted {
   const faces = read ? along("face") : carriedFaces(dirs, impact === undefined ? 0 : frameAt(times, impact).i);
   const flat = depth === "estimated";
   const feet = footStates(times, smooth, flat);
-  const anchors = footAnchors(smooth, feet);
+  const anchors = footAnchors(smooth, feet, L);
   const targets = joinFeet(times, smooth, anchors);
   const poses: Pose[] = [];
   const normals: Normals[] = [];

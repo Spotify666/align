@@ -1,28 +1,35 @@
 // Makes the shots Aline shows as examples ("Try this", the sample reports): a real batter's own movement,
-// the owner's, with only what a check asks for put right. Written to src/engine/fixtures/examples.json by
+// the owner's, with only what coaching or a check asks for put right. Written to src/engine/fixtures/examples.json by
 //   node scripts/motion/examples.mjs
 //
 // Until 2026-12-26 they were scripted by numbers, and it showed: knees that bent down the pitch, a chin in the
-// air, shoulders wider than any batter's. Nobody moves like that. Now:
-// - the front-foot defence is the owner's filmed one (public/motion/takes/real-ffd-side.json), the front foot down
-//   a little sooner and a little further, everything still by the time the ball arrives, the bat straight;
-// - the back-foot defence goes from the same stance to the positions traced from their back-foot clip
-//   (src/lib/pose-starters.json), the feet put where the shot is coached;
-// - the drive and the pull start from the same body, and are the only two authored: shown as "another shot".
-// The arms and the bat of all of them are held by the one hold every figure is given (src/engine/hold.ts).
+// air, shoulders wider than any batter's, hands where no arm reaches. Nobody moves like that. Now:
+// - the front-foot defence is the owner's filmed one (public/motion/takes/real-ffd-side.json): the front foot down
+//   sooner and a little further, everything still by the time the ball arrives, the bat straight;
+// - the back-foot defence starts from the same stance and pick-up, the feet, hips and hands going where the shot is
+//   coached and the owner's back-foot clip has them;
+// - the drive is the front-foot defence with the hands going on through the ball and the shoulders opening after it.
+// What is authored is where the feet, the hips and the hands go and when; every bone is the owner's own length, every knee
+// and foot turns as theirs did, and both hands hold the bat by the one hold every figure is given (src/engine/hold.ts).
 
 import { readFileSync } from "node:fs";
+import { holdThrough, inHold, type Seen, type Trust } from "@/engine/hold";
 import type { Pose } from "@/engine/pose-model";
-import { BAT, add, distance, mid, mul, sub, unit, type V3 } from "@/engine/rig";
-import type { SemanticJoint } from "@/engine/scene";
-import { fitTake, poseAt, JOINTS, type Fitted, type Lengths } from "@/lib/motion/fit";
-import { TAKE_SCHEMA, type Shot, type Take } from "@/lib/motion/types";
+import { add, distance, lerp, mid, mul, perpTo, rotate, sub, twoBone, unit, type V3 } from "@/engine/rig";
+import { fitTake, poseAt, type Fitted } from "@/lib/motion/fit";
+import type { Shot, Take } from "@/lib/motion/types";
 
 const FPS = 60;
-export const EXAMPLES_SCHEMA = "aline.examples/1";
-type Key<T> = Array<readonly [t: number, v: T]>;
+/** Seconds from the start to the ball, and to the end. */
+const [BALL, SECONDS] = [0.95, 2];
+type Key<T> = ReadonlyArray<readonly [t: number, v: T]>;
+const SIDES = ["front", "back"] as const;
+type Both<T> = Record<(typeof SIDES)[number], T>;
+const both = <T>(f: (s: (typeof SIDES)[number]) => T): Both<T> => ({ front: f("front"), back: f("back") });
 const root = new URL("../../", import.meta.url).pathname;
 const read = (p: string) => JSON.parse(readFileSync(`${root}${p}`, "utf8"));
+/** Centimetres on a batter of 1.75 m, in body heights: how the movements below are written. */
+const cm = (f: number, u: number, a: number): V3 => [f / 175, u / 175, a / 175];
 
 // ---------- Between keys
 
@@ -47,13 +54,101 @@ function through(keys: Key<number>, t: number): number {
   return (2 * s3 - 3 * s2 + 1) * keys[i]![1] + (s3 - 2 * s2 + s) * h(i) * m(i) + (3 * s2 - 2 * s3) * keys[i + 1]![1] + (s3 - s2) * h(i) * m(i + 1);
 }
 const throughV = (keys: Key<V3>, t: number): V3 => [0, 1, 2].map((k) => through(keys.map(([a, v]) => [a, v[k]!] as const), t)) as unknown as V3;
+/** 0 until `from`, 1 from `to`. */
+const ramp = (t: number, from: number, to: number) => through([[from, 0], [to, 1]], t);
 
 // ---------- The real batter
 
-export const real: Fitted = fitTake(read("public/motion/takes/real-ffd-side.json") as Take, read("public/motion/shots/front_foot_defence.json") as Shot);
-const L: Lengths = real.lengths;
-const chest = (p: Pose) => mid(p.front_shoulder, p.back_shoulder);
-const SIDES = ["front", "back"] as const;
+const real: Fitted = fitTake(read("public/motion/takes/real-ffd-side.json") as Take, read("public/motion/shots/front_foot_defence.json") as Shot);
+const L = real.lengths;
+const filmed = (t: number): Pose => poseAt(real, t).pose;
+/** Seconds of the owner's clip: still in the stance, the front foot setting off, the bat's top, the foot down, the ball, and leaning right into it. */
+const CLIP = { still: 0.87, off: 1.33, top: 1.5349, down: 1.8352, ball: 1.9019, into: 2.02 } as const;
+
+/** A body without its arms, in terms that can be moved: where it stands and which way each part goes. */
+interface Body {
+  hips: V3;
+  /** From the back hip to the front one, up the trunk, and from the back shoulder to the front one (directions). */
+  wide: V3;
+  trunk: V3;
+  shoulders: V3;
+  /** The nose from between the shoulders. */
+  head: V3;
+  /** Each ankle, its heel and toes from it, and the way the knee bends off the line from the hip. */
+  ankle: Both<V3>;
+  heel: Both<V3>;
+  toe: Both<V3>;
+  knee: Both<V3>;
+}
+function bodyOf(p: Pose): Body {
+  const [hips, chest] = [mid(p.front_hip, p.back_hip), mid(p.front_shoulder, p.back_shoulder)];
+  return {
+    hips, wide: unit(sub(p.front_hip, p.back_hip))!, trunk: unit(sub(chest, hips))!, shoulders: unit(sub(p.front_shoulder, p.back_shoulder))!, head: sub(p.head, chest),
+    ankle: both((s) => p[`${s}_ankle`]), heel: both((s) => sub(p[`${s}_heel`], p[`${s}_ankle`])), toe: both((s) => sub(p[`${s}_foot`], p[`${s}_ankle`])),
+    knee: both((s) => unit(perpTo(sub(p[`${s}_knee`], p[`${s}_hip`]), unit(sub(p[`${s}_ankle`], p[`${s}_hip`]))!))!),
+  };
+}
+const chestOf = (b: Body): V3 => add(b.hips, mul(unit(b.trunk)!, L.trunk));
+/** The joints of a body on the owner's own bones (arms and bat still to come). */
+function standing(b: Body): Pose {
+  const chest = chestOf(b);
+  const [w, sh] = [unit(b.wide)!, unit(b.shoulders)!];
+  const out: Record<string, V3> = { head: add(chest, b.head) };
+  for (const s of SIDES) {
+    const way = s === "front" ? 0.5 : -0.5;
+    const hip = add(b.hips, mul(w, L.hipWidth * way));
+    const leg = twoBone(hip, L.thigh[s], L.shin[s], b.ankle[s], b.knee[s]);
+    Object.assign(out, { [`${s}_shoulder`]: add(chest, mul(sh, L.shoulderWidth * way)), [`${s}_hip`]: hip, [`${s}_knee`]: leg.mid, [`${s}_ankle`]: leg.end, [`${s}_heel`]: add(leg.end, b.heel[s]), [`${s}_foot`]: add(leg.end, b.toe[s]) });
+  }
+  return out as unknown as Pose;
+}
+
+/** A foot turned on the ground, degrees toward the off side. */
+const turnedOut = (v: V3, deg: number): V3 => rotate(v, [0, 1, 0], (-deg * Math.PI) / 180);
+/**
+ * Legs as a person's: each knee mostly over its own toes (one side-on camera can't see how far out a knee points), and
+ * no leg locked straight: a back foot whose leg runs out of length is drawn up the pitch on its toe.
+ */
+function onLegs(b: Body, share = 0.6): Body {
+  const w = unit(b.wide)!;
+  const hip = both((s) => add(b.hips, mul(w, L.hipWidth * (s === "front" ? 0.5 : -0.5))));
+  const ankle = both((s) => {
+    let a = b.ankle[s];
+    const long = (L.thigh[s] + L.shin[s]) * 0.988;
+    for (let i = 0; i < 4 && distance(a, hip[s]) > long; i++) {
+      const d = sub(hip[s], a);
+      const flat = Math.hypot(d[0], d[2]);
+      const k = (distance(a, hip[s]) - long) * (distance(a, hip[s]) / Math.max(0.05, flat ** 2));
+      a = add(a, [d[0] * k, 0, d[2] * k]);
+    }
+    return a;
+  });
+  const knee = both((s) => {
+    const axis = unit(sub(ankle[s], hip[s]))!;
+    const toes = unit(perpTo(sub(b.toe[s], b.heel[s]), axis));
+    return toes ? unit(perpTo(lerp(b.knee[s], toes, share), axis))! : b.knee[s];
+  });
+  return { ...b, ankle, knee };
+}
+
+/** Where the hands and the bat are wanted at a moment: the handle from between the shoulders, the bat's way, its face, each elbow from its own shoulder. */
+interface Hands {
+  at: V3;
+  dir: V3;
+  face: V3 | null;
+  elbows: Both<V3>;
+}
+function handsOf(p: Pose): Hands {
+  const chest = mid(p.front_shoulder, p.back_shoulder);
+  return { at: sub(p.bat_handle!, chest), dir: unit(sub(p.bat_toe!, p.bat_handle!))!, face: p.bat_face!, elbows: both((s) => sub(p[`${s}_elbow`], p[`${s}_shoulder`])) };
+}
+const blend = (a: Hands, b: Hands, k: number): Hands => ({
+  at: lerp(a.at, b.at, k), dir: unit(lerp(a.dir, b.dir, k))!, face: a.face && b.face ? unit(lerp(a.face, b.face, k)) : null, elbows: both((s) => lerp(a.elbows[s], b.elbows[s], k)),
+});
+
+/** How closely the arms follow what is wanted of them: the bat closely, the elbows as they come. */
+const ASKED: Trust = { sight: null, deep: 1, handle: 1.5, lean: 3, face: 15, arms: 5 };
+const BONES = { front: [L.upper.front, L.fore.front], back: [L.upper.back, L.fore.back] } as const;
 
 export interface Example {
   shot: string;
@@ -61,52 +156,117 @@ export interface Example {
   contact: number;
   poses: Pose[];
 }
-
-/** A movement given as every joint at each moment, solved on the one rig: bones one length, planted feet still, both hands on the bat. */
-function solved(id: string, shot: string, n: number, contact: number, events: Record<string, number>, at: (t: number) => { joints: Record<SemanticJoint, V3>; bat: { handle: V3; dir: V3; face: V3 } }): Example {
-  const times = Array.from({ length: n }, (_, i) => i / FPS);
-  const seen = times.map(at);
-  const take: Take = {
-    schema: TAKE_SCHEMA, id, label: id, shot, battingSide: "right", provenance: { source: "traced", note: "" }, units: "body_height", statureM: 1.75, times, smoothed: true,
-    points: { depth: "measured", joints: Object.fromEntries(JOINTS.map((j) => [j, seen.map((s) => [...s.joints[j], 1] as const)])) },
-    batDir: { depth: "measured", dir: seen.map((s) => [...s.bat.dir, 1] as const), handle: seen.map((s) => [...s.bat.handle, 1] as const), face: seen.map((s) => [...s.bat.face, 1] as const) },
-    events: { ...events, contact },
-  } as unknown as Take;
-  const file = read(`public/motion/shots/${shot}.json`) as Shot;
-  const fit = fitTake(take, { ...file, impacts: [] });
-  return { shot, contact, poses: fit.poses };
+/** The whole movement: a body and its hands at every moment, held as a person can. */
+function played(shot: string, contact: number, seconds: number, at: (t: number) => { body: Body; hands: Hands }): Example {
+  const times = Array.from({ length: Math.round(seconds * FPS) + 1 }, (_, i) => i / FPS);
+  const moments = times.map(at);
+  const stood = moments.map((m) => standing(m.body));
+  const wanted: Seen[] = moments.map(({ hands }, i) => {
+    const p = stood[i]!;
+    const chest = mid(p.front_shoulder, p.back_shoulder);
+    const handle = add(chest, hands.at);
+    const elbows = both((s) => add(p[`${s}_shoulder`], hands.elbows[s]));
+    return { shoulders: both((s) => p[`${s}_shoulder`]), hips: mid(p.front_hip, p.back_hip), elbows, wrists: both(() => handle), bones: BONES, sure: { elbows: both(() => 1), wrists: both(() => 0) }, bat: { handle, dir: hands.dir, face: hands.face } };
+  });
+  return { shot, contact, poses: holdThrough(wanted, times, ASKED).map((h, i) => inHold(stood[i]!, h, BONES)) };
 }
 
 // ---------- The front-foot defence
 
-/** Seconds of the owner's clip: standing, the bat's top, the foot down, the ball, and leaning right into it. */
-const REAL = { still: 0.87, off: 1.33, top: 1.5349, down: 1.8352, ball: 1.9019, into: 2.02 };
+// The numbers below were settled by trying them: against the app's own checks from the side and from the bowler's end,
+// what an arm can do, and knees and elbows that keep a person's bend (tests/examples.test.ts holds them to it).
 
-export function frontFoot(o: { contact?: number; long?: number } = {}): Example {
-  const ball = o.contact ?? 0.95;
-  // The body in its own time, but there before the ball: the foot down a tenth of a second ahead, then still.
-  const body: Key<number> = [[0, REAL.still], [ball - 0.57, REAL.off], [ball - 0.36, REAL.top], [ball - 0.115, REAL.down], [ball - 0.03, REAL.into - 0.02], [ball + 0.1, REAL.into], [3, REAL.into]];
-  const hands: Key<number> = [[0, REAL.still], [ball - 0.57, REAL.off], [ball - 0.36, REAL.top], [ball - 0.1, 1.83], [ball, REAL.ball], [ball + 0.12, REAL.ball + 0.012], [3, REAL.ball + 0.012]];
-  const further: Key<number> = [[0, 0], [ball - 0.5, 0], [ball - 0.115, 0.035], [3, 0.035]];
-  const lean = (18 * Math.PI) / 180;
-  return solved("front_foot_defence", "front_foot_defence", Math.round((o.long ?? 2) * FPS), ball, { backlift_top: ball - 0.36, foot_down: ball - 0.115 }, (t) => {
-    const p = poseAt(real, through(body, t)).pose;
-    const q = poseAt(real, through(hands, t)).pose;
-    const step = through(further, t);
-    const joints = Object.fromEntries(JOINTS.map((j) => [j, p[j]])) as Record<SemanticJoint, V3>;
-    for (const j of ["front_knee", "front_ankle", "front_heel", "front_foot"] as const) joints[j] = add(joints[j], [step * (j === "front_knee" ? 0.7 : 1), 0, 0]);
-    for (const j of ["front_hip", "back_hip", "front_shoulder", "back_shoulder", "head"] as const) joints[j] = add(joints[j], [step * 0.5, 0, 0]);
-    // The hands where they were from the chest, which has gone on ahead of where it was.
-    const by = sub(chest(joints as unknown as Pose), chest(q));
-    for (const s of SIDES) for (const part of ["elbow", "wrist"] as const) joints[`${s}_${part}`] = add(q[`${s}_${part}`], by);
-    const dir = unit(sub(q.bat_toe!, q.bat_handle!))!;
+const between = (from: V3, to: V3, k: number) => unit(lerp(from, to, k))!;
+/** The line of the shoulders, open to the bowler by `deg` from side-on. */
+const openBy = (deg: number, up: number): V3 => [Math.cos((deg * Math.PI) / 180), up, -Math.sin((deg * Math.PI) / 180)];
+
+/**
+ * The front-foot body at a time: the owner's own stride, the front foot 14 cm further and on the ball's line, the shoulders
+ * more side-on, everything still before the ball comes. How far across the head and the chest are is what one side-on
+ * camera guesses: they are brought over the front foot.
+ */
+function strideTo(ball: number): (t: number) => Body {
+  const start = bodyOf(filmed(CLIP.still));
+  const spot = add(start.ankle.back, start.toe.back)[2];
+  const clip: Key<number> = [[0, CLIP.still], [ball - 0.6, CLIP.off], [ball - 0.4, CLIP.top], [ball - 0.27, CLIP.down], [ball - 0.155, CLIP.into - 0.03], [ball + 0.06, CLIP.into]];
+  return (t) => {
+    const b = bodyOf(filmed(through(clip, t)));
+    const k = ramp(t, ball - 0.52, ball - 0.16);
+    const chest = add(chestOf(b), cm(-5 * k, 0, -15 * k));
+    const hips = add(b.hips, cm(3.5 * k, 0, 0));
+    // The back foot turns on its toe and stays on its spot; how far it seems to slide toward the camera is a guess too.
+    const slid = add(b.ankle.back, b.toe.back)[2] - spot;
+    return onLegs({
+      ...b, hips, trunk: unit(sub(chest, hips))!, shoulders: between(b.shoulders, openBy(40, 0.12), k),
+      ankle: { back: sub(b.ankle.back, [0, 0, slid]), front: add(b.ankle.front, cm(13.8 * k, 0, 5 * k)) },
+    });
+  };
+}
+/** The hands come down in their own time, after the body: the clip's, from when the bat is up. */
+const downTo = (ball: number): Key<number> => [[0, CLIP.still], [ball - 0.61, CLIP.off], [ball - 0.4, CLIP.top], [ball - 0.09, 1.83], [ball, CLIP.ball], [ball + 0.1, CLIP.ball + 0.012]];
+
+export function frontFoot(ball = BALL, seconds = SECONDS): Example {
+  const [body, clip] = [strideTo(ball), downTo(ball)];
+  const lean = (32 * Math.PI) / 180;
+  return played("front_foot_defence", ball, seconds, (t) => {
+    const own = handsOf(filmed(through(clip, t)));
     // Straight by the time it meets the ball: how far a bat leans across is what one side-on camera shows least.
-    const k = through([[0, 0], [ball - 0.2, 0], [ball - 0.02, 1], [3, 1]], t);
-    const straight: V3 = [-Math.sin(lean), -Math.cos(lean), 0.06];
-    const to = unit(add(mul(dir, 1 - k), mul(straight, k)))!;
-    return { joints, bat: { handle: add(q.bat_handle!, by), dir: to, face: unit(add(mul(q.bat_face!, 1 - k), mul([1, -0.3, 0.1], k)))! } };
+    const met: Hands = { ...own, at: add(own.at, cm(-2.5, -4, 7.5)), dir: [-Math.sin(lean), -Math.cos(lean), 0.05], face: [0.95, -0.28, 0.15] };
+    return { body: body(t), hands: blend(own, met, ramp(t, ball - 0.32, ball - 0.03)) };
   });
 }
 
-export const LENGTHS = L;
-void BAT; void distance; void throughV;
+// ---------- The back-foot defence
+
+export function backFoot(ball = BALL, seconds = SECONDS): Example {
+  const still = bodyOf(filmed(CLIP.still));
+  // The feet a little further apart than for the front-foot shot, as in the owner's back-foot clip.
+  const stance: Body = { ...still, hips: add(still.hips, cm(4, -0.5, 0)), ankle: { ...still.ankle, front: add(still.ankle.front, cm(8, 0, 0)) } };
+  const clip = downTo(ball);
+  const land = { back: ball - 0.3, front: ball - 0.14 };
+  const lift = (t: number, from: number, to: number) => cm(0, through([[from, 0], [(from + to) / 2, 5], [to, 0]], t), 0);
+  const met: Hands = { at: cm(31, -34.8, 15), dir: unit([-0.256, -1, -0.109])!, face: unit([1, -0.14, -0.28])!, elbows: { front: cm(14, -21.8, 32.2), back: cm(8, -26, -8) } };
+  return played("back_foot_defence", ball, seconds, (t) => {
+    const back = ramp(t, ball - 0.56, land.back);
+    const front = ramp(t, ball - 0.42, land.front);
+    const up = ramp(t, ball - 0.5, ball - 0.12);
+    const body = onLegs({
+      hips: add(stance.hips, throughV([[ball - 0.6, cm(0, 0, 0)], [ball - 0.3, cm(-20, 4.5, 3)], [ball - 0.1, cm(-34.3, 7.4, 6.5)]], t)),
+      wide: between(stance.wide, unit([17, 0.5, -13])!, up),
+      trunk: between(stance.trunk, unit([8, 51, 8])!, up),
+      shoulders: between(stance.shoulders, unit([31, 3, -24])!, up),
+      head: lerp(stance.head, cm(17, 11, 9), up),
+      ankle: {
+        back: add(stance.ankle.back, add(mul(cm(-23, 0, 6), back), lift(t, ball - 0.56, land.back))),
+        front: add(stance.ankle.front, add(mul(cm(-50, 0, 16), front), lift(t, ball - 0.42, land.front))),
+      },
+      heel: { back: stance.heel.back, front: turnedOut(stance.heel.front, 10 * front) },
+      toe: { back: stance.toe.back, front: turnedOut(stance.toe.front, 10 * front) },
+      knee: { back: between(stance.knee.back, unit([0.35, 0, 1])!, up), front: between(stance.knee.front, unit([0.75, 0, 0.8])!, up) },
+    });
+    const own = handsOf(filmed(through(clip, t)));
+    const [k, w] = [ramp(t, ball - 0.35, ball - 0.02), ramp(t, ball - 0.376, ball - 0.02)];
+    return { body, hands: { at: lerp(own.at, met.at, k), dir: between(own.dir, met.dir, w), face: between(own.face!, met.face!, w), elbows: both((s) => lerp(own.elbows[s], met.elbows[s], k)) } };
+  });
+}
+
+// ---------- The front-foot drive
+
+export function drive(ball = BALL, seconds = SECONDS): Example {
+  const [body, clip] = [strideTo(ball), downTo(ball)];
+  const met: Hands = { at: cm(41.6, -11, 12.9), dir: unit([-0.1, -1, -0.12])!, face: unit([1, 0, -0.54])!, elbows: { front: cm(22, -7, 21), back: cm(43, -4, 9) } };
+  const end = { at: cm(49, 13, 32.9), dir: unit([0.51, 0.3, -0.65])!, elbows: { front: cm(11, -6, 10), back: cm(18, -4, 0) } };
+  return played("drive", ball, seconds, (t) => {
+    const down = blend(handsOf(filmed(through(clip, t))), met, ramp(t, ball - 0.3, ball + 0.1));
+    const k = ramp(t, ball - 0.06, ball + 0.31);
+    if (k === 0) return { body: body(t), hands: down };
+    // The shoulders open up through the ball, so the bottom hand can go on after it.
+    const on = body(t);
+    const turned: Body = { ...on, shoulders: between(on.shoulders, openBy(66, 0.1), k) };
+    // The bat swings on through the ball about the hands, from hanging down to out in front.
+    const [a, z] = [Math.atan2(down.dir[0], -down.dir[1]), Math.atan2(end.dir[0], -end.dir[1])];
+    const w = a + (z - a) * k;
+    const dir = unit([Math.sin(w), -Math.cos(w), down.dir[2] + (end.dir[2] - down.dir[2]) * k])!;
+    return { body: turned, hands: { at: lerp(down.at, end.at, k), dir, face: t > ball + 0.02 ? null : down.face, elbows: both((s) => lerp(down.elbows[s], end.elbows[s], k)) } };
+  });
+}

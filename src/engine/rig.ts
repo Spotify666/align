@@ -467,3 +467,85 @@ export function onTwoSpheres(c1: V3, r1: number, c2: V3, r2: number, p: V3): V3 
   const toward = unit(perpTo(sub(p, centre), axis)) ?? anyPerp(axis);
   return add(centre, mul(toward, h));
 }
+
+// ---------- A foot as one solid piece ----------
+
+/** A foot in a shoe: how long its sole is from heel to toe, where the ankle joint is over it (along from the heel, up), and how far over the sole a tracker marks the heel. Body heights. */
+export interface FootShape {
+  sole: number;
+  ankle: readonly [number, number];
+  heelMark: number;
+}
+/**
+ * A person's foot, as shares of its sole. The heel's mark is at the back of the shoe, not under it: on the owner's clip
+ * both feet, standing still, read 5 cm higher at the heel than at the toe.
+ */
+export const FOOT = { ankle: [0.26, 0.43], heelMark: 0.21, soles: [0.125, 0.145] } as const;
+export const footOf = (sole: number): FootShape => ({ sole, ankle: [FOOT.ankle[0] * sole, FOOT.ankle[1] * sole], heelMark: FOOT.heelMark * sole });
+
+type SeenFoot = { ankle: V3; heel: V3; toe: V3 };
+/** Which way a foot points (heel to toe), and how far it is rolled onto its edge (radians), as a back foot is when its heel comes up. */
+export interface FootWay {
+  way: V3;
+  roll: number;
+}
+/** How much a distance along the line of sight counts beside one across the picture, when it is only a guess. */
+const GUESSED = 0.3;
+/** How far a foot rolls (radians), and what a radian of it costs beside a body height out of place: 20 degrees is worth 1 cm. */
+const ROLL = { most: 0.55, cost: 0.016 } as const;
+
+/** The foot pointing that way, as near as it can be to its three marks. */
+export function footAt(seen: SeenFoot, shape: FootShape, foot: FootWay): SeenFoot {
+  const over = rotate(unit(perpTo([0, 1, 0], foot.way)) ?? [0, 1, 0], foot.way, foot.roll);
+  const at = (along: number, up: number) => add(mul(foot.way, along), mul(over, up));
+  const [ankle, mark, toe] = [at(shape.ankle[0], shape.ankle[1]), at(0, shape.heelMark), at(shape.sole, 0)];
+  const heel = mul(add(add(sub(seen.ankle, ankle), sub(seen.heel, mark)), sub(seen.toe, toe)), 1 / 3);
+  return { ankle: add(heel, ankle), heel, toe: add(heel, toe) };
+}
+
+/**
+ * Which way a foot points. One camera sees how far a foot reaches across its picture and only guesses how much
+ * of it points at the lens (`sight`: the line of sight; null when depth was measured), so a foot that looks short in the
+ * picture is one turned toward the camera or away, on the side the guess says; it is never a short foot.
+ */
+export function footWay(seen: SeenFoot, shape: FootShape, sight: V3 | null, from: FootWay | null = null): FootWay {
+  const turned = ([yaw, pitch, roll]: readonly number[]): FootWay => ({ way: [Math.cos(pitch!) * Math.cos(yaw!), Math.sin(pitch!), Math.cos(pitch!) * Math.sin(yaw!)], roll: roll! });
+  const off = (x: readonly number[]) => {
+    const foot = turned(x);
+    const p = footAt(seen, shape, foot);
+    const over = rotate(unit(perpTo([0, 1, 0], foot.way)) ?? [0, 1, 0], foot.way, foot.roll);
+    let sum = (ROLL.cost * foot.roll) ** 2;
+    for (const d of [sub(p.ankle, seen.ankle), sub(add(p.heel, mul(over, shape.heelMark)), seen.heel), sub(p.toe, seen.toe)]) {
+      const deep = sight ? dot(d, sight) : 0;
+      sum += dot(d, d) - deep * deep * (1 - GUESSED * GUESSED);
+    }
+    return Math.abs(foot.roll) > ROLL.most ? Infinity : sum;
+  };
+  const guess = unit(sub(seen.toe, sub(seen.heel, [0, shape.heelMark, 0]))) ?? [1, 0, 0];
+  const starts: FootWay[] = [{ way: guess, roll: 0 }];
+  if (sight) {
+    const flat = perpTo(guess, sight);
+    const rest = Math.sqrt(Math.max(0, 1 - Math.min(1, dot(flat, flat))));
+    starts.push({ way: add(flat, mul(sight, rest)), roll: 0 }, { way: add(flat, mul(sight, -rest)), roll: 0 });
+  }
+  if (from) starts.push(from);
+  let best = { x: [0, 0, 0], off: Infinity };
+  for (const { way, roll } of starts) {
+    let x = [Math.atan2(way[2], way[0]), Math.asin(Math.max(-1, Math.min(1, way[1]))), roll];
+    let now = off(x);
+    for (let step = 0.3; step > 0.004; step /= 2) {
+      for (let moved = true; moved; ) {
+        moved = false;
+        for (const k of [0, 1, 2]) {
+          for (const d of [step, -step]) {
+            const next = x.map((v, i) => (i === k ? v + d : v));
+            const o = off(next);
+            if (o < now - 1e-12) [x, now, moved] = [next, o, true];
+          }
+        }
+      }
+    }
+    if (now < best.off) best = { x, off: now };
+  }
+  return turned(best.x);
+}
