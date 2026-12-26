@@ -49,12 +49,13 @@ jobs:
       - name: Chrome's engine
         if: matrix.engine == 'chrome'
         run: npx playwright install --with-deps chromium
+      # Only what each engine needs, named: the packages' mirror can crawl (94 MB took 7 minutes, 2026-12-26).
       - name: Safari's engine
         if: matrix.engine == 'webkit'
-        run: sudo apt-get update && sudo apt-get install -y webkit2gtk-driver xvfb gstreamer1.0-libav gstreamer1.0-plugins-good
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webkit2gtk-driver xvfb gstreamer1.0-gl gstreamer1.0-libav gstreamer1.0-plugins-good libegl1 libegl-mesa0 libgl1-mesa-dri
       - name: Firefox's engine (what it plays video and draws 3D with; the browser is on the runner)
         if: matrix.engine == 'firefox'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg libegl1 libegl-mesa0 libgl1-mesa-dri
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libavcodec60 libegl1 libegl-mesa0 libgl1-mesa-dri
       - name: Every page at five sizes, and every flow
         run: npm run check:browsers
         env:
