@@ -35,8 +35,11 @@ Done (docs/13, "Every age, and less of everything"):
 - **1,000 at once**, on local copies: 31,100 requests, none refused; the database's last person waits
   2.5 s at most. A coach's workspace would have kept the last one waiting 10 s: fixed.
 - **Every device**: every page and flow in Chrome's, Safari's and Firefox's engines at five sizes,
-  letters at twice their size, Windows' contrast themes, private windows. What each broke on is
-  fixed (docs/13).
+  Windows' contrast themes, private windows. What each broke on is fixed (docs/13).
+- **Large letters** (a phone set to twice the size) and **long names**: said to be checked at first, but
+  that check couldn't see a page wider than the screen. Repaired on 2026-12-26, and what it then found is
+  fixed: the landing's headline and buttons ran off the side, and a shot named after its video file
+  pushed its report sideways (docs/13, "A check that couldn't see").
 - **Found and fixed on the way**: a stray touch on "Check your shot" downloaded 20 MB; filmed from the
   bowler's end with the bat marked, a straight bat was told to lean more, which can't be seen from
   there (engine 0.9.1, docs/12; no verdict changes); adding the ball and bat to a report wiped its
@@ -45,7 +48,8 @@ Done (docs/13, "Every age, and less of everything"):
   180 days and nothing removed them (now a daily job).
 - **One shot, one day**: a clip filmed last week and checked today had last week's date on its report but
   today's on the picture to share and on paper. Now the day it was filmed everywhere (`shotDay`,
-  `src/lib/shot-words.ts`); the browser check has clips filmed before they are checked.
+  `src/lib/shot-words.ts`); the browser check has clips filmed before they are checked. A long name
+  printed over "Aline" at the top of the PDF: it wraps (`tests/pdf.test.ts` reads every line of the file).
 - **The batting hand**: a report could say "left-handed" to someone who had just answered
   "Right-handed" (the clip decides which foot is in front, and a tracker can swap left and right). It
   no longer names a side the batter said it isn't; Technical details tells both. No measure changes.

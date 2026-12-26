@@ -65,7 +65,7 @@ export function AnglesReport() {
         <Chevron size={18} className="rotate-180" /> Your shots
       </Link>
       <section aria-labelledby="verdict" className="max-w-3xl pt-4 sm:pt-8">
-        <div className="flex items-center justify-between gap-4 text-sm text-fg-muted">
+        <div className="flex items-center justify-between gap-4 text-sm text-fg-muted big:flex-wrap">
           <span>Two angles, one ball</span>
           <Angle label={c.summary.angle.short} />
         </div>

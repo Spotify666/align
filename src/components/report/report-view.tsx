@@ -251,8 +251,8 @@ export function ReportView({
 
       {/* The answer, in at most five plain sentences. */}
       <section aria-labelledby="verdict" className="max-w-3xl pt-4 sm:pt-8">
-        <div className="flex items-center justify-between gap-4 text-sm text-fg-muted">
-          <span>{about}</span>
+        <div className="flex items-center justify-between gap-4 text-sm text-fg-muted big:flex-wrap">
+          <span className="min-w-0">{about}</span>
           <Angle label={sum.angle.short} />
         </div>
         <h1 id="verdict" className="display mt-3 text-[2.2rem] sm:text-6xl"><WholeWords text={sum.verdict} /></h1>

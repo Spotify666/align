@@ -71,6 +71,11 @@ state hides whatever only appears when the data does (the Visitors table's empty
 found only where the database answered). `check:pages` gives such pages a sample answer; add
 one there for any new page that needs it.
 
+A check that has never failed may not be able to. Before trusting a new one, break the thing it is for
+and see it fail (2026-12-26: the sideways-scroll check compared two numbers that always grow
+together, and had passed since November). Made-up data must differ where real data does: a clip is filmed
+before the day it is checked, and is named by a phone.
+
 CI runs the first two on every push. A red check is fixed at its cause; it is never skipped,
 quarantined or re-run until it passes.
 

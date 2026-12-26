@@ -79,7 +79,7 @@ export default function DesignSystemPage() {
       </Block>
 
       <Block title="Type" rule="Archivo for headlines, Geist for everything else. Sentence case, nothing smaller than 13 px.">
-        <p className="display text-4xl sm:text-5xl">Every shot, explained.</p>
+        <p className="display text-[min(2.25rem,16.5vw)] sm:text-5xl">Every shot, explained.</p>
         <p className="mt-3 text-lg">Get your head over your front foot.</p>
         <p className="mt-1 text-sm text-fg-muted">6% of your height behind</p>
       </Block>
@@ -96,7 +96,7 @@ export default function DesignSystemPage() {
       </Block>
 
       <Block title="The answer" rule="At most five sentences: what was good, the one thing to fix, what to remember.">
-        <div className="flex items-start justify-between gap-6">
+        <div className="flex items-start justify-between gap-6 big:flex-wrap">
           <p className="display text-3xl">{sum.verdict}</p>
           <Angle label={sum.angle.short} />
         </div>

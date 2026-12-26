@@ -70,7 +70,14 @@ const database = (route) => {
 
 // What a person has kept: ten shots over ten weeks, one of them another shot, and a model of their own.
 const shots = kept.length ? await tenShots() : [];
-const model = aModel();
+// The one that is opened reads as a real clip's result does, and is named as a phone names a file: one
+// long word, with no space in it to break at.
+const FILE_NAME = "VID_20261226_103412_slow_motion_nets_front_foot_defence_export_1080p";
+if (shots[9]) {
+  delete shots[9].stored.payload.demo;
+  Object.assign(shots[9].stored, { title: FILE_NAME, notes: FILE_NAME });
+}
+const model = { ...aModel(), name: FILE_NAME };
 const address = (path) => path.replace(":shot", shots[9]?.stored.id ?? "").replace(":model", model.id);
 const keep = (page, ageBand) => settle(page, base, { ageBand, shots, models: [model] });
 
@@ -102,7 +109,9 @@ const read = () => {
     return showing(t) && getComputedStyle(t.ownerSVGElement).overflow !== "visible" && (r.left < box.left - 1 || r.right > box.right + 1);
   });
   return {
-    wide: document.documentElement.scrollWidth > innerWidth + 1,
+    // Against the page's own width, never `innerWidth`: on a phone the browser zooms out to fit a page
+    // that is too wide, and `innerWidth` grows with it, so the two would always agree.
+    wide: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
     h1: document.querySelectorAll("h1").length,
     small: small.map((e) => `control under 44 px: ${said(e)} (${Math.round(e.getBoundingClientRect().height)} px)`),
     cut: cut.map((e) => `a drawn word runs off its picture: ${said(e)}`),
@@ -231,25 +240,27 @@ try {
   await browser.close();
 }
 
-// The same phone, its owner's letters twice as large (the browser's own setting, not a zoom).
+// The same phone, and a small one, its owner's letters twice as large (the browser's own setting, not a zoom).
 const large = await chromium.launch({ args: ["--blink-settings=defaultFontSize=32,defaultFixedFontSize=26"] });
 try {
-  await each([...pages.map((at) => ({ at })), ...kept.map((at) => ({ at, ageBand: "adult" }))].filter((j) => !j.at.endsWith("/print")), async ({ at, ageBand }) => {
-    const path = ageBand ? `${at} (with shots)` : at;
-    const ctx = await large.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await each([...pages.map((at) => ({ at })), ...kept.map((at) => ({ at, ageBand: "adult" }))].filter((j) => !j.at.endsWith("/print")).flatMap((j) => [390, 320].map((width) => ({ ...j, width }))), async ({ at, ageBand, width }) => {
+    const path = `${ageBand ? `${at} (with shots)` : at} at ${width}`;
+    const ctx = await large.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
     await ctx.route(/supabase\.co/, database);
     const page = await ctx.newPage();
     if (ageBand) await keep(page, ageBand);
     await page.goto(base + address(at), { waitUntil: "load", timeout: 60000 }).catch(() => null);
     await page.waitForTimeout(700);
     const m = await page.evaluate(() => {
+      // The page's own width, as above.
+      const across = document.documentElement.clientWidth;
       const off = [...document.querySelectorAll("a,button,input,select,summary,label,h1,h2,h3")].filter((e) => {
         const r = e.getBoundingClientRect();
-        if (!r.width || !r.height || e.closest(".sr-only") || (r.right <= innerWidth + 1 && r.left >= -1)) return false;
+        if (!r.width || !r.height || e.closest(".sr-only") || (r.right <= across + 1 && r.left >= -1)) return false;
         for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return false;
         return true;
       });
-      return { wide: document.documentElement.scrollWidth - innerWidth, off: off.map((e) => (e.innerText || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 28)) };
+      return { wide: document.documentElement.scrollWidth - across, off: off.map((e) => (e.innerText || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 28)) };
     });
     if (m.wide > 1) problems.push(`large letters ${path}: the page scrolls sideways by ${m.wide} px`);
     for (const o of new Set(m.off)) problems.push(`large letters ${path}: off the side: ${o}`);

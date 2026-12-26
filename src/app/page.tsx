@@ -35,19 +35,19 @@ export default function Landing() {
   const sample = plainSummary(forDisplay(analyze(fixture("valid_ffd"), AT)));
   return (
     <main id="main" className="landing flex min-h-svh flex-col bg-bg text-fg">
-      <header className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:h-16 sm:px-6">
-        <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="Aline">
+      <header className="mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 pt-[env(safe-area-inset-top)] sm:min-h-16 sm:px-6">
+        <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5" aria-label="Aline">
           <Logo size={26} name={false} />
           <span className="text-base font-semibold tracking-tight">Aline</span>
         </Link>
-        <Link href="/home" prefetch={false} className="inline-flex min-h-11 items-center px-2 font-medium text-fg-muted hover:text-fg">Open the app</Link>
+        <Link href="/home" prefetch={false} className="inline-flex min-h-11 items-center whitespace-nowrap px-2 font-medium text-fg-muted hover:text-fg big:px-0">Open the app</Link>
       </header>
 
       {/* On a phone: the words, the batter, then the button under the thumb. On a wide screen: the
           words and the button beside the batter. */}
       <section className="mx-auto grid w-full max-w-6xl gap-x-12 px-4 pb-16 pt-1 sm:px-6 sm:pt-3 wide:grid-cols-[1fr_1.15fr] wide:grid-rows-[1fr_auto_1fr] wide:pb-24 wide:pt-10 low:grid-rows-[auto_1fr] low:pb-10 low:pt-0">
         <div className="wide:col-start-1 wide:row-start-2 low:row-start-auto">
-          <h1 className="display text-[2.6rem] leading-[1.02] sm:text-6xl wide:text-7xl low:text-5xl">
+          <h1 className="display text-[min(2.6rem,16.5vw)] leading-[1.02] sm:text-6xl wide:text-7xl low:text-5xl">
             Every shot, <span className="text-brand">explained.</span>
           </h1>
           <p className="mt-2 max-w-md text-lg leading-snug text-fg-muted sm:mt-5 sm:text-xl low:mt-2 low:text-lg">Film one defence. See what was good, and the one thing to fix.</p>
@@ -65,7 +65,7 @@ export default function Landing() {
         <div className="mx-auto grid w-full max-w-6xl gap-x-12 gap-y-6 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:py-20">
           <h2 id="sample-h" className="display text-3xl sm:text-4xl">What you get back</h2>
           <div>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 big:flex-wrap">
               <span className="text-sm text-fg-subtle">Sample</span>
               <Angle label={sample.angle.short} />
             </div>
@@ -80,7 +80,7 @@ export default function Landing() {
           <h2 id="how-h" className="display text-3xl sm:text-4xl">How it works</h2>
           <ol className="space-y-5 text-lg leading-snug">
             {STEPS.map((s) => (
-              <li key={s.name} className="grid grid-cols-[5.75rem_1fr] gap-x-3">
+              <li key={s.name} className="grid grid-cols-[5.75rem_1fr] gap-x-3 big:grid-cols-1">
                 <span className="font-semibold">{s.name}</span>
                 <span className="text-fg-muted">{s.text}</span>
               </li>

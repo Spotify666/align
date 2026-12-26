@@ -1080,6 +1080,16 @@ and in Windows' contrast themes; words cut or colliding when letters are set twi
 browser too old for the app says so in plain words instead of breaking. CI runs it on every push, one
 job for each engine.
 
+**A check that couldn't see (2026-12-26).** `check:pages` compared a page's width with `innerWidth`, and on
+a phone the browser zooms out to fit a page that is too wide, so `innerWidth` grows with it: sideways
+scrolling could never fail it, and "letters at twice their size: checked" was not true. It measures the
+page's own width now, on a 320 px phone too. At the usual size nothing had been missed but a shot or
+a model with one long word for a name (a shot starts out named after its video file: `VID_20261226_…`),
+which pushed the report, its printed page and the list of models sideways, and the camera angle off
+the screen. With large letters the landing's headline and buttons, Home, the back-foot sample and the
+design page ran off the side, and the landing took the layout of a phone on its side. All fixed; a
+coach's page with long names too (tried by hand, not in the check).
+
 **Not verified**: real devices. Engines are not iPhones: an iPhone's camera, share sheet, status bar
 and memory, and a screen reader's speech, were not tried. The load was tried on copies, not on the
 live site. No real clip was in the session: the clip uploaded in the checks is a drawn one, and the

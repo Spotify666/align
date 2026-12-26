@@ -41,8 +41,11 @@ A new pattern for a job one of these does is a defect. Rows between thin rules, 
 
 ## Sizes
 
-Phone first, from 320 px; `wide:` from a laptop or a phone on its side; `low:` for a short screen.
-Every control is at least 44 px. Text at twice its size wraps and is never cut (`check:pages`).
+Phone first, from 320 px; `wide:` from a laptop or a phone on its side; `low:` for a phone on its side;
+`big:` for a phone whose owner set large letters, where what sits side by side goes one under another.
+Every control is at least 44 px. Text at twice its size wraps and is never cut, on a 320 px phone too
+(`check:pages`). A name someone typed can be one long word: it breaks (`overflow-wrap` on the body;
+`wrap-anywhere` on a control that carries a name), and no page scrolls sideways.
 
 ## Movement
 

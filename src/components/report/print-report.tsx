@@ -83,7 +83,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
 
       <header className="flex items-baseline justify-between gap-4 border-b border-fg pb-3">
         <p className="display text-lg">Aline</p>
-        <p className="text-right text-sm text-fg-muted">
+        <p className="min-w-0 text-right text-sm text-fg-muted">
           {[paper.shot, paper.day, title].filter(Boolean).join(", ")}
         </p>
       </header>
@@ -93,7 +93,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
         <h1 id="p-summary" className="display text-3xl"><WholeWords text={paper.verdict} /></h1>
         <ul className="mt-4 space-y-1.5">
           {paper.lines.map((l) => (
-            <li key={l.text} className={l.word ? "grid grid-cols-[6rem_1fr] gap-x-3" : ""}>
+            <li key={l.text} className={l.word ? "grid grid-cols-[6rem_1fr] gap-x-3 big:grid-cols-1" : ""}>
               {l.word && <span className={`font-semibold ${l.word === "Fix" ? "text-brand" : l.word === "Good" ? "text-ok" : "text-fg-muted"}`}>{l.word}</span>}
               <span className={l.word === "Fix" ? "font-semibold" : ""}>{l.text}</span>
             </li>

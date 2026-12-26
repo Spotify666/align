@@ -6,7 +6,10 @@
     @slot;
   }
 }
-@custom-variant low (@media (max-height: 32rem));
+@custom-variant low (@media (min-width: 40rem) and (max-height: 32rem));
+/* A phone whose owner set large text: the width is in their letters, and only a few words fit across.
+   What sits side by side goes one under another. */
+@custom-variant big (@media (max-width: 19em));
 
 /*
   Aline design tokens: two tones, flat. Black ink on sage-cream paper (#000 on #E3EADF) in
@@ -219,6 +222,8 @@
     font-size: 1rem;
     line-height: 1.55;
     letter-spacing: -0.006em;
+    /* A name can be one long word, as a phone names a file: it breaks rather than widen the page. */
+    overflow-wrap: break-word;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;

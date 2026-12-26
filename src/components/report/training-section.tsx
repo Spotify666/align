@@ -26,7 +26,7 @@ function DrillFacts({ d }: { d: Drill }) {
   return (
     <dl className="mt-4 space-y-2">
       {rows.map(([k, v]) => (
-        <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-x-3">
+        <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-x-3 big:grid-cols-1">
           <dt className="text-fg-muted">{k}</dt>
           <dd>{v}</dd>
         </div>
