@@ -17,7 +17,12 @@ change that answers a new ask, so the next session starts from the same page.
   weren't confirmed. Both hands are now, from the side.
 - **Wrong advice, fixed** (engine 0.9.4): most good side-on defences were told "your front foot landed late" when it hadn't. The
   advice is now checked against what the filmed batter really did, not only the shot's name.
-- Next: the other flows (photos, two videos, the report's sections); then the two phones; the
+- **Two videos of one ball**: chosen front first, a front view that couldn't tell forced the clear side view to be checked as the wrong
+  shot, and a confirmed defence was lost; side first, the same two could be refused as different balls. Each is now read on its own, and
+  the angle that is sure names the shot for both (`sharedShot`, `src/engine/identify.ts`). Tried in the app in both orders.
+- **Photos** (9 tries, known moments): defences for both hands and both shots read right, a stance and a pull told what is off. A photo of
+  a drive reads as a good position: one moment can't show the shot, and the report asks for a video.
+- Next: the report's sections, saving and progress; then the two phones; the
   illustrations after that.
 
 ## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"
