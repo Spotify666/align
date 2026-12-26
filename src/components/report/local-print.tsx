@@ -9,7 +9,7 @@ import { loadCloudAnalysis } from "@/lib/cloud";
 import { PageLoading } from "@/components/common/page-loading";
 import { PrintReport } from "./print-report";
 
-type State = { kind: "loading" } | { kind: "missing" } | { kind: "ready"; stored: Pick<StoredAnalysis, "payload" | "title" | "session">; obs: CaptureObservation; keyframes: Record<number, string> };
+type State = { kind: "loading" } | { kind: "missing" } | { kind: "ready"; stored: Pick<StoredAnalysis, "payload" | "title" | "session" | "recordedAt">; obs: CaptureObservation; keyframes: Record<number, string> };
 
 /** The printed report of an analysis saved on this device (or in the batter's account). */
 export function LocalPrint({ id }: { id: string }) {
@@ -25,7 +25,7 @@ export function LocalPrint({ id }: { id: string }) {
       const cloud = await loadCloudAnalysis(id).catch(() => null);
       if (!alive) return;
       if (!cloud) return setState({ kind: "missing" });
-      setState({ kind: "ready", stored: { payload: cloud.payload, title: cloud.title }, obs: cloud.obs, keyframes: cloud.keyframes });
+      setState({ kind: "ready", stored: { payload: cloud.payload, title: cloud.title, recordedAt: cloud.recordedAt }, obs: cloud.obs, keyframes: cloud.keyframes });
     })().catch(() => alive && setState({ kind: "missing" }));
     return () => {
       alive = false;
@@ -41,5 +41,5 @@ export function LocalPrint({ id }: { id: string }) {
         <Link href="/sessions" className="btn btn-primary btn-lg mt-8">Your shots</Link>
       </main>
     );
-  return <PrintReport payload={state.stored.payload} obs={state.obs} keyframes={state.keyframes} title={["Front-foot defence", "Back-foot defence"].includes(state.stored.title) ? undefined : state.stored.title} backHref={`/report/${id}`} unchosen={state.stored.session?.intended === null} session={state.stored.session} />;
+  return <PrintReport payload={state.stored.payload} obs={state.obs} keyframes={state.keyframes} filmed={state.stored.recordedAt} title={["Front-foot defence", "Back-foot defence"].includes(state.stored.title) ? undefined : state.stored.title} backHref={`/report/${id}`} unchosen={state.stored.session?.intended === null} session={state.stored.session} />;
 }

@@ -24,10 +24,10 @@ import { ShotStill, TRY_THIS, YouAndRight } from "./shot-picture";
 import { useAgeView } from "./use-age-view";
 
 /** Made from the same stored result as the screen, in the daylight theme, readable in black and white. */
-export function PrintReport({ payload: stored, obs, keyframes, title, backHref, unchosen, session }: { payload: AnalysisPayload; obs: CaptureObservation; keyframes: Record<number, string>; title?: string; backHref: string; unchosen?: boolean; session?: StoredAnalysis["session"] }) {
+export function PrintReport({ payload: stored, obs, keyframes, title, filmed, backHref, unchosen, session }: { payload: AnalysisPayload; obs: CaptureObservation; keyframes: Record<number, string>; title?: string; filmed?: string; backHref: string; unchosen?: boolean; session?: StoredAnalysis["session"] }) {
   const p = useMemo(() => forDisplay(stored), [stored]);
   const { age, level } = useAgeView({ session, sample: !!stored.demo });
-  const paper = useMemo(() => reportOnPaper(p, { age, level, mediaKind: obs.media.kind, unchosen }), [p, age, level, obs.media.kind, unchosen]);
+  const paper = useMemo(() => reportOnPaper(p, { age, level, mediaKind: obs.media.kind, unchosen, filmed }), [p, age, level, obs.media.kind, unchosen, filmed]);
   const track = useMemo(() => batterTrack(obs), [obs]);
   const mark = useMemo(() => fixMark(p, obs), [p, obs]);
   const fix = p.plan && p.metrics.find((m) => m.id === p.plan!.priority.metricId);

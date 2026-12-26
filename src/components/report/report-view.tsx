@@ -72,6 +72,8 @@ interface Props {
   otherAngle?: { id: string; payload: AnalysisPayload } | null;
   /** Which shot this is, in a few words: its name and day. */
   title?: string;
+  /** When it was filmed, where that is known. */
+  filmed?: string;
   /** The on-device analysis id, for comparing with other shots and sharing this one. */
   analysisId?: string;
   /** Re-run the same tracks as another shot Aline analyses (offered when the shot was named as one). */
@@ -91,7 +93,7 @@ const noSubscribe = () => () => {};
 type SectionId = "model" | "evidence" | "training" | "comparison" | "progress" | "technical";
 
 export function ReportView({
-  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, analysisId, onAnalyseAs, unchosen, printHref, canShare, answerHref, modelCheck, modelRow,
+  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, filmed, analysisId, onAnalyseAs, unchosen, printHref, canShare, answerHref, modelCheck, modelRow,
 }: Props) {
   // The stored result's own sentences, in a reader's words (lib/display-text.ts).
   const p = useMemo(() => forDisplay(stored), [stored]);
@@ -240,7 +242,7 @@ export function ReportView({
           <Chevron size={18} className="rotate-180" /> {back.label}
         </Link>
         <div className="flex flex-wrap items-center gap-x-2">
-          {canShare && (confirmed || positionGraded(p)) && <ShareResult p={p} obs={obs} age={age} verdict={sum.verdict} lines={lines} />}
+          {canShare && (confirmed || positionGraded(p)) && <ShareResult p={p} filmed={filmed} obs={obs} age={age} verdict={sum.verdict} lines={lines} />}
           <Link href={printHref} prefetch={false} className="inline-flex min-h-12 items-center gap-2 pl-2 text-fg-muted hover:text-fg">
             <Download size={18} /> PDF
           </Link>

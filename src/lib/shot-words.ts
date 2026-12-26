@@ -9,6 +9,13 @@ import type { LocalProfile, StoredAnalysis } from "./store";
 export const SHOT_NAME: Record<TargetShot, string> = { front_foot_defence: "Front-foot defence", back_foot_defence: "Back-foot defence" };
 export const shotOf = (a: Pick<StoredAnalysis, "payload">): TargetShot => a.payload.requested_shot ?? "front_foot_defence";
 
+/**
+ * The day a shot goes by, wherever it is shown: the day it was filmed, as in the report's own heading.
+ * An older clip checked today is still that day's shot. The day it was checked stands in only where
+ * nothing says when it was filmed (a sample).
+ */
+export const shotDay = (checked: string, filmed?: string): string => new Date(filmed ?? checked).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+
 type Side = LocalProfile["handedness"];
 /**
  * Whether a report calls the batter left-handed. The analysis goes by what the clip shows (side-on,

@@ -267,7 +267,8 @@ async function check(engine) {
 
   await flow("your shots: open, name, find, delete", async () => {
     const id = (i) => `00000000-0000-4000-8000-00000000000${i}`;
-    const rows = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => generatedShot({ options: { seed: 40 + i }, id: id(i), at: new Date(Date.now() - i * 86400000).toISOString() })));
+    // Nine days' clips, all checked today.
+    const rows = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => generatedShot({ options: { seed: 40 + i }, id: id(i), recordedAt: new Date(Date.now() - i * 86400000).toISOString() })));
     await open("/privacy");
     const put = await b.later(
       function (list, done) {
@@ -298,6 +299,16 @@ async function check(engine) {
     await b.run((h) => document.querySelector(`a[href="${h}"]`).click(), `/report/${id(2)}`);
     await until(() => /front-foot defence/i.test(document.querySelector("#verdict")?.innerText ?? ""), "a saved report doesn't open");
     await picture("saved-report");
+    // Everything the picture has written on it, as it is written.
+    await b.run(() => {
+      window.__written = [];
+      const real = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...where) {
+        window.__written.push(text);
+        return real.call(this, text, ...where);
+      };
+      return true;
+    });
     await tap("Share", "button");
     await until(() => {
       const i = document.querySelector("dialog[open] img");
@@ -322,8 +333,15 @@ async function check(engine) {
     await wait(400);
     await picture("share");
     ok(await b.run(() => [...document.querySelectorAll("dialog[open] button")].filter((e) => /^(Send it|Save the picture|Copy the words)$/.test(e.innerText.trim())).length >= 2), "the picture can't be sent or saved");
+    // One shot has one day everywhere, the day it was filmed, whenever it was checked.
+    const filmed = rows[1].stored.recordedAt;
+    ok(await b.run((iso) => window.__written.includes(new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })), filmed), "the picture to share doesn't say the day it was filmed");
     await tap("Close", "dialog[open] button");
     await until(() => !document.querySelector("dialog[open]"), "the sharing sheet doesn't close");
+    await open(`/report/${id(2)}/print`);
+    await until((iso) => document.querySelector("main header")?.innerText.includes(new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })), "the printed report doesn't say the day it was filmed", 8000, filmed);
+    await open(`/report/${id(2)}`);
+    await until(() => !!document.querySelector("#verdict"), "the report doesn't open again");
     await tap("Name and notes", "summary");
     await b.type(await b.find("input[maxlength='120']"), "Nets with Sam");
     await tap("Tags", "label");

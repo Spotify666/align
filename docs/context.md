@@ -43,6 +43,9 @@ Done (docs/13, "Every age, and less of everything"):
   name and notes; every first page was held back half a second by a fade; a back-foot defence had no
   "your usual"; the second phone showed the check number too late to help; visits were said to be kept
   180 days and nothing removed them (now a daily job).
+- **One shot, one day**: a clip filmed last week and checked today had last week's date on its report but
+  today's on the picture to share and on paper. Now the day it was filmed everywhere (`shotDay`,
+  `src/lib/shot-words.ts`); the browser check has clips filmed before they are checked.
 - **The batting hand**: a report could say "left-handed" to someone who had just answered
   "Right-handed" (the clip decides which foot is in front, and a tracker can swap left and right). It
   no longer names a side the batter said it isn't; Technical details tells both. No measure changes.

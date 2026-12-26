@@ -9,6 +9,7 @@ import { SHOWN, type AgeView } from "@/lib/age-view";
 import { named, type AnswerLine, type NamedLine } from "@/lib/answer-words";
 import { batterTrack, framedAlike } from "@/lib/batter-track";
 import { fixMark } from "@/lib/shot-mark";
+import { shotDay } from "@/lib/shot-words";
 import { MARK, VIEW } from "../brand/logo-geometry";
 import { batterPainter, type Paint } from "./batter-painter";
 import { drawShot } from "./shot-stage";
@@ -77,6 +78,8 @@ export function layCard(verdict: string, lines: AnswerLine[], measure: (text: st
 
 export interface CardOf {
   p: AnalysisPayload;
+  /** When it was filmed, where that is known. */
+  filmed?: string;
   obs: CaptureObservation;
   age: AgeView;
   verdict: string;
@@ -84,7 +87,7 @@ export interface CardOf {
 }
 
 /** The finished picture, as a PNG. Throws when this device can't make one. */
-export async function resultCard({ p, obs, age, verdict, lines }: CardOf): Promise<Blob> {
+export async function resultCard({ p, filmed, obs, age, verdict, lines }: CardOf): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = CARD.w;
   canvas.height = CARD.h;
@@ -118,7 +121,7 @@ export async function resultCard({ p, obs, age, verdict, lines }: CardOf): Promi
   ctx.fillText("Aline", CARD.edge + (62 * VIEW.w) / VIEW.h + 20, 106);
   ctx.restore();
   const foot = CARD.h - 60;
-  write(new Date(p.created_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), CARD.w - CARD.edge, 104, "small", INK.dust, "right");
+  write(shotDay(p.created_at, filmed), CARD.w - CARD.edge, 104, "small", INK.dust, "right");
   write(location.host, CARD.edge, foot, "small", INK.dust);
   write("Drawn from the batter's own shot", CARD.w - CARD.edge, foot, "small", INK.dust, "right");
   for (const w of layout.writing) write(w.text, w.x, w.y, w.as, w.ink);

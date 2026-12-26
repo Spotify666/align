@@ -212,6 +212,7 @@ export function LocalReport({ id }: { id: string }) {
       baseline={state.baseline}
       reference={state.reference}
       title={own ? `${own}, ${day}` : day}
+      filmed={state.stored.recordedAt}
       analysisId={state.remote ? undefined : id}
       onAnalyseAs={state.remote ? undefined : analyseAs}
       unchosen={state.stored.session?.intended === null}

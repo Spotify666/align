@@ -37,7 +37,7 @@ function ShareSheet({ of, onClose }: { of: CardOf; onClose: () => void }) {
       .then((blob) => {
         if (!live) return;
         url = URL.createObjectURL(blob);
-        setCard({ url, file: new File([blob], `aline-${asked.p.requested_shot === "back_foot_defence" ? "back" : "front"}-foot-${asked.p.created_at.slice(0, 10)}.png`, { type: "image/png" }) });
+        setCard({ url, file: new File([blob], `aline-${asked.p.requested_shot === "back_foot_defence" ? "back" : "front"}-foot-${(asked.filmed ?? asked.p.created_at).slice(0, 10)}.png`, { type: "image/png" }) });
       })
       .catch(() => live && setCard("failed"));
     return () => {
