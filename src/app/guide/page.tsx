@@ -47,7 +47,7 @@ export default function GuidePage() {
   return (
     <div className="mx-auto max-w-2xl px-4 pb-16 pt-6 sm:px-6 sm:pt-12">
       <OpenOnHash />
-      <h1 className="display text-[2.4rem] sm:text-5xl">How to film</h1>
+      <h1 className="display text-[min(2.4rem,15vw)] sm:text-5xl">How to film</h1>
       <p className="mt-2 text-lg leading-snug text-fg-muted sm:text-xl">One shot, with the whole batter in the picture and the phone held still.</p>
 
       <section id="film" aria-label="Where to put the phone" className="mt-7 scroll-mt-24">

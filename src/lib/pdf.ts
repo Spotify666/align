@@ -70,9 +70,11 @@ export async function reportPdf(paper: Paper, opts: { title?: string; moments?: 
   };
 
   doc.setFont("helvetica", "bold").setFontSize(13).setTextColor(...INK).text("Aline", M, y + 11);
-  doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(...DUST);
-  doc.text(clean([paper.shot, paper.day, opts.title].filter(Boolean).join(", ")), W - M, y + 11, { align: "right" });
-  y += 24;
+  // A name can be long: beside "Aline" on as many lines as it takes, never over it.
+  const about = wrap([paper.shot, paper.day, opts.title].filter(Boolean).join(", "), 10, wide - 84);
+  doc.setTextColor(...DUST);
+  about.forEach((line, i) => doc.text(line, W - M, y + 11 + i * 14, { align: "right" }));
+  y += 10 + about.length * 14;
   rule(INK);
   y += 22;
   if (opts.sample) write("A sample made from generated movement, not a real recording.", { size: 10, color: DUST, after: 4 });

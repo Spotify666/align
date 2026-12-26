@@ -48,7 +48,7 @@ export function AnglesReport() {
   if (state.kind === "missing" || !c)
     return (
       <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
-        <h1 className="display text-[2.2rem] sm:text-5xl">Both clips aren&apos;t on this device</h1>
+        <h1 className="display text-title sm:text-5xl">Both clips aren&apos;t on this device</h1>
         <p className="mt-4 text-lg text-fg-muted">They are shown together only where both were checked.</p>
         <Link href="/sessions" className="btn btn-primary btn-lg mt-8">Your shots</Link>
       </div>
@@ -65,11 +65,11 @@ export function AnglesReport() {
         <Chevron size={18} className="rotate-180" /> Your shots
       </Link>
       <section aria-labelledby="verdict" className="max-w-3xl pt-4 sm:pt-8">
-        <div className="flex items-center justify-between gap-4 text-sm text-fg-muted">
+        <div className="flex items-center justify-between gap-4 text-sm text-fg-muted big:flex-wrap">
           <span>Two angles, one ball</span>
           <Angle label={c.summary.angle.short} />
         </div>
-        <h1 id="verdict" className="display mt-3 text-[2.2rem] sm:text-6xl"><WholeWords text={c.summary.verdict} /></h1>
+        <h1 id="verdict" className="display mt-3 text-title sm:text-6xl"><WholeWords text={c.summary.verdict} /></h1>
         {c.summary.lines.length > 0 && <AnswerLines lines={c.summary.lines} className="mt-6 max-w-2xl" />}
         <Link href={recordHref} className="btn btn-primary btn-lg mt-8">Film the next one</Link>
       </section>

@@ -72,6 +72,8 @@ interface Props {
   otherAngle?: { id: string; payload: AnalysisPayload } | null;
   /** Which shot this is, in a few words: its name and day. */
   title?: string;
+  /** When it was filmed, where that is known. */
+  filmed?: string;
   /** The on-device analysis id, for comparing with other shots and sharing this one. */
   analysisId?: string;
   /** Re-run the same tracks as another shot Aline analyses (offered when the shot was named as one). */
@@ -91,7 +93,7 @@ const noSubscribe = () => () => {};
 type SectionId = "model" | "evidence" | "training" | "comparison" | "progress" | "technical";
 
 export function ReportView({
-  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, analysisId, onAnalyseAs, unchosen, printHref, canShare, answerHref, modelCheck, modelRow,
+  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, filmed, analysisId, onAnalyseAs, unchosen, printHref, canShare, answerHref, modelCheck, modelRow,
 }: Props) {
   // The stored result's own sentences, in a reader's words (lib/display-text.ts).
   const p = useMemo(() => forDisplay(stored), [stored]);
@@ -240,7 +242,7 @@ export function ReportView({
           <Chevron size={18} className="rotate-180" /> {back.label}
         </Link>
         <div className="flex flex-wrap items-center gap-x-2">
-          {canShare && (confirmed || positionGraded(p)) && <ShareResult p={p} obs={obs} age={age} verdict={sum.verdict} lines={lines} />}
+          {canShare && (confirmed || positionGraded(p)) && <ShareResult p={p} filmed={filmed} obs={obs} age={age} verdict={sum.verdict} lines={lines} />}
           <Link href={printHref} prefetch={false} className="inline-flex min-h-12 items-center gap-2 pl-2 text-fg-muted hover:text-fg">
             <Download size={18} /> PDF
           </Link>
@@ -249,11 +251,11 @@ export function ReportView({
 
       {/* The answer, in at most five plain sentences. */}
       <section aria-labelledby="verdict" className="max-w-3xl pt-4 sm:pt-8">
-        <div className="flex items-center justify-between gap-4 text-sm text-fg-muted">
-          <span>{about}</span>
+        <div className="flex items-center justify-between gap-4 text-sm text-fg-muted big:flex-wrap">
+          <span className="min-w-0">{about}</span>
           <Angle label={sum.angle.short} />
         </div>
-        <h1 id="verdict" className="display mt-3 text-[2.2rem] sm:text-6xl"><WholeWords text={sum.verdict} /></h1>
+        <h1 id="verdict" className="display mt-3 text-title sm:text-6xl"><WholeWords text={sum.verdict} /></h1>
         {modelCheck?.applied && <p className="mt-4 text-fg-muted">Checked against your model: {modelCheck.name}</p>}
         {lines.length > 0 && <AnswerLines lines={lines} className="mt-6 max-w-2xl" />}
 

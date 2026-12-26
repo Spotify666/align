@@ -204,8 +204,8 @@ function MatchRow({ row, hint, axis, numbers }: { row: Row; hint?: string; axis:
   const apart = match.parts[0] && match.parts[0].similarity < 0.6 ? match.parts[0].name : null;
   return (
     <details className="fold">
-      <summary className="flex min-h-[4.5rem] items-center gap-4 py-3">
-        <span className="min-w-0 flex-1">
+      <summary className="flex min-h-[4.5rem] items-center gap-4 py-3 big:flex-wrap big:justify-between big:gap-y-1">
+        <span className="min-w-0 flex-1 big:basis-full">
           <span className="block font-semibold">{row.name}</span>
           <span className="mt-0.5 block text-sm text-fg-muted">{hint ?? row.provenance.brief}</span>
         </span>

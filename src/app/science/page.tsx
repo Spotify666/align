@@ -53,7 +53,7 @@ export default function SciencePage() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-12">
       <OpenOnHash />
-      <h1 className="display text-[2.4rem] sm:text-5xl">How it&apos;s measured</h1>
+      <h1 className="display text-[min(2.4rem,15vw)] sm:text-5xl">How it&apos;s measured</h1>
       <p className="mt-3 text-lg text-fg-muted">Aline measures first and explains after. It is new: its ranges come from coaching and haven&apos;t been tested on enough real players yet.</p>
 
       {line && <div className="mt-8"><LineFigure data={line} /></div>}

@@ -18,7 +18,7 @@ export function LineFigure({ data }: { data: HeroData }) {
   const pts = (xs: Array<[number, number]>) => xs.map((p) => p.map((v) => Math.round(v * 10) / 10).join(",")).join(" ");
   return (
     <figure>
-      <svg viewBox={`78 108 ${W - 82} ${H - 120}`} className="w-full" role="img" aria-label={`The line at contact. ${m.parts.map((p) => `${p.name} ${SAID[p.state]}`).join(". ")}.`}>
+      <svg viewBox={`78 108 ${W - 68} ${H - 120}`} className="w-full" role="img" aria-label={`The line at contact. ${m.parts.map((p) => `${p.name} ${SAID[p.state]}`).join(". ")}.`}>
         {pitchLines(undefined, W, H).map(([x1, y1, x2, y2], i) => (
           <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--line-strong)" />
         ))}

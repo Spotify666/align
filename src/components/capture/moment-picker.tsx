@@ -56,12 +56,12 @@ export function MomentPicker({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="display text-[2.2rem] sm:text-5xl">{many ? `We found ${windows.length} shots` : "Is this the shot?"}</h1>
+        <h1 className="display text-title sm:text-5xl">{many ? `We found ${windows.length} shots` : "Is this the shot?"}</h1>
         <p className="mt-2 text-lg leading-snug text-fg-muted">{many ? "Pick one. You can check the others after." : "It should show the whole shot."}</p>
       </div>
 
       {many && (
-        <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4" aria-label="Shots found in the clip">
+        <ul className="grid grid-cols-3 gap-3 big:grid-cols-2 sm:grid-cols-4" aria-label="Shots found in the clip">
           {windows.map((w, i) => (
             <li key={w.start}>
               <button type="button" onClick={() => onSelect(i)} aria-pressed={i === selected} className="group block w-full text-left">
@@ -69,7 +69,7 @@ export function MomentPicker({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={w.thumb} alt="" className="aspect-[3/4] w-full bg-stage object-cover sm:aspect-video" />
                 </span>
-                <span className="mt-1.5 flex justify-between gap-2 text-sm">
+                <span className="mt-1.5 flex justify-between gap-x-2 text-sm big:flex-wrap">
                   <span className={i === selected ? "font-medium" : "text-fg-muted"}>Shot {i + 1}</span>
                   <span className="num text-fg-subtle">{clock(w.peak)}</span>
                 </span>

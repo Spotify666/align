@@ -1071,14 +1071,34 @@ until the owner sets up a mail sender.
 
 ### Every device
 
-`npm run check:browsers` opens every page at five sizes (small phone, phone, phone on its side, tablet,
-laptop) and walks nine flows, a clip from upload to its answer among them, in Chrome's, Safari's
-(WebKit) and Firefox's engines. Found by it and fixed: Safari can't run the body models off the page
+`npm run check:browsers` opens every page at six sizes (a phone's page zoomed to twice its size, small
+phone, phone, phone on its side, tablet, laptop) and walks ten flows, a clip from upload to its answer
+among them, that one on a zoomed page too, in Chrome's, Safari's (WebKit) and Firefox's engines. Found by it and fixed: Safari can't run the body models off the page
 (they now run on it); a Safari private window refuses pictures (reports are kept without them); a
 browser that keeps nothing says so on the report; grey system dropdowns, focus and edges in Safari
 and in Windows' contrast themes; words cut or colliding when letters are set twice as large. A
 browser too old for the app says so in plain words instead of breaking. CI runs it on every push, one
 job for each engine.
+
+**A check that couldn't see (2026-12-26).** `check:pages` compared a page's width with `innerWidth`, and on
+a phone the browser zooms out to fit a page that is too wide, so `innerWidth` grows with it: sideways
+scrolling could never fail it, and "letters at twice their size: checked" was not true. It measures the
+page's own width now, on a 320 px phone too. At the usual size nothing had been missed but a shot or
+a model with one long word for a name (a shot starts out named after its video file: `VID_20261226_…`),
+which pushed the report, its printed page and the list of models sideways, and the camera angle off
+the screen. With large letters the landing's headline and buttons, Home, the back-foot sample and the
+design page ran off the side, and the landing took the layout of a phone on its side. All fixed; a
+coach's page with long names too (tried by hand, not in the check). The check also asks now that
+"Check your shot" is on the first screen of the landing and Home, upright or on its side.
+
+It still only looked at each page as it opens, as an adult. Going through every section at every age, and
+the whole of "Check your shot" by hand, found more, all with letters twice the size or the page zoomed to
+twice its size (an iPhone's "aA", Chrome's zoom): the shot viewer's buttons off the side, a child's ticks
+running over, names cut in Your shots, the model editor and a coach's form too wide, "Reading your shot"
+and each marking step squeezed into a sliver beside a picture, "Change" cut off, the pairing code broken
+over two lines, headlines breaking inside a word, and the bottom bar's names lying over each other. All
+fixed, and both browser checks now ask for it (`scripts/checks/crowded.mjs`): words cut short, cut
+through, off the side, over other words or broken in two, and anything a finger can't press.
 
 **Not verified**: real devices. Engines are not iPhones: an iPhone's camera, share sheet, status bar
 and memory, and a screen reader's speech, were not tried. The load was tried on copies, not on the

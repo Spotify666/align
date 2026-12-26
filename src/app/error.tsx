@@ -10,7 +10,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
   }, [error]);
   return (
     <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6 sm:py-20">
-      <h1 className="display text-[2.2rem] sm:text-5xl">This page didn&apos;t load</h1>
+      <h1 className="display text-title sm:text-5xl">This page didn&apos;t load</h1>
       <p className="mt-4 text-lg text-fg-muted">Your saved shots are safe on this device.</p>
       <div className="mt-8 flex flex-wrap gap-3">
         <button type="button" className="btn btn-primary btn-lg" onClick={reset}>Try again</button>

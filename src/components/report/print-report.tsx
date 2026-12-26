@@ -24,10 +24,10 @@ import { ShotStill, TRY_THIS, YouAndRight } from "./shot-picture";
 import { useAgeView } from "./use-age-view";
 
 /** Made from the same stored result as the screen, in the daylight theme, readable in black and white. */
-export function PrintReport({ payload: stored, obs, keyframes, title, backHref, unchosen, session }: { payload: AnalysisPayload; obs: CaptureObservation; keyframes: Record<number, string>; title?: string; backHref: string; unchosen?: boolean; session?: StoredAnalysis["session"] }) {
+export function PrintReport({ payload: stored, obs, keyframes, title, filmed, backHref, unchosen, session }: { payload: AnalysisPayload; obs: CaptureObservation; keyframes: Record<number, string>; title?: string; filmed?: string; backHref: string; unchosen?: boolean; session?: StoredAnalysis["session"] }) {
   const p = useMemo(() => forDisplay(stored), [stored]);
   const { age, level } = useAgeView({ session, sample: !!stored.demo });
-  const paper = useMemo(() => reportOnPaper(p, { age, level, mediaKind: obs.media.kind, unchosen }), [p, age, level, obs.media.kind, unchosen]);
+  const paper = useMemo(() => reportOnPaper(p, { age, level, mediaKind: obs.media.kind, unchosen, filmed }), [p, age, level, obs.media.kind, unchosen, filmed]);
   const track = useMemo(() => batterTrack(obs), [obs]);
   const mark = useMemo(() => fixMark(p, obs), [p, obs]);
   const fix = p.plan && p.metrics.find((m) => m.id === p.plan!.priority.metricId);
@@ -83,7 +83,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
 
       <header className="flex items-baseline justify-between gap-4 border-b border-fg pb-3">
         <p className="display text-lg">Aline</p>
-        <p className="text-right text-sm text-fg-muted">
+        <p className="min-w-0 text-right text-sm text-fg-muted">
           {[paper.shot, paper.day, title].filter(Boolean).join(", ")}
         </p>
       </header>
@@ -93,7 +93,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
         <h1 id="p-summary" className="display text-3xl"><WholeWords text={paper.verdict} /></h1>
         <ul className="mt-4 space-y-1.5">
           {paper.lines.map((l) => (
-            <li key={l.text} className={l.word ? "grid grid-cols-[6rem_1fr] gap-x-3" : ""}>
+            <li key={l.text} className={l.word ? "grid grid-cols-[6rem_1fr] gap-x-3 big:grid-cols-1" : ""}>
               {l.word && <span className={`font-semibold ${l.word === "Fix" ? "text-brand" : l.word === "Good" ? "text-ok" : "text-fg-muted"}`}>{l.word}</span>}
               <span className={l.word === "Fix" ? "font-semibold" : ""}>{l.text}</span>
             </li>
@@ -105,7 +105,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
       {moments.length > 0 && (
         <section aria-labelledby="p-moments" className="mt-8">
           <h2 id="p-moments" className="text-lg font-semibold">{photo ? "Your position" : "The shot"}</h2>
-          <div className={`mt-3 grid gap-3 ${moments.length === 1 ? "max-w-xs" : "grid-cols-3"}`}>
+          <div className={`mt-3 grid gap-3 ${moments.length === 1 ? "max-w-xs" : "grid-cols-3 big:grid-cols-1"}`}>
             {moments.map((m) => (
               <PaperMoment key={m.name} moment={m} obs={obs} track={track} src={keyframes[m.frame]} shown={shown} keep={keep}>
                 {!photo && <span className="font-semibold">{m.name}</span>}
@@ -164,7 +164,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, backHref, 
               </tbody>
             </table>
           ) : (
-            <ul className="mt-2 columns-2 gap-8 text-sm">
+            <ul className="mt-2 columns-2 gap-8 text-sm big:columns-1">
               {paper.checks.map((c) => (
                 <li key={c.id} className={`break-inside-avoid py-1 ${c.off ? "font-semibold" : ""}`}>{c.off && "Fix: "}{c.reading === "Not marked" ? c.name : c.reading}</li>
               ))}

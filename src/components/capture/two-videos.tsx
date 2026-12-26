@@ -125,12 +125,12 @@ function SlotCard({ slot, file, onPick }: { slot: Slot; file: File | null; onPic
           </span>
         )}
       </span>
-      <span className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-line">
+      <span className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-line big:min-h-[210px]">
         {file ? (
           <VideoThumb file={file} />
         ) : (
           <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-2 text-center text-fg-muted">
-            <Upload size={22} />
+            <Upload size={22} className="big:hidden" />
             <span className="text-sm font-medium text-fg">Choose</span>
             <span className="text-xs">{SLOT_HINT[slot]}</span>
           </span>
@@ -219,7 +219,7 @@ export function TwoVideoPicker({
     return (
       <section aria-labelledby="two-h" className="space-y-5">
         <Head says="Two videos of the same ball, filmed at the same time." back="Start again" onBack={onStartAgain} />
-        <div className="grid grid-cols-2 gap-3">{done.slot === "side" ? cards : [...cards].reverse()}</div>
+        <div className="grid grid-cols-2 gap-3 big:grid-cols-1">{done.slot === "side" ? cards : [...cards].reverse()}</div>
         <p aria-live="polite">
           {note ? (
             <span className="font-medium text-warn">{note}</span>
@@ -249,7 +249,7 @@ export function TwoVideoPicker({
     <section aria-labelledby="two-h" className="space-y-5">
       <Head says="Two phones film the same ball: one at the side, one in front." back="Back" onBack={onClose} />
       <DualPlan />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 big:grid-cols-1">
         {(["side", "front"] as const).map((slot) => (
           <div key={slot} className="flex min-w-0 flex-col gap-2">
             <SlotCard slot={slot} file={slots[slot]} onPick={pick(slot)} />
@@ -309,7 +309,7 @@ function Head({ says, back, onBack }: { says: string; back: string; onBack?: () 
         <Chevron size={18} className="rotate-180" />
         {back}
       </button>
-      <h1 id="two-h" className="display text-[2.2rem] sm:text-5xl">Two angles, one ball</h1>
+      <h1 id="two-h" className="display text-title sm:text-5xl">Two angles, one ball</h1>
       <p className="mt-2 text-lg leading-snug text-fg-muted">{says}</p>
     </div>
   );
@@ -320,7 +320,7 @@ export type TwoRun = { files: [File, File]; step: 1 | 2; firstAngle: "side" | "e
 /** While two videos are analysed: both, one after the other, each with where it is. */
 export function TwoVideoStrip({ run }: { run: TwoRun }) {
   return (
-    <ol className="grid grid-cols-2 gap-3" aria-label="Your two videos">
+    <ol className="grid grid-cols-2 gap-3 big:grid-cols-1" aria-label="Your two videos">
       {run.files.map((f, i) => {
         const n = (i + 1) as 1 | 2;
         const state = run.step === n ? "now" : run.step > n ? "done" : "next";

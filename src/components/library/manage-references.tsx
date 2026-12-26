@@ -99,7 +99,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <Link href="/library" className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
         <Chevron size={18} className="rotate-180" /> Reference library
       </Link>
-      <h1 className="display mt-2 text-[2.2rem] sm:text-5xl">Record a permission</h1>
+      <h1 className="display mt-2 text-title sm:text-5xl">Record a permission</h1>
       <p className="mb-8 mt-2 text-lg leading-snug text-fg-muted">A player appears in the library only once their agreement is signed.</p>
       {children}
     </div>

@@ -128,7 +128,7 @@ export function LocalReport({ id }: { id: string }) {
   if (state.kind === "unreachable")
     return (
       <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
-        <h1 className="display text-[2.2rem] sm:text-5xl">Couldn&apos;t reach your account</h1>
+        <h1 className="display text-title sm:text-5xl">Couldn&apos;t reach your account</h1>
         <p className="mt-4 text-lg text-fg-muted">This report isn&apos;t on this device. Check your connection and try again.</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <button type="button" className="btn btn-primary btn-lg" onClick={() => location.reload()}>Try again</button>
@@ -139,7 +139,7 @@ export function LocalReport({ id }: { id: string }) {
   if (state.kind === "missing")
     return (
       <div className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
-        <h1 className="display text-[2.2rem] sm:text-5xl">This report isn&apos;t here</h1>
+        <h1 className="display text-title sm:text-5xl">This report isn&apos;t here</h1>
         <p className="mt-4 text-lg text-fg-muted">A report stays on the device that made it, unless it was saved to an account.</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/sessions" className="btn btn-primary btn-lg">Your shots</Link>
@@ -212,6 +212,7 @@ export function LocalReport({ id }: { id: string }) {
       baseline={state.baseline}
       reference={state.reference}
       title={own ? `${own}, ${day}` : day}
+      filmed={state.stored.recordedAt}
       analysisId={state.remote ? undefined : id}
       onAnalyseAs={state.remote ? undefined : analyseAs}
       unchosen={state.stored.session?.intended === null}

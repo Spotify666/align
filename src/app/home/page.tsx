@@ -14,7 +14,7 @@ export default function AppHome() {
     <div className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-12">
       <section className="lg:grid lg:grid-cols-[1fr_22rem] lg:items-end lg:gap-12">
         <div>
-          <h1 className="display text-[2.6rem] sm:text-6xl">Film one shot.</h1>
+          <h1 className="display text-[min(2.6rem,16.5vw)] sm:text-6xl">Film one shot.</h1>
           <p className="mt-2 text-lg leading-snug text-fg-muted sm:text-xl">See what was good, and the one thing to fix.</p>
         </div>
         <Link href="/check" className="btn btn-primary btn-lg mt-6 w-full lg:mt-0">Check your shot</Link>

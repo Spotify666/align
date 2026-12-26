@@ -91,7 +91,7 @@ export function Versions({ payload, result }: { payload: AnalysisPayload; result
   ];
   return (
     <div>
-      <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5 text-sm">
+      <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5 text-sm big:grid-cols-1">
         {rows.map(([k, val]) => (
           <div key={k} className="contents">
             <dt className="text-fg-muted">{k}</dt>

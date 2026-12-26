@@ -11,7 +11,7 @@ export function CheckIntro({ title = "Check your shot", children, says }: { titl
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="display text-[2.4rem] sm:text-5xl">{title}</h1>
+        <h1 className="display text-[min(2.4rem,15vw)] sm:text-5xl">{title}</h1>
         <p className="mt-2 text-lg leading-snug text-fg-muted">{says}</p>
       </div>
       <FramingPicture />

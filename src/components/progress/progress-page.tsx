@@ -60,7 +60,7 @@ export function ProgressPage({ example }: { example: { count: number; trends: Tr
   const checked = all.filter((a) => shotOf(a) === shot).length;
   return (
     <div className="mx-auto max-w-5xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
-      <h1 className="display text-[2.2rem] sm:text-5xl">Progress</h1>
+      <h1 className="display text-title sm:text-5xl">Progress</h1>
 
       {demo ? (
         <>

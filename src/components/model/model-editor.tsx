@@ -359,7 +359,7 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
                   </select>
                 </label>
                 {point && (
-                  <div className="mt-4 grid grid-cols-3 gap-3">
+                  <div className="mt-4 grid grid-cols-3 gap-3 big:grid-cols-1">
                     {AXIS.filter((a) => (a.i === 0 ? model.angles !== "front" : a.i === 2 ? model.angles !== "side" : true)).map((a) => (
                       <label key={a.label}>
                         <span className="text-sm font-semibold">{a.label}</span>
@@ -424,9 +424,9 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
 const Numbers = ({ rows }: { rows: Array<readonly [string, string]> }) => (
   <dl className="divide-y divide-line border-y border-line">
     {rows.map(([name, value]) => (
-      <div key={name} className="flex items-baseline justify-between gap-4 py-2.5">
+      <div key={name} className="flex items-baseline justify-between gap-x-4 py-2.5 big:flex-wrap">
         <dt className="text-fg-muted">{name}</dt>
-        <dd className="num shrink-0 font-medium">{value}</dd>
+        <dd className="num shrink-0 font-medium big:shrink">{value}</dd>
       </div>
     ))}
   </dl>

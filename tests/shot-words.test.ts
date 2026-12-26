@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_ORDER, sampleAnalysis } from "@/lib/demo";
-import { calledLeft, ownTitle, shotWords } from "@/lib/shot-words";
+import { reportOnPaper } from "@/lib/report-paper";
+import { calledLeft, ownTitle, shotDay, shotWords } from "@/lib/shot-words";
 import { AGE_BANDS, type LocalProfile, type StoredAnalysis } from "@/lib/store";
 
 // A saved shot in one line on Home and in the list: short, the thing worth knowing, and never a number.
@@ -32,6 +33,18 @@ describe("a saved shot in a list", () => {
     // A sample, or a player's shot read by their coach: nobody here to have said.
     expect(calledLeft("left", null)).toBe(true);
     for (const said of ["left", "right", null] as const) expect(calledLeft("right", said)).toBe(false);
+  });
+
+  it("goes by the day it was filmed, on paper too, however late it was checked", () => {
+    const { payload } = stored("valid_ffd");
+    const filmed = "2026-03-04T12:00:00.000Z";
+    expect(shotDay(payload.created_at, filmed)).toMatch(/2026/);
+    expect(shotDay(payload.created_at, filmed)).toBe(shotDay(filmed));
+    expect(shotDay(payload.created_at, filmed)).not.toBe(shotDay(payload.created_at));
+    const paper = (when?: string) => reportOnPaper(payload, { age: "adult", level: "plain", mediaKind: "video", filmed: when }).day;
+    expect(paper(filmed)).toBe(shotDay(filmed));
+    // A sample was never filmed: the day it was checked.
+    expect(paper()).toBe(shotDay(payload.created_at));
   });
 
   it("a name the batter gave is theirs; the shot's own name isn't one", () => {

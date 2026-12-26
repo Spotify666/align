@@ -47,7 +47,7 @@ export default function DesignSystemPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-12 px-4 py-10 sm:px-6 sm:py-14">
       <header>
-        <h1 className="display text-[2.4rem] sm:text-6xl">What Aline is built from</h1>
+        <h1 className="display text-[min(2.4rem,15vw)] sm:text-6xl">What Aline is built from</h1>
         <p className="mt-4 text-lg text-fg-muted">
           <Hold
             more={
@@ -64,7 +64,7 @@ export default function DesignSystemPage() {
       </header>
 
       <Block title="Colours" rule="Dark on the left, daylight on the right. A test holds every pair of text and ground to a readable contrast.">
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-3 big:grid-cols-1 sm:grid-cols-5">
           {TOKENS.map(([name, dark, light, use]) => (
             <li key={name}>
               <span aria-hidden className="flex h-16 overflow-hidden rounded-2xl border border-line">
@@ -96,7 +96,7 @@ export default function DesignSystemPage() {
       </Block>
 
       <Block title="The answer" rule="At most five sentences: what was good, the one thing to fix, what to remember.">
-        <div className="flex items-start justify-between gap-6">
+        <div className="flex items-start justify-between gap-6 big:flex-wrap">
           <p className="display text-3xl">{sum.verdict}</p>
           <Angle label={sum.angle.short} />
         </div>

@@ -193,7 +193,7 @@ export function LearnTheShot({ start = "front", className = "" }: { start?: Stor
             {steps(shot, bats).map((s) => (
               <li key={s.k} className="border-b border-line">
                 <Hold className="w-full justify-between py-2" more={<p>{s.d}</p>}>
-                  <span className="grid grid-cols-[5.75rem_1fr] items-baseline gap-x-3">
+                  <span className="grid grid-cols-[5.75rem_1fr] items-baseline gap-x-3 big:grid-cols-1">
                     <span className="font-semibold">{s.k}</span>
                     <span className="text-fg-muted">{s.s}</span>
                   </span>

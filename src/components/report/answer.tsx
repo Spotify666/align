@@ -17,7 +17,7 @@ export function AnswerLines({ lines, className = "" }: { lines: AnswerLine[]; cl
     <ul aria-label="Summary" className={`space-y-3 text-lg leading-snug ${className}`}>
       {rows.map((l, i) =>
         l.word ? (
-          <li key={l.text} className="grid grid-cols-[5.75rem_1fr] gap-x-3">
+          <li key={l.text} className="grid grid-cols-[5.75rem_1fr] gap-x-3 big:grid-cols-1">
             <span className={`text-base font-semibold ${TONE[l.word]}`}>
               <span aria-hidden>{rows[i - 1]?.word === l.word ? "" : l.word}</span>
               <span className="sr-only">{l.word}: </span>

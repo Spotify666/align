@@ -194,15 +194,15 @@ export function Visitors() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
-      <h1 className="display text-[2.2rem] sm:text-5xl">Visitors</h1>
+      <h1 className="display text-title sm:text-5xl">Visitors</h1>
       <p className="mt-3 text-lg text-fg-muted">Who used Aline. One person is one phone or computer, and bots aren&apos;t counted.</p>
       {failed && <p role="alert" className="mt-6 text-bad">The numbers couldn&apos;t be loaded. Check your connection and try again.</p>}
       {!data && !failed && <p className="mt-6 text-fg-muted" role="status">Counting…</p>}
       {data && (
         <>
-          <table className="mt-7 w-full table-fixed">
+          <table className="mt-7 w-full table-fixed text-[min(1rem,7vw)]">
             <thead>
-              <tr className="border-b border-line text-sm text-fg-muted">
+              <tr className="border-b border-line text-[min(0.9375rem,6.5vw)] text-fg-muted">
                 <th scope="col" className="w-[31%] py-2.5 text-left font-medium"><span className="sr-only">What is counted</span></th>
                 {["Today", "7 days", "30 days"].map((h) => <th key={h} scope="col" className="py-2.5 text-right font-medium">{h}</th>)}
               </tr>

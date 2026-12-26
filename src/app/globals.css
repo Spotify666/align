@@ -6,7 +6,11 @@
     @slot;
   }
 }
-@custom-variant low (@media (max-height: 32rem));
+/* A phone on its side, however large its letters are (its height is in them too: held upright, it isn't low). */
+@custom-variant low (@media (orientation: landscape) and (max-height: 32rem));
+/* A phone whose owner set large text: the width is in their letters, and only a few words fit across.
+   What sits side by side goes one under another. */
+@custom-variant big (@media (max-width: 19em));
 
 /*
   Aline design tokens: two tones, flat. Black ink on sage-cream paper (#000 on #E3EADF) in
@@ -170,6 +174,17 @@
   --text-xs--line-height: 1.45;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.5;
+  /* For a reader with large letters, a headline stops growing where its longest word still fits across
+     a phone. At the usual letter size each is the plain size before the comma, from 320 px up. */
+  --text-lg: min(1.125rem, 10vw);
+  --text-xl: min(1.25rem, 10.5vw);
+  --text-2xl: min(1.5rem, 11vw);
+  --text-3xl: min(1.875rem, 12.5vw);
+  --text-4xl: min(2.25rem, 14vw);
+  --text-5xl: min(3rem, 15vw);
+  --text-6xl: min(3.75rem, 16.5vw);
+  /* A page's name, on a phone. */
+  --text-title: min(2.2rem, 15vw);
 }
 @theme inline {
   --color-bg: var(--bg);
@@ -219,6 +234,8 @@
     font-size: 1rem;
     line-height: 1.55;
     letter-spacing: -0.006em;
+    /* A name can be one long word, as a phone names a file: it breaks rather than widen the page. */
+    overflow-wrap: break-word;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
@@ -832,6 +849,11 @@ dialog:focus,
   color: var(--fg-muted);
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+/* An icon beside words keeps its size, however long the words. */
+.pill > svg,
+.btn > svg {
+  flex-shrink: 0;
 }
 .pill:hover {
   color: var(--fg);

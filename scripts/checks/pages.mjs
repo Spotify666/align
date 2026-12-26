@@ -4,7 +4,7 @@
 // closed section opened (a report's for each age it can be shown for, and the menu), and fails
 // (exit 1) on any of:
 //   - an accessibility violation (axe-core)
-//   - sideways page scroll
+//   - sideways page scroll, words cut short, cut through, off the side or over other words (crowded.mjs)
 //   - a control under 44 px (links inside running text are exempt, as WCAG 2.5.8 allows)
 //   - a box to type in or choose from with letters under 16 px (an iPhone zooms the page for one)
 //   - a word drawn in a picture that runs off its left or right edge
@@ -12,7 +12,10 @@
 //   - more or fewer than one h1
 //   - an internal link that doesn't answer
 //   - a paragraph of 30 words or more showing when the page opens (keep it short; <Hold> the rest)
-//   - with the browser's letters set twice as large: sideways scroll, or a control off the side
+//   - the same words, on a phone and a small one with the browser's letters set twice as large, and on
+//     a page zoomed to twice its size: every section again, for every age
+//   - a section, or an age, that a finger can't press because something lies over it
+//   - on the landing and Home, the main button below the first screen, upright or on its side
 // The pages that show what a person has kept are opened twice: empty, and with ten shots and a
 // model on the device (made by the engine's own generator, as each age sees them).
 // The database is never called: pages that draw from it get one sample answer, the same on
@@ -30,6 +33,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
 import { aModel, settle, tenShots } from "../../tests/e2e/helpers.mjs";
+import { crowded } from "./crowded.mjs";
 import { KEPT_PAGES, MORE_SAMPLES, PAGES, VISITS } from "./pages-list.mjs";
 
 const require = createRequire(import.meta.url);
@@ -43,6 +47,13 @@ const port = process.env.PORT ?? "3111";
 const base = process.env.BASE ?? `http://localhost:${port}`;
 const timing = !!process.env.TIMING;
 const AGES = ["Under 13", "13 to 18", "Adults"];
+// For whoever needs it larger: their letters set twice as large (the browser's own setting), and the
+// page zoomed to twice its size (an iPhone's "aA", Chrome's zoom), which is a screen half as wide.
+const LARGER = [
+  { as: "large letters at 390", width: 390, height: 844, letters: true },
+  { as: "large letters at 320", width: 320, height: 568, letters: true },
+  { as: "zoomed to twice its size", width: 195, height: 422 },
+];
 // Pages side by side, one at a time when their speed is being measured.
 const AT_ONCE = timing ? 1 : Math.max(1, Math.min(4, availableParallelism()));
 
@@ -70,7 +81,14 @@ const database = (route) => {
 
 // What a person has kept: ten shots over ten weeks, one of them another shot, and a model of their own.
 const shots = kept.length ? await tenShots() : [];
-const model = aModel();
+// The one that is opened reads as a real clip's result does, and is named as a phone names a file: one
+// long word, with no space in it to break at.
+const FILE_NAME = "VID_20261226_103412_slow_motion_nets_front_foot_defence_export_1080p";
+if (shots[9]) {
+  delete shots[9].stored.payload.demo;
+  Object.assign(shots[9].stored, { title: FILE_NAME, notes: FILE_NAME });
+}
+const model = { ...aModel(), name: FILE_NAME };
 const address = (path) => path.replace(":shot", shots[9]?.stored.id ?? "").replace(":model", model.id);
 const keep = (page, ageBand) => settle(page, base, { ageBand, shots, models: [model] });
 
@@ -102,7 +120,6 @@ const read = () => {
     return showing(t) && getComputedStyle(t.ownerSVGElement).overflow !== "visible" && (r.left < box.left - 1 || r.right > box.right + 1);
   });
   return {
-    wide: document.documentElement.scrollWidth > innerWidth + 1,
     h1: document.querySelectorAll("h1").length,
     small: small.map((e) => `control under 44 px: ${said(e)} (${Math.round(e.getBoundingClientRect().height)} px)`),
     cut: cut.map((e) => `a drawn word runs off its picture: ${said(e)}`),
@@ -111,7 +128,61 @@ const read = () => {
   };
 };
 
+/** Opens every closed row. Some draw what they hold, more closed rows among it, only once opened. */
+const open = async (page) => {
+  for (let i = 0; i < 5; i++) {
+    const opened = await page.evaluate(() => {
+      const shut = [...document.querySelectorAll("details:not([open])")];
+      shut.forEach((d) => (d.open = true));
+      return shut.length;
+    });
+    if (!opened) break;
+    await page.waitForTimeout(150);
+  }
+  // Measured at rest: a row still opening is not yet its size.
+  await page.waitForTimeout(250);
+};
+
+/** Goes through all a page has: its closed rows, the menu (from Home), and a report's sections one by one, a sample's for each age. */
+const walk = async (page, at, look, say) => {
+  // Pressed as a finger would. What lies over it is said, and the walk goes on.
+  const press = (it, name) => it.click({ timeout: 4000 }).catch(() => (say(`"${name}" can't be pressed`), it.evaluate((e) => e.click())));
+  await open(page);
+  await look("");
+  if (at === "/home") {
+    await press(page.getByRole("button", { name: "Open menu" }), "Open menu");
+    await page.waitForTimeout(300);
+    await look(" → menu");
+  }
+  // A report's sections are buttons, each opened in turn. A sample can be shown for any age.
+  const sections = async (as) => {
+    const rows = page.locator("main button[aria-expanded]");
+    const n = await rows.count();
+    if (!n && at !== "/sample/capture_failed") say(`no sections${as}`);
+    for (let i = 0; i < n; i++) {
+      const name = (await rows.nth(i).innerText()).split("\n")[0].trim();
+      if ((await rows.nth(i).getAttribute("aria-expanded")) !== "true") await press(rows.nth(i), name);
+      await page.waitForTimeout(200);
+      await open(page);
+      await look(`${as} → ${name}`);
+    }
+  };
+  if (at === "/report/:shot") await sections("");
+  if (/^\/sample\/[^/]+$/.test(at))
+    for (const age of AGES) {
+      const pill = page.locator("main label").filter({ hasText: age }).first();
+      if (!(await pill.count())) {
+        say(`can't be shown for "${age}"`);
+        continue;
+      }
+      await press(pill, age);
+      await page.waitForTimeout(150);
+      await sections(` → ${age}`);
+    }
+};
+
 const browser = await chromium.launch();
+const large = await chromium.launch({ args: ["--blink-settings=defaultFontSize=32,defaultFixedFontSize=26"] });
 try {
   // As each age sees them: the pages with what a person has kept differ by it, the rest are asked below.
   const jobs = ["dark", "light"].flatMap((theme, i) => [
@@ -150,30 +221,15 @@ try {
       const m = await page.evaluate(() => ({ lcp: Math.round(window.__lcp), tbt: Math.round(window.__tbt), cls: +window.__cls.toFixed(3) }));
       rows.push(`${path} | ${m.lcp} ms | ${m.tbt} ms | ${m.cls} | ${Math.round(load.bytes / 1024)} KB`);
     }
-    // Some sections draw what they hold, more closed rows among it, only once opened.
-    const open = async () => {
-      for (let i = 0; i < 5; i++) {
-        const opened = await page.evaluate(() => {
-          const shut = [...document.querySelectorAll("details:not([open])")];
-          shut.forEach((d) => (d.open = true));
-          return shut.length;
-        });
-        if (!opened) break;
-        await page.waitForTimeout(150);
-      }
-      // Measured at rest: a row still opening is not yet its size.
-      await page.waitForTimeout(250);
-    };
+    const say = (what, where = "") => problems.push(`${theme} ${path}${where}: ${what}`);
     const check = async (where) => {
       const m = await page.evaluate(read);
-      const say = (what) => problems.push(`${theme} ${path}${where}: ${what}`);
       m.links.forEach((l) => links.add(l));
-      if (m.wide) say("the page scrolls sideways");
-      if (m.h1 !== 1) say(`${m.h1} h1 headings (one expected)`);
-      for (const s of new Set([...m.small, ...m.zooms, ...m.cut])) say(s);
+      if (m.h1 !== 1) say(`${m.h1} h1 headings (one expected)`, where);
+      for (const s of new Set([...m.small, ...m.zooms, ...m.cut, ...(await page.evaluate(crowded, FILE_NAME))])) say(s, where);
       if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ content: axe });
       const found = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map((v) => `${v.id} (${v.impact}, ${v.nodes.length}): ${v.nodes[0].target.join(" ")}`));
-      found.forEach(say);
+      found.forEach((f) => say(f, where));
     };
     // Short on the page (the owner, 2026-11-17): no paragraph of 30 words or more shows on
     // arrival. The full text belongs behind a long press (components/common/hold.tsx).
@@ -185,41 +241,20 @@ try {
         .map((t) => `${t.split(/\s+/).length} words: "${t.slice(0, 60)}…"`),
     );
     // A print layout is paper: nothing to press there, so the full text stays.
-    if (!at.endsWith("/print")) for (const l of long) problems.push(`${theme} ${path}: a long paragraph on arrival (${l}); put the full text behind a <Hold>`);
-    await open();
-    await check("");
-    if (path === "/home") {
-      await page.getByRole("button", { name: "Open menu" }).click();
-      await page.waitForTimeout(300);
-      await check(" → menu");
-    }
-    // A report's sections are buttons, each opened in turn. A sample can be shown for any age.
-    const sections = async (as) => {
-      const rows = page.locator("main button[aria-expanded]");
-      const n = await rows.count();
-      if (!n && at !== "/sample/capture_failed") problems.push(`${path}${as}: no sections`);
-      for (let i = 0; i < n; i++) {
-        const name = (await rows.nth(i).innerText()).split("\n")[0].trim();
-        if ((await rows.nth(i).getAttribute("aria-expanded")) !== "true") await rows.nth(i).click();
-        await page.waitForTimeout(200);
-        await open();
-        await check(`${as} → ${name}`);
-      }
-    };
-    if (at === "/report/:shot") await sections("");
-    if (/^\/sample\/[^/]+$/.test(at)) {
-      for (const age of AGES) {
-        const pill = page.locator("main label").filter({ hasText: age });
-        if (!(await pill.count())) {
-          problems.push(`${path}: can't be shown for "${age}"`);
-          continue;
-        }
-        await pill.first().click();
-        await page.waitForTimeout(150);
-        await sections(` → ${age}`);
-      }
-    }
-    for (const e of new Set(errors)) problems.push(`${theme} ${path}: ${e}`);
+    if (!at.endsWith("/print")) for (const l of long) say(`a long paragraph on arrival (${l}); put the full text behind a <Hold>`);
+    await walk(page, at, check, say);
+    for (const e of new Set(errors)) say(e);
+    await ctx.close();
+  });
+  // The one thing to do, "Check your shot", is on the first screen: upright, on its side, small or large.
+  const first = ["/", "/home"].filter((p) => pages.includes(p)).flatMap((at) => [[195, 422], [320, 568], [390, 844], [568, 320], [844, 390], [820, 1180], [1280, 800]].map(([width, height]) => ({ at, width, height })));
+  await each(first, async ({ at, width, height }) => {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    await ctx.route(/supabase\.co/, database);
+    const page = await ctx.newPage();
+    await page.goto(base + at, { waitUntil: "load", timeout: 60000 }).catch(() => null);
+    const end = await page.locator("main .btn-primary").first().evaluate((e) => e.getBoundingClientRect().bottom).catch(() => Infinity);
+    if (end > height) problems.push(`${at} at ${width} by ${height}: the main button is below the first screen`);
     await ctx.close();
   });
   const ctx = await browser.newContext();
@@ -227,41 +262,29 @@ try {
     const r = await ctx.request.get(base + l, { maxRedirects: 5 }).catch(() => null);
     if (!r || r.status() >= 400) problems.push(`link ${l}: answered ${r?.status() ?? "nothing"}`);
   });
-} finally {
-  await browser.close();
-}
-
-// The same phone, its owner's letters twice as large (the browser's own setting, not a zoom).
-const large = await chromium.launch({ args: ["--blink-settings=defaultFontSize=32,defaultFixedFontSize=26"] });
-try {
-  await each([...pages.map((at) => ({ at })), ...kept.map((at) => ({ at, ageBand: "adult" }))].filter((j) => !j.at.endsWith("/print")), async ({ at, ageBand }) => {
-    const path = ageBand ? `${at} (with shots)` : at;
-    const ctx = await large.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  // The same pages, larger, for each age that sees them differently.
+  const seen = [...pages.map((at) => ({ at })), ...kept.flatMap((at) => ["u13", "13_15", "adult"].map((ageBand) => ({ at, ageBand })))].filter((j) => !j.at.endsWith("/print"));
+  await each(LARGER.flatMap((size) => seen.map((j) => ({ ...j, size }))), async ({ at, ageBand, size }) => {
+    const ctx = await (size.letters ? large : browser).newContext({ viewport: { width: size.width, height: size.height }, isMobile: true, hasTouch: true });
     await ctx.route(/supabase\.co/, database);
     const page = await ctx.newPage();
+    const say = (what, where = "") => problems.push(`${size.as}, ${ageBand ? `${at} (with shots, ${ageBand})` : at}${where}: ${what}`);
+    const look = async (where) => (await page.evaluate(crowded, FILE_NAME)).forEach((f) => say(f, where));
     if (ageBand) await keep(page, ageBand);
     await page.goto(base + address(at), { waitUntil: "load", timeout: 60000 }).catch(() => null);
     await page.waitForTimeout(700);
-    const m = await page.evaluate(() => {
-      const off = [...document.querySelectorAll("a,button,input,select,summary,label,h1,h2,h3")].filter((e) => {
-        const r = e.getBoundingClientRect();
-        if (!r.width || !r.height || e.closest(".sr-only") || (r.right <= innerWidth + 1 && r.left >= -1)) return false;
-        for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return false;
-        return true;
-      });
-      return { wide: document.documentElement.scrollWidth - innerWidth, off: off.map((e) => (e.innerText || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 28)) };
-    });
-    if (m.wide > 1) problems.push(`large letters ${path}: the page scrolls sideways by ${m.wide} px`);
-    for (const o of new Set(m.off)) problems.push(`large letters ${path}: off the side: ${o}`);
+    await look(" on arrival");
+    await walk(page, at, look, say);
     await ctx.close();
   });
 } finally {
+  await browser.close();
   await large.close();
   stop();
 }
 
 if (rows.length) console.log(["page | largest paint | blocking | layout shift | bytes", ...rows].join("\n"));
-console.log(`${pages.length} pages, ${kept.length} of them again with shots on the device, 2 themes, ${AGES.length} ages, large letters, ${links.size} internal links.`);
+console.log(`${pages.length} pages, ${kept.length} of them again with shots on the device, 2 themes, ${AGES.length} ages, ${LARGER.length} larger sizes, ${links.size} internal links.`);
 if (problems.length) {
   console.error(`${problems.length} problem${problems.length === 1 ? "" : "s"}:\n- ${[...new Set(problems)].join("\n- ")}`);
   process.exit(1);

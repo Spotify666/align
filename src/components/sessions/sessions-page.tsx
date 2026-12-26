@@ -100,7 +100,7 @@ export function SessionsPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
-      <h1 className="display text-[2.2rem] sm:text-5xl">Your shots</h1>
+      <h1 className="display text-title sm:text-5xl">Your shots</h1>
 
       {unread && <CantRead what="your shots" />}
       {rows.length === 0 && !unread && (
@@ -115,9 +115,9 @@ export function SessionsPage() {
       {rows.length > 0 && (
         <>
           {rows.length >= SEARCH_FROM && (
-            <div className="mt-5 flex gap-2">
-              <input type="search" className="field min-w-0 flex-1" placeholder="Find a shot" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a shot by its name, notes or tags" />
-              <select className="field !w-auto max-w-[45%] shrink-0" value={result} onChange={(e) => setResult(e.target.value as AnalysisStatus | "all")} aria-label="Which results">
+            <div className="mt-5 flex gap-2 big:flex-col">
+              <input type="search" className="field min-w-0 flex-1 big:flex-none" placeholder="Find a shot" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a shot by its name, notes or tags" />
+              <select className="field !w-auto max-w-[45%] shrink-0 big:!w-full big:max-w-none" value={result} onChange={(e) => setResult(e.target.value as AnalysisStatus | "all")} aria-label="Which results">
                 <option value="all">All results</option>
                 {RESULTS.map((s) => (
                   <option key={s} value={s}>{STATUS_META[s].short}</option>
@@ -139,13 +139,13 @@ export function SessionsPage() {
               <ul className="mt-2 divide-y divide-line border-y border-line">
                 {d.rows.map((r) => (
                   <li key={r.id}>
-                    <Link href={`/report/${r.id}`} prefetch={false} className="flex items-center gap-4 py-3.5 hover:bg-tint">
+                    <Link href={`/report/${r.id}`} prefetch={false} className="flex items-center gap-4 py-3.5 hover:bg-tint big:flex-wrap">
                       <ShotThumb shot={r.shot} status={{ analysis_status: r.status, mode: r.shot?.payload.mode ?? "video" }} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{r.title}</span>
-                        <span className="mt-0.5 line-clamp-2 text-fg-muted">{r.words}</span>
+                      <span className="min-w-0 flex-1 big:basis-full">
+                        <span className="block truncate font-semibold big:line-clamp-3 big:whitespace-normal">{r.title}</span>
+                        <span className="mt-0.5 line-clamp-2 text-fg-muted big:line-clamp-none">{r.words}</span>
                       </span>
-                      <Chevron size={20} className="shrink-0 text-fg-subtle" />
+                      <Chevron size={20} className="shrink-0 text-fg-subtle big:hidden" />
                     </Link>
                   </li>
                 ))}

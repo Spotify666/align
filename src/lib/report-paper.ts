@@ -8,6 +8,7 @@ import { fixSentence, friendlyRange, friendlyValue, plainSummary, type ReadingLe
 import type { AnalysisPayload, Drill, Metric } from "@/engine/types";
 import type { AgeView } from "./age-view";
 import { named } from "./answer-words";
+import { shotDay } from "./shot-words";
 
 /** The four steps of a drill ladder, easiest first (engine/coaching.ts). */
 export const DRILL_STEP: Record<NonNullable<Drill["level"]>, string> = {
@@ -62,8 +63,8 @@ const check = (m: Metric): PaperCheck => ({
   off: m.inRange === false,
 });
 
-/** `p` is the payload as shown on the screen (`forDisplay`). */
-export function reportOnPaper(p: AnalysisPayload, opts: { age: AgeView; level: ReadingLevel; mediaKind: "video" | "photo"; unchosen?: boolean }): Paper {
+/** `p` is the payload as shown on the screen (`forDisplay`); `filmed`, when the shot was. */
+export function reportOnPaper(p: AnalysisPayload, opts: { age: AgeView; level: ReadingLevel; mediaKind: "video" | "photo"; unchosen?: boolean; filmed?: string }): Paper {
   const child = opts.age === "child";
   const adult = opts.age === "adult";
   const sum = plainSummary(p, { mediaKind: opts.mediaKind, level: opts.level, unchosen: opts.unchosen });
@@ -76,7 +77,7 @@ export function reportOnPaper(p: AnalysisPayload, opts: { age: AgeView; level: R
   const sure = adult && p.shot_probabilities && p.analysis_status === "valid" && p.mode === "video" ? Math.max(...Object.values(p.shot_probabilities).filter((x): x is number => typeof x === "number")) : null;
   return {
     shot: SHOT[p.requested_shot] ?? SHOT.front_foot_defence!,
-    day: new Date(p.created_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }),
+    day: shotDay(p.created_at, opts.filmed),
     angle: sum.angle.short,
     verdict: sum.verdict,
     lines: sum.lines.map((l) => ({ word: named(l).word ?? "", text: named(l).text })),

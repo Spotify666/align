@@ -37,7 +37,7 @@ function ShareSheet({ of, onClose }: { of: CardOf; onClose: () => void }) {
       .then((blob) => {
         if (!live) return;
         url = URL.createObjectURL(blob);
-        setCard({ url, file: new File([blob], `aline-${asked.p.requested_shot === "back_foot_defence" ? "back" : "front"}-foot-${asked.p.created_at.slice(0, 10)}.png`, { type: "image/png" }) });
+        setCard({ url, file: new File([blob], `aline-${asked.p.requested_shot === "back_foot_defence" ? "back" : "front"}-foot-${(asked.filmed ?? asked.p.created_at).slice(0, 10)}.png`, { type: "image/png" }) });
       })
       .catch(() => live && setCard("failed"));
     return () => {
@@ -59,7 +59,7 @@ function ShareSheet({ of, onClose }: { of: CardOf; onClose: () => void }) {
       <div className="mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto p-5 pt-6 sm:p-7">
         <div className={`grid gap-x-7 gap-y-5 ${card === "failed" ? "" : "sm:grid-cols-[auto_1fr] sm:grid-rows-[auto_1fr]"}`}>
           <div>
-            <h2 id="share-h" className="display text-[1.75rem]">Share this result</h2>
+            <h2 id="share-h" className="display text-[min(1.75rem,12.5vw)]">Share this result</h2>
             <p className="mt-1 text-fg-muted">A drawing of the shot. No photo, video or name is in it.</p>
           </div>
           {card !== "failed" && (
