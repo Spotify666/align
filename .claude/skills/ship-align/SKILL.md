@@ -5,7 +5,8 @@ description: Release Align to production — checks, registry migration, PR, CI,
 
 # Ship
 
-1. `npm run lint && npm run typecheck && npm test && npm run build` — all clean.
+1. `npm run lint && npm run typecheck && npm test && npm run build` — all clean. `npm audit --omit=dev`:
+   nothing high or critical goes live; the smallest update that closes it, on its own, checked like any change.
 2. If `REGISTRY_HASH` changed: `node scripts/registry-sql.mjs > supabase/migrations/<ts>_registry_<label>.sql`,
    apply the same SQL to Supabase `uwhgahpsivwkvxmbchmk` (apply_migration), re-run tests.
    New tables: RLS on, policies for owner/shared access, then `get_advisors` (security).

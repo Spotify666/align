@@ -43,6 +43,9 @@ Done (docs/13, "Every age, and less of everything"):
   name and notes; every first page was held back half a second by a fade; a back-foot defence had no
   "your usual"; the second phone showed the check number too late to help; visits were said to be kept
   180 days and nothing removed them (now a daily job).
+- **Security**: the live site ran a version of Next.js with known serious holes (found by `npm audit`
+  while releasing, 2026-12-26). Updated to 16.4.6 with the other packages that needed it; the image
+  service it was worst in is switched off, as no page uses it. `npm audit` is now part of every release.
 - The screen map and its PDF show today's app: 11 flows, 53 screens.
 
 What the code can't change, for the owner to decide:

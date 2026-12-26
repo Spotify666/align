@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 // The matcher Next itself uses for `headers()` sources (shipped without types).
 // @ts-expect-error no declaration file
 import { pathToRegexp as compile } from "next/dist/compiled/path-to-regexp";
 const pathToRegexp = compile as (source: string) => RegExp;
 import config from "../next.config";
+
+// The image service has had its share of security holes, and Aline draws its own pictures.
+it("Next's image service is off, and nothing needs it", () => {
+  expect(config.images?.unoptimized).toBe(true);
+  const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f));
+  expect(files.filter((f) => /from "next\/(legacy\/)?image"/.test(readFileSync(`src/${f}`, "utf8")))).toEqual([]);
+});
 
 // A year-long immutable cache belongs on files that never change under one name (the pose
 // models, vendored scripts), never on a page: a page kept that long outlives every release.
