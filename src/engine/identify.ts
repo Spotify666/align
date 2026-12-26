@@ -25,6 +25,20 @@ export function pointsTo(p: AnalysisPayload): TargetShot | null {
   return null;
 }
 
+/** One recording as it was checked. */
+export type Checked = { payload: AnalysisPayload; obs: CaptureObservation };
+/**
+ * Two recordings of one ball, neither named by the batter, each checked on its own: which shot both are then checked as.
+ * The one an angle confirms, or an angle points to when neither confirms any. Null when they already agree, or when each
+ * confirms a different one (then the two disagree, and nobody is told either).
+ */
+export function sharedShot(a: AnalysisPayload, b: AnalysisPayload): TargetShot | null {
+  if (asked(a) === asked(b)) return null;
+  const sure = [a, b].filter((p) => p.analysis_status === "valid");
+  if (sure.length === 2) return null;
+  return sure[0] ? asked(sure[0]) : "back_foot_defence";
+}
+
 /** The observation asked as one shot (the front-foot defence is the engine's unmarked default). */
 export function askedAs(obs: CaptureObservation, target: TargetShot): CaptureObservation {
   const { target: _was, ...rest } = obs;

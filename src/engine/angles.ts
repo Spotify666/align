@@ -93,7 +93,7 @@ export function combineMeasures(side: AnalysisPayload, end: AnalysisPayload): An
 }
 
 /** The two clips' results as one answer, in at most five plain sentences. */
-export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: ReadingLevel = "plain"): CombinedAngles {
+export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: ReadingLevel = "plain", unchosen = false): CombinedAngles {
   const shot = shotOf(a);
   const name = SHOT_NAME[shot];
   const fa = angleFamily(a);
@@ -108,6 +108,8 @@ export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: Rea
   });
 
   if (shotOf(b) !== shot) {
+    // Nobody asked for either shot: each angle is sure of a different one.
+    if (unchosen) return none("disagree", "The two angles disagree.", [{ kind: "tip", text: "Check that both clips show the same ball." }]);
     return none("different_shots_asked", "These two clips were checked as different shots.", [
       { kind: "tip", text: `Check both as a ${name}, then add the other angle again.` },
     ]);
@@ -185,8 +187,8 @@ export function combineAngles(a: AnalysisPayload, b: AnalysisPayload, level: Rea
     const fe = first(end);
     if (fs) lines.push({ kind: "info", text: `From the side: ${midSentence(fs)}` });
     if (fe) lines.push({ kind: "info", text: `From the front: ${midSentence(fe)}` });
-    lines.push({ kind: "tip", text: "Film from the side, with your whole body in the picture." });
-    return { status, shot, side, end, measures: [], summary: { verdict: `Aline can't tell if this is a ${name}.`, tone: "warn", lines: cap(lines), angle } };
+    lines.push({ kind: "tip", text: "Film it again, with your whole body in both pictures." });
+    return { status, shot, side, end, measures: [], summary: { verdict: unchosen ? "Aline can't tell which shot this is." : `Aline can't tell if this is a ${name}.`, tone: "warn", lines: cap(lines), angle } };
   }
 
   // Confirmed: each check from the angle that sees it.

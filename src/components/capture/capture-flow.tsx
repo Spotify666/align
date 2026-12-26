@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { analyze } from "@/engine/analyze";
-import { analyzeUnchosen } from "@/engine/identify";
+import { analyzeUnchosen, askedAs, sharedShot, type Checked } from "@/engine/identify";
 import { assessCapture } from "@/engine/quality";
 import { encodeTracks, quantise } from "@/engine/tracks-codec";
 import { type CameraPoint, type CaptureObservation, type CaptureQuality, type FrameQuality, type ImgPoint, type TargetShot, type Tier } from "@/engine/types";
@@ -266,7 +266,7 @@ export function CaptureFlow() {
   // Two videos chosen together (side + front of one ball): the second waits while the first runs.
   const twoRef = useRef<{ second: File | null } | null>(null);
   // The first angle, for the same-ball check: its file (or session video) and when its shot was.
-  const firstRef = useRef<{ id: string; media: Blob | null; shot: number | null; move?: Movement | null } | null>(null);
+  const firstRef = useRef<{ id: string; media: Blob | null; shot: number | null; move?: Movement | null; checked?: Checked } | null>(null);
   const [twoStep, setTwoStep] = useState<1 | 2 | null>(null);
   // Both videos, shown together while they run; and the side/front slots on the Add screen.
   const [twoFiles, setTwoFiles] = useState<[File, File] | null>(null);
@@ -1157,6 +1157,17 @@ export function CaptureFlow() {
             return fail("Not the same ball", "These two videos don't sound like the same ball: their sounds don't line up with the moment of the shot. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end).");
         }
       }
+      // Two videos of a shot the batter didn't name were each read on their own: the angle that is sure names it for both.
+      const shared = want && twoPairRef.current && unchosen && firstRef.current?.checked ? sharedShot(firstRef.current.checked.payload, payload) : null;
+      if (shared && payload.requested_shot !== shared) {
+        const obs = askedAs(attempt.obs, shared);
+        payload = analyze(obs, { analysisId: id, createdAt });
+        attempt = { ...attempt, obs, payload };
+      } else if (shared) {
+        const first = await getAnalysis(firstRef.current!.id);
+        const obs = askedAs(firstRef.current!.checked!.obs, shared);
+        if (first) await saveAnalysis({ ...first, payload: analyze(obs, { analysisId: first.id, createdAt: first.createdAt }) }, await encodeTracks(obs), {});
+      }
       stage("report", "active", "Saving it on this device");
       const gz = await encodeTracks(attempt.obs);
       const keyframes = photoKeyframes ?? (tr.kind === "video" ? await grabKeyframes(video.current!, mediaTimesRef.current, payload.evidence_frames) : {});
@@ -1186,14 +1197,15 @@ export function CaptureFlow() {
         setPair(next);
         twoPairRef.current = true;
         setTwoPair(true);
-        firstRef.current = { id, media: fileRef.current, shot: shotTime(payload, attempt.obs), move: handsHeight(attempt.obs) };
+        firstRef.current = { id, media: fileRef.current, shot: shotTime(payload, attempt.obs), move: handsHeight(attempt.obs), checked: { payload, obs: attempt.obs } };
         const second = twoRef.current.second;
         twoRef.current = { second: null };
-        // The second video is the same ball: it is checked as the shot the first was.
+        // The second video is the same ball: checked as the shot the batter named, or left to Aline again. An angle that
+        // couldn't tell must not decide for the one that can; one shot is settled on once both are read.
         job.current.target = target;
-        job.current.unchosen = false;
+        job.current.unchosen = unchosen;
         setShotState(target);
-        setChosen(true);
+        setChosen(!unchosen);
         setTwoStep(2);
         void startVideo(second);
         return;
