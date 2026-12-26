@@ -9,8 +9,8 @@
 // to the off side; the body's own, standing at rest: left, up, the way it faces.
 
 import type { Handle, Pose, V3 } from "@/engine/pose-model";
-import { handAt } from "@/engine/hold";
-import { GRIP, add, angleDeg, batFrame, cross, distance, dot, gripPoint, lerp, mid, mul, perpTo, rotate, sub, unit } from "@/engine/rig";
+import { HAND_SIZE, handAt } from "@/engine/hold";
+import { add, angleDeg, batFrame, cross, distance, dot, gripPoint, lerp, mid, mul, perpTo, rotate, sub, unit } from "@/engine/rig";
 
 const SIDE = ["clavicle", "shoulder", "arm1", "arm2", "fore1", "fore2", "hand", "fist", "thigh1", "thigh2", "shin1", "shin2", "foot", "toe"] as const;
 export const BONES = ["pelvis", "spine5", "spine4", "spine3", "spine2", "spine1", "neck1", "neck2", "head", ...(["L", "R"] as const).flatMap((s) => SIDE.map((b) => `${b}.${s}`)), "bat"];
@@ -251,7 +251,7 @@ export function poseBones(pose: Pose, rest: Rest, flip: 1 | -1 | number, looks: 
     const [sh, el, wrist] = [j("shoulder", s), j("elbow", s), j("wrist", s)];
     const [sh0, el0, wr0] = [r(n("arm1")), r(n("fore1")), r(n("hand"))];
     const grip = bat && batLine ? gripPoint(bat.handle, batLine, role(s)) : null;
-    const holding = grip && batLine && distance(grip, wrist) < GRIP.hand * 2.2;
+    const holding = grip && batLine && distance(grip, wrist) < HAND_SIZE * 2;
     // The fingers and palm are closed on the handle and turn with it; the wrist is where the arm has it, and between the
     // two the hand lies as that place says (src/engine/hold.ts), the same for either batting side by role.
     let hand: M3 | null = null;
@@ -334,8 +334,13 @@ export function poseBones(pose: Pose, rest: Rest, flip: 1 | -1 | number, looks: 
     const rising = pitch > 6 * RAD && toe[1] < 0.05;
     const toeTurn = from(frame(footLine0, Y), frame(rising ? flatWay : footLine, Y));
     const ball = rising ? sub(toe, turned(toeTurn, mul(sub(toe0, ball0), size))) : null;
-    const footDir = ball ? (unit(sub(add(ball, mul(sub(heel, ball), 1)), ball)) ? unit(sub(ball, heel))! : footLine) : footLine;
-    const footTurn = from(frame(sub(ball ? ball0 : toe0, heel0), Y), frame(footDir, Y));
+    const footDir = ball ? (unit(sub(ball, heel)) ?? footLine) : footLine;
+    // A foot goes over onto its edge with its ankle, so the shoe always meets the shin; no further than a foot goes.
+    const lies0 = unit(sub(ball ? ball0 : toe0, heel0))!;
+    const [over0, overNow] = [unit(perpTo(Y, lies0))!, unit(perpTo(Y, footDir)) ?? Y];
+    const tipped = (up: V3, line: V3, by: V3) => Math.atan2(dot(cross(up, by), line), dot(up, by));
+    const edge = clamp(tipped(overNow, footDir, perpTo(sub(an, heel), footDir)) - tipped(over0, lies0, perpTo(sub(an0, heel0), lies0)), -34 * RAD, 34 * RAD);
+    const footTurn = from(frame(lies0, over0), frame(footDir, rotate(overNow, footDir, edge)));
     put(n("foot"), footTurn, heel0, heel, unit(sub(toe0, heel0)), size);
     put(n("toe"), rising ? toeTurn : footTurn, rising ? ball0 : heel0, rising ? gone(n("foot"), ball0) : heel, unit(sub(toe0, heel0)), size);
     const ankleTurn = twist(shinTurn, footTurn, sd);

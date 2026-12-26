@@ -22,7 +22,7 @@
 // right-hander's left hand, and a left-hander's hold is the same by role, never a mirrored picture.
 
 import type { Pose } from "./pose-model";
-import { BAT, add, batFrame, carry, cross, distance, dot, gripPoint, len, lerp, mid, mul, perpTo, rotate, sub, twoBone, unit, type GripSide, type V3 } from "./rig";
+import { BAT, add, angleDeg, batFrame, carry, cross, distance, dot, gripPoint, len, lerp, mid, mul, perpTo, rotate, sub, twoBone, unit, type GripSide, type V3 } from "./rig";
 
 const DEG = 180 / Math.PI;
 const SIDES = ["front", "back"] as const;
@@ -187,6 +187,10 @@ const CHEST = { wide: 0.112, deep: 0.088 } as const;
 
 /** The unknowns, in order: the handle moved (cm), the bat leaned two ways, its face turned, then for each hand round, lie, and its elbow swung (degrees). */
 const N = 12;
+/** How many of them are one hand's own. */
+const HANDS = 3;
+/** How far each is moved to see what it does. */
+const NUDGE = 0.02;
 
 function problem(seen: Seen, trust: Trust, was: Hold, steady: number) {
   const dir0 = was.dir;
@@ -212,6 +216,8 @@ function problem(seen: Seen, trust: Trust, was: Hold, steady: number) {
     });
     return { handle, dir, face, round, lie, pole };
   };
+  /** Where the lines about each hand begin and end among the errors: neither hand's own three numbers touch the other's. */
+  const own: Both<[number, number]> = { front: [0, 0], back: [0, 0] };
   const errors = (x: ArrayLike<number>): number[] => {
     const h = at(x);
     const held = reachFor(h, seen.shoulders, seen.bones);
@@ -231,6 +237,7 @@ function problem(seen: Seen, trust: Trust, was: Hold, steady: number) {
       e.push((Math.atan2(dot(cross(f, h.face), h.dir), dot(f, h.face)) * DEG) / trust.face);
     }
     for (const s of SIDES) {
+      own[s][0] = e.length;
       const a = held.arms[s];
       const can = ABLE[s];
       const rest = RESTS[s];
@@ -253,12 +260,13 @@ function problem(seen: Seen, trust: Trust, was: Hold, steady: number) {
         const inside = 1 - Math.hypot(dot(v, wide) / CHEST.wide, dot(v, out) / CHEST.deep);
         e.push(up > 0 && up < 1 ? (Math.max(0, inside) * Math.min(1, up / 0.15, (1 - up) / 0.15)) / 0.12 : 0);
       }
+      own[s][1] = e.length;
     }
     // Being followed, it stays near where it was a moment ago.
     if (steady > 0) for (let k = 0; k < N; k++) e.push((x[k]! * steady) / (k < 3 ? 3 : 14));
     return e;
   };
-  return { at, errors };
+  return { at, errors, own };
 }
 
 /** Damped least squares from where it is: a few steps, always the same ones. */
@@ -269,12 +277,18 @@ function settle(p: ReturnType<typeof problem>, x0: readonly number[], steps: num
   let cost = sum(e);
   let damp = 0.01;
   for (let i = 0; i < steps; i++) {
-    const J = x.map((_, k) => {
+    const J: number[][] = [];
+    for (let k = 0; k < N - HANDS; k++) {
       const y = [...x];
-      y[k]! += 0.02;
+      y[k]! += NUDGE;
+      // Both hands are tried at once: each one's lines are its own.
+      const two = k >= N - 2 * HANDS;
+      if (two) y[k + HANDS]! += NUDGE;
       const f = p.errors(y);
-      return f.map((v, m) => (v - e[m]!) / 0.02);
-    });
+      const by = f.map((v, m) => (v - e[m]!) / NUDGE);
+      if (!two) J[k] = by;
+      else for (const [s, col] of [["front", k], ["back", k + HANDS]] as const) J[col] = by.map((v, m) => ((m >= p.own[s][0] && m < p.own[s][1]) || m === p.own.back[1] + col ? v : 0));
+    }
     const A = J.map((a) => J.map((b) => a.reduce((t, v, m) => t + v * b[m]!, 0)));
     const g = J.map((a) => a.reduce((t, v, m) => t + v * e[m]!, 0));
     let gain = -1;
@@ -335,11 +349,17 @@ const ZERO = Array.from({ length: N }, () => 0);
 
 /** Steps every way of taking a bat up is given before the most promising are carried on with, and how many those are. */
 const [LOOK, PROMISING] = [5, 4];
+/** How much further from where the bat pointed a moment ago the other way it may point can be, and still be looked at (degrees). */
+const CHANGES = 40;
 /** The hold for one moment: from `was` when it follows on from one, else the best of the ways a batter could take it up. */
 export function holdBat(seen: Seen, trust: Trust, was: Hold | null = null): { hold: Hold; cost: number } {
   type Try = { p: ReturnType<typeof problem>; x: number[]; cost: number };
   const from = (p: Try["p"], x: readonly number[], steps: number): Try => ({ p, ...settle(p, x, steps) });
-  const ways = waysOf(seen, trust);
+  // Following on, a bat that points well toward the camera or well away from it goes on doing so: only where the two look nearly alike could it have changed over.
+  const turn = (d: V3) => (was ? angleDeg(was.dir, d) : 0);
+  const all = waysOf(seen, trust);
+  const least = Math.min(...all.map(turn));
+  const ways = all.filter((d) => turn(d) <= least + CHANGES);
   const tries = was
     ? ways.map((dir) => from(problem(seen, trust, { ...was, handle: seen.bat.handle, dir, face: carry(was.face, was.dir, dir) }, 0.35), ZERO, 12))
     : ways.flatMap((dir) => (seen.bat.face ? [0] : [0, 45, -45, 90, -90, 180]).flatMap((turned) =>
