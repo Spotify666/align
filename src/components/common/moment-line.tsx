@@ -5,8 +5,9 @@ import { useRef, type CSSProperties, type KeyboardEvent } from "react";
 /**
  * The moments of a shot as points on one line, in the order they happen. The one being shown is
  * lit; pressing one stops there, and pressing it again lets the shot go on. The arrow keys move
- * along the line. A moment that wasn't found keeps its place, dotted. For a reader with large letters
- * on a phone the names don't fit beside each other: they go one under another.
+ * along the line. A moment that wasn't found keeps its place, dotted. On the narrowest phones the names
+ * are a little smaller, or "Downswing" runs into "Contact". For a reader with large letters on a phone
+ * they don't fit beside each other at all: they go one under another.
  */
 export function MomentLine({ moments, current, held, onPick, missing, ground = "bg-bg" }: { moments: readonly string[]; current: number | null; held: number | null; onPick: (i: number) => void; missing?: readonly boolean[]; ground?: string }) {
   const n = moments.length;
@@ -31,7 +32,7 @@ export function MomentLine({ moments, current, held, onPick, missing, ground = "
             aria-hidden
             className={`h-3.5 w-3.5 rounded-full border-2 transition-colors duration-150 ${current === i ? "border-brand bg-brand" : `border-line-strong ${ground} group-hover:border-fg-muted`} ${missing?.[i] ? "border-dotted" : ""}`}
           />
-          <span className={`text-center text-xs leading-tight ${current === i ? "font-semibold text-fg" : missing?.[i] ? "text-fg-subtle group-hover:text-fg" : "text-fg-muted group-hover:text-fg"}`}>
+          <span className={`text-center text-[min(0.75rem,3.4vw)] leading-tight big:text-xs ${current === i ? "font-semibold text-fg" : missing?.[i] ? "text-fg-subtle group-hover:text-fg" : "text-fg-muted group-hover:text-fg"}`}>
             {name}
             {missing?.[i] && <span className="sr-only">, not found</span>}
           </span>

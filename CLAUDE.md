@@ -51,9 +51,10 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Vitest · Sup
 Load the `quality-bar` skill before changing anything and again before saying a task is done.
 It is the standard the owner asked every later session to hold (2026-11-16), and it is checked
 by machine where it can be: `npm run lint && npm run typecheck && npm test && npm run build`,
-then `npm run check:pages` (every page, both themes, every section opened, at each age: accessibility,
-44 px controls, no sideways scroll, no cut words, no page errors, links, no long paragraph on arrival). CI runs all of it on every push.
-So does `npm run check:browsers`, once for each engine: the same pages at five sizes and every flow in
+then `npm run check:pages` (every page, both themes, every section opened, at each age, again with letters
+twice the size and on a zoomed page: accessibility, 44 px controls, no sideways scroll, no cut words, no
+page errors, links, no long paragraph on arrival). CI runs all of it on every push.
+So does `npm run check:browsers`, once for each engine: the same pages at six sizes and every flow in
 Chrome's, Safari's and Firefox's. Not in CI: `npm run check:load` and `scripts/db/load.mjs` (1,000
 people at once), before shipping a change to what the server or the database is asked.
 In short: find the existing pattern and follow it; pure logic with tests that hold it to the
@@ -159,7 +160,7 @@ commit and push at every working point; ship, verify production, tell the athlet
 | Short on the page, the full text on a tap or a long press (or Enter); one sheet for the whole app | `src/components/common/hold.tsx` (`Hold`, `HoldSheet` in `layout.tsx`), `.hold` in `globals.css`; enforced by `check:pages` (no paragraph of 30+ words on arrival) |
 | A `<details>` opened by the address's `#id` | `src/components/common/open-on-hash.tsx` |
 | Engine foundations (types and contracts; the scene every measure reads; the vector and statistics helpers; the capture gate; tracks in storage; the batter's own baseline; the delivery's length; everyday wording of a value) | `src/engine/types.ts`, `scene.ts`, `math.ts`, `quality.ts`, `tracks-codec.ts`, `baseline.ts`, `delivery.ts`, `plain.ts` |
-| The quality bar and its page checks | `.claude/skills/quality-bar/SKILL.md`, `scripts/checks/pages.mjs` (`npm run check:pages`; the pages it opens `pages-list.mjs`; made-up shots, models and signed-in people for every script `tests/e2e/helpers.mjs`), `tests/standards.test.ts`, `.github/workflows/ci.yml` |
+| The quality bar and its page checks | `.claude/skills/quality-bar/SKILL.md`, `scripts/checks/pages.mjs` (`npm run check:pages`; the pages it opens `pages-list.mjs`; words without the room they need `crowded.mjs`, shared with `browsers.mjs`; made-up shots, models and signed-in people for every script `tests/e2e/helpers.mjs`), `tests/standards.test.ts`, `.github/workflows/ci.yml` |
 | Product docs | `docs/00…10-*.md` |
 
 Checks: `npm run lint && npm run typecheck && npm test && npm run build && npm run check:pages`.

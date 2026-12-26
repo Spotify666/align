@@ -42,9 +42,12 @@ A new pattern for a job one of these does is a defect. Rows between thin rules, 
 ## Sizes
 
 Phone first, from 320 px; `wide:` from a laptop or a phone on its side; `low:` for a phone on its side;
-`big:` for a phone whose owner set large letters, where what sits side by side goes one under another.
-Every control is at least 44 px. Text at twice its size wraps and is never cut, on a 320 px phone too
-(`check:pages`). A name someone typed can be one long word: it breaks (`overflow-wrap` on the body;
+`big:` for a phone whose owner set large letters or zoomed the page, where what sits side by side goes one
+under another. Every control is at least 44 px. Text at twice its size wraps and is never cut, on a 320 px
+phone too, nor on a page zoomed to twice its size (`check:pages`: every section, for every age). A headline
+stops growing where its longest word still fits across (`--text-title` and the larger sizes, `globals.css`);
+icons grow with the letters to half as big again; the bottom bar is sized by the screen, so its five names
+always fit side by side. A name someone typed can be one long word: it breaks (`overflow-wrap` on the body;
 `wrap-anywhere` on a control that carries a name), and no page scrolls sideways.
 
 ## Movement

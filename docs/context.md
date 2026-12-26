@@ -34,12 +34,14 @@ Done (docs/13, "Every age, and less of everything"):
   "Download my data"; the picture a link to the site shows.
 - **1,000 at once**, on local copies: 31,100 requests, none refused; the database's last person waits
   2.5 s at most. A coach's workspace would have kept the last one waiting 10 s: fixed.
-- **Every device**: every page and flow in Chrome's, Safari's and Firefox's engines at five sizes,
+- **Every device**: every page and flow in Chrome's, Safari's and Firefox's engines at six sizes,
   Windows' contrast themes, private windows. What each broke on is fixed (docs/13).
 - **Large letters** (a phone set to twice the size) and **long names**: said to be checked at first, but
-  that check couldn't see a page wider than the screen. Repaired on 2026-12-26, and what it then found is
-  fixed: the landing's headline and buttons ran off the side, and a shot named after its video file
-  pushed its report sideways (docs/13, "A check that couldn't see").
+  that check couldn't see a page wider than the screen, and only looked at pages as they open. Repaired on
+  2026-12-26, and what it then found is fixed: the landing's headline and buttons ran off the side, a shot
+  named after its video file pushed its report sideways, the screens for checking a shot squeezed their
+  words beside a picture, and on a zoomed page the bottom bar's names lay over each other (docs/13, "A
+  check that couldn't see").
 - **Found and fixed on the way**: a stray touch on "Check your shot" downloaded 20 MB; filmed from the
   bowler's end with the bat marked, a straight bat was told to lean more, which can't be seen from
   there (engine 0.9.1, docs/12; no verdict changes); adding the ball and bat to a report wiped its

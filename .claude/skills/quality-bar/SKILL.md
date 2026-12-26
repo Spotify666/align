@@ -57,12 +57,12 @@ small.
 | Check | Command | Must be |
 |---|---|---|
 | Lint, types, tests, build | `npm run lint && npm run typecheck && npm test && npm run build` | clean, no new warning |
-| Every page, both themes, every section opened | `npm run check:pages` (after a build) | "No problems." |
+| Every page, both themes, every section opened, at each age, with letters twice the size and zoomed | `npm run check:pages` (after a build) | "No problems." |
 | Load numbers, when a page's weight or first paint could have changed | `TIMING=1 npm run check:pages` | no worse than docs/13's tables, or explained |
 | The change itself, in a real browser at phone width | Playwright script: do what a person would do, read what they would read | as intended; no page errors |
 | Analysis, capture or identification touched | the `real-media-eval` skill, on real clips, against the previous build | no verdict changed that wasn't meant to |
 | Database touched | `scripts/db/check-rls.sh` locally, then `get_advisors` after applying | all checks pass, nothing new |
-| A screen added or changed | `npm run check:browsers` (three engines, five sizes, the flows; says which engines this machine has) | "No problems." in each |
+| A screen added or changed | `npm run check:browsers` (three engines, six sizes, the flows; says which engines this machine has) | "No problems." in each |
 | A screen added or changed | `scripts/design/capture.mjs`, then `pdf.mjs` | the screen map and its PDF show today's app |
 | What the server or the database is asked, changed | `npm run check:load`; `scripts/db/load.mjs` on a local Postgres | nothing refused; "Holds." |
 

@@ -42,8 +42,9 @@ export function crowded(madeUp) {
     const said = short(t.data);
     const named = !!madeUp && (madeUp.includes(t.data.trim()) || t.data.includes(madeUp));
     const range = document.createRange();
+    // An identifier (words joined by _ or a dot) may break anywhere: it is a code, not a word.
     if (!named && e.closest("h1, h2, h3, summary, button, a, label, legend"))
-      for (const w of t.data.matchAll(/[\p{L}'’]{4,}/gu)) {
+      for (const w of t.data.matchAll(/(?<![\p{L}\d_.])[\p{L}'’]{4,}(?![\p{L}\d_]|\.\p{L})/gu)) {
         range.setStart(t, w.index);
         range.setEnd(t, w.index + w[0].length);
         const tops = [...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top));
@@ -73,7 +74,8 @@ export function crowded(madeUp) {
         left.bottom = Math.min(left.bottom, box.bottom);
         if (s.position === "fixed") break;
       }
-      if (!free && (r.right > across + 1 || r.left < -1)) found.add(`off the side: "${said}"`);
+      // Only what can be seen of it: a long name ends in an ellipsis, and the rest of it is nowhere.
+      if (!free && left.right > left.left && (left.right > across + 1 || left.left < -1)) found.add(`off the side: "${said}"`);
       if (left.right - left.left > 6 && left.bottom - left.top > 6) lines.push({ t, layer, said, ...left });
     }
   }

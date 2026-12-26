@@ -37,7 +37,7 @@ export function ThemeToggle() {
       {MODES.map(([m, label]) => (
         <label
           key={m}
-          className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${mode === m ? "bg-fg text-bg" : "text-fg-muted hover:text-fg"}`}
+          className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-[min(1rem,5vw)] font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${mode === m ? "bg-fg text-bg" : "text-fg-muted hover:text-fg"}`}
         >
           <input type="radio" className="sr-only" name={name} checked={mode === m} onChange={() => apply(m)} />
           {label}
