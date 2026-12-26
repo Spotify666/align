@@ -244,20 +244,20 @@ export const SCREENS: Screen[] = [
     says: "Where each phone stands, and a code to join them.",
     options: [
       ["Get a code", "On the first phone."],
-      ["Join", "On the second, with that code."],
+      ["Join", "On the second, with that code, or the link the first one sends."],
     ],
   },
   {
     id: "pair-2", name: "Is it the right phone?", route: "/check/pair", href: null,
     says: "Both phones show the same two digits before anything is shared.",
     options: [["Yes, join them", "Only after the numbers match."]],
-    captured: "Two browser tabs standing in for two phones.",
+    captured: "Two browsers standing in for two phones.",
   },
   {
     id: "pair-3", name: "Record together", route: "/check/pair", href: null,
     says: "Both phones count down and say \"Record now\" at the same moment.",
     options: [["Check this phone's clip", "Each phone reads its own; only results pass between them."]],
-    captured: "Two browser tabs standing in for two phones.",
+    captured: "Two browsers standing in for two phones.",
   },
   {
     id: "angles", name: "Both angles", route: "/angles", href: null,

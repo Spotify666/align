@@ -141,6 +141,19 @@ describe("photo sets", () => {
 describe("camera position guess", () => {
   const frames = (o: CaptureObservation, idx: number[]) =>
     idx.map((i) => ({ body: o.body[i]!, world: o.poseWorld![i]!, depth: [], people: 1, hip: null }));
+
+  it("a phone of a pair has said where it stands: that settles an unclear picture, never a clear one", async () => {
+    const { guessView, viewFor } = await import("@/lib/capture/view-guess");
+    const { generate } = await import("@/engine/fixtures/generate");
+    const { FIXTURE_SPECS } = await import("@/engine/fixtures");
+    const spec = FIXTURE_SPECS.find((s) => s.key === "front_on_ffd")!.options;
+    const g = guessView(frames(generate({ ...spec }), [20, 100]), "right")!;
+    expect(viewFor({ ...g, view: "side_on", confident: false }, "front_on")).toBe("front_on");
+    expect(viewFor({ ...g, view: "side_on", confident: true }, "front_on")).toBe("side_on");
+    expect(viewFor({ ...g, view: "behind", confident: false }, null)).toBe("behind");
+    expect(viewFor(null, "front_on")).toBe("front_on");
+  });
+
   it("recognises the bowler's end and behind the batter from the stance", async () => {
     const { guessView } = await import("@/lib/capture/view-guess");
     const { generate } = await import("@/engine/fixtures/generate");

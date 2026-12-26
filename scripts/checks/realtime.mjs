@@ -29,8 +29,13 @@ function frame(kind, data) {
   const head = Buffer.alloc(n < 126 ? 2 : n < 65536 ? 4 : 10);
   head[0] = 0x80 | kind;
   if (n < 126) head[1] = n;
-  else if (n < 65536) head.writeUInt16BE(n, 2), (head[1] = 126);
-  else head.writeBigUInt64BE(BigInt(n), 2), (head[1] = 127);
+  else if (n < 65536) {
+    head.writeUInt16BE(n, 2);
+    head[1] = 126;
+  } else {
+    head.writeBigUInt64BE(BigInt(n), 2);
+    head[1] = 127;
+  }
   return Buffer.concat([head, body]);
 }
 
@@ -57,7 +62,9 @@ function reader(hear) {
       }
       if (op) kind = op;
       parts.push(data);
-      if (last) hear(kind, Buffer.concat(parts)), (parts = []);
+      if (!last) continue;
+      hear(kind, Buffer.concat(parts));
+      parts = [];
     }
   };
 }
@@ -78,11 +85,11 @@ export async function standIn() {
     /** Messages counted as the service counts them: each one sent, and each one delivered. */
     counted: 0,
     offline(name, yes) {
-      yes ? cut.add(name) : cut.delete(name);
+      cut[yes ? "add" : "delete"](name);
       if (yes) for (const s of sockets) if (s.phone === name) s.raw.destroy();
     },
     dead(name, yes) {
-      yes ? asleep.add(name) : asleep.delete(name);
+      asleep[yes ? "add" : "delete"](name);
       // Awake again: the old connection was dropped somewhere on the way, and nobody told the phone.
       if (!yes) for (const s of sockets) if (s.phone === name) s.gone = true;
     },

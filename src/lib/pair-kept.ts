@@ -55,9 +55,38 @@ const subscribe = (l: () => void) => {
 /** Undefined until the page is running, null when this tab isn't in a pairing. */
 export const useKeptPairing = (): Pairing | null | undefined => useSyncExternalStore(subscribe, keptPairing, () => undefined);
 
-/** A clip was checked for the pairing: it is this phone's clip of the ball. False when there is no pairing any more. */
-export function clipForPairing(id: string): boolean {
+/** Where this phone stands, as the two agreed; null without a pairing. */
+export const placeInPairing = (): "side_on" | "front_on" | null => {
   const k = keptPairing();
+  return k?.peer ? (k.role === "side" ? "side_on" : "front_on") : null;
+};
+
+/** What the clips of this pairing sound like (`packSound`), by clip: the first phone sets the two side by side. */
+const SOUNDS = "aline.pair.sound";
+let sounds: Record<string, string> | undefined;
+const heardSo = () => {
+  try {
+    return (sounds ??= JSON.parse(sessionStorage.getItem(SOUNDS) ?? "{}") as Record<string, string>);
+  } catch {
+    return (sounds ??= {});
+  }
+};
+export const soundOf = (id: string): string | null => heardSo()[id] ?? null;
+export function keepSound(id: string, packed: string | null | undefined) {
+  if (!packed) return;
+  // The last few balls' only: what is compared is this ball's two.
+  sounds = Object.fromEntries([...Object.entries(heardSo()).filter(([k]) => k !== id).slice(-5), [id, packed]]);
+  try {
+    sessionStorage.setItem(SOUNDS, JSON.stringify(sounds));
+  } catch {
+    /* it lasts as long as the app is open */
+  }
+}
+
+/** A clip was checked for the pairing: it is this phone's clip of the ball. False when there is no pairing any more. */
+export function clipForPairing(id: string, sound: string | null): boolean {
+  const k = keptPairing();
+  if (k) keepSound(id, sound);
   if (k) keepPairing(chooseClip(k, id));
   return !!k;
 }

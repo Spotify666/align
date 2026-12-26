@@ -29,6 +29,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Every page, both themes (accessibility, controls, scroll, errors, links)
         run: npm run check:pages
+      - name: Two phones, one ball, over a connection that fails as a field's does
+        run: npm run check:pair
 
   # The same pages and flows in the engines people's browsers are made of (iPhones and iPads are all WebKit).
   browsers:

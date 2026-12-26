@@ -58,6 +58,8 @@ export interface ResultMessage {
   payload: unknown;
   /** The tracked body points, encoded (`tracks-codec`), base64. */
   tracks: string;
+  /** How sharply the clip's sound rises, over time (`packSound`): enough to line two clips up, never the sound itself. */
+  sound?: string;
 }
 
 /** Why two clips stay two reports. Said as a word between the phones; each phone has its own sentence for it. */
@@ -112,11 +114,16 @@ export function readMessage(m: unknown): PairMessage | null {
 }
 
 /** Exactly what a result message may hold. Anything else (a video, a picture, a file) is never sent. */
-export const RESULT_KEYS = ["t", "id", "title", "recordedAt", "payload", "tracks"] as const;
+export const RESULT_KEYS = ["t", "id", "title", "recordedAt", "payload", "tracks", "sound"] as const;
 
-export function resultMessage(a: { id: string; title: string; recordedAt: string; payload: unknown }, tracks: Uint8Array): ResultMessage {
-  return { t: "result", id: a.id, title: a.title.slice(0, 120), recordedAt: a.recordedAt, payload: a.payload, tracks: toBase64(tracks) };
+export function resultMessage(a: { id: string; title: string; recordedAt: string; payload: unknown }, tracks: Uint8Array, sound: string | null = null): ResultMessage {
+  return { t: "result", id: a.id, title: a.title.slice(0, 120), recordedAt: a.recordedAt, payload: a.payload, tracks: toBase64(tracks), ...(sound ? { sound } : {}) };
 }
+
+/** A clip's sound envelope (engine/same-ball.ts) as one small number for each hundredth of a second. */
+const SOUND_STEPS = 25;
+export const packSound = (envelope: Float32Array): string => toBase64(Uint8Array.from(envelope, (v) => Math.min(255, Math.round(v * SOUND_STEPS))));
+export const unpackSound = (packed: string): Float32Array => Float32Array.from(fromBase64(packed), (v) => v / SOUND_STEPS);
 
 export function toBase64(bytes: Uint8Array): string {
   let s = "";
@@ -185,6 +192,7 @@ export function readResult(text: string): ResultMessage | null {
   if (o.t !== "result") return null;
   if (Object.keys(o).some((k) => !(RESULT_KEYS as readonly string[]).includes(k))) return null;
   if (typeof o.id !== "string" || typeof o.title !== "string" || typeof o.recordedAt !== "string" || typeof o.tracks !== "string" || !o.payload || typeof o.payload !== "object") return null;
+  if (o.sound !== undefined && typeof o.sound !== "string") return null;
   return o as unknown as ResultMessage;
 }
 

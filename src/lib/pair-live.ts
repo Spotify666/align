@@ -1,14 +1,16 @@
 "use client";
 // A pairing while its page is open: the connection, the beat, this phone's own clips, and the second
 // phone's result on its way to the first, which checks that the two clips show the same ball (the
-// batter's movement must line up) before putting both angles together. What it all means is worked
+// batter's movement or the sound must line up) before putting both angles together. What it all means is worked
 // out in pair-state.ts; what it looks like is in components/capture/dual/pair-session.tsx.
 
-import { decodeTracks } from "@/engine/tracks-codec";
-import { clipSincePairing, fromBase64, readResult, Reassembler, RESEND_EVERY_MS, resultMessage, toPieces, type PairMessage, type Why } from "./pair";
+import { decodeTracks, encodeTracks } from "@/engine/tracks-codec";
+import { clipSincePairing, fromBase64, readResult, Reassembler, RESEND_EVERY_MS, resultMessage, toPieces, unpackSound, type PairMessage, type Why } from "./pair";
 import { openTransport, type PairTransport } from "./pair-channel";
+import { analyze } from "@/engine/analyze";
+import { askedAs, sharedShot } from "@/engine/identify";
 import { pairOutcome } from "./pair-decide";
-import { keepPairing, keptPairing, tellPairing } from "./pair-kept";
+import { keepPairing, keepSound, keptPairing, soundOf, tellPairing } from "./pair-kept";
 import * as pair from "./pair-state";
 import type { Pairing, Phone, Seen, Step } from "./pair-state";
 import { getAnalysis, getTracks, listAnalyses, saveAnalysis, updateAnalysis, type StoredAnalysis } from "./store";
@@ -88,7 +90,7 @@ export function livePairing(first: Pairing) {
     if (pair.hears(phone, now()))
       try {
         const [a, tracks] = await Promise.all([getAnalysis(id), getTracks(id)]);
-        const text = JSON.stringify(resultMessage(a!, tracks!)); // gone from this phone: throws, and is said
+        const text = JSON.stringify(resultMessage(a!, tracks!, soundOf(id))); // gone from this phone: throws, and is said
         for (const p of toPieces(phone.kept.me, phone.kept.ball, text)) if (!(await transport?.send(p))) break;
         sentAt = now();
       } catch {
@@ -114,6 +116,7 @@ export function livePairing(first: Pairing) {
     // Never over a report of this phone's own.
     if (anew && (!had || had.tags.includes(OTHERS)))
       await saveAnalysis({ id: r.id, createdAt: new Date().toISOString(), recordedAt: r.recordedAt, payload, title: r.title || "Other angle", notes: "", tags: [OTHERS], representative: false, cloud: null }, fromBase64(r.tracks), {});
+    keepSound(r.id, r.sound);
     if (!ofThisBall()) return;
     trouble = null;
     step(pair.arrived(phone, r.id, anew, now()));
@@ -132,10 +135,18 @@ export function livePairing(first: Pairing) {
       const [own, other] = await Promise.all(
         [clip, incoming].map(async (id) => {
           const [a, tracks] = await Promise.all([getAnalysis(id), getTracks(id)]);
-          return { payload: a!.payload, obs: await decodeTracks(tracks!) }; // gone from this phone: throws, and is said
+          const sound = soundOf(id);
+          return { stored: a!, sound: sound ? unpackSound(sound) : null, payload: a!.payload, obs: await decodeTracks(tracks!) }; // gone from this phone: throws, and is said
         }),
       );
       const r = pairOutcome(own!, other!);
+      // Neither was named by the batter: the angle that is sure names the shot for the one that couldn't tell.
+      const shot = r.together && own!.stored.session?.intended === null ? sharedShot(own!.payload, other!.payload) : null;
+      for (const x of shot ? [own!, other!] : [])
+        if ((x.payload.requested_shot ?? "front_foot_defence") !== shot && !x.stored.cloud) {
+          const obs = askedAs(x.obs, shot!);
+          await saveAnalysis({ ...x.stored, payload: analyze(obs, { analysisId: x.stored.id, createdAt: x.stored.createdAt }) }, await encodeTracks(obs), {});
+        }
       if (r.together) await Promise.all([updateAnalysis(clip, { otherAngle: incoming }), updateAnalysis(incoming, { otherAngle: clip })]);
       found = r.together ? { is: "same" } : { is: "apart", why: r.why };
     } catch {
