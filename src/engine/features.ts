@@ -34,6 +34,8 @@ export interface FeatureSet {
   values: Partial<Record<FeatureId, number>>;
   /** Features derived from speeds at < 60 fps carry wider tolerance. */
   coarseTiming: boolean;
+  /** How far above its lowest point the hands are 0.7 s after it (× stature), when the clip shows them: a drive is still rising then, a defence isn't. */
+  handsStillUp: number | null;
   refFrame: number;
   list: ShotFeature[];
 }
@@ -69,6 +71,7 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
   const refFrame = Math.min(n - 1, contact?.frame ?? plant?.frame ?? Math.round(n * 0.6));
   const dt = scene.dt;
   const coarseTiming = !dt || 1 / dt < 60;
+  let handsStillUp: number | null = null;
   const early = Math.max(2, Math.round(n * 0.15));
 
   // --- Body ---
@@ -364,6 +367,8 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
       let low = -1;
       for (let i = from; i <= Math.min(n - 1, refFrame + k3); i++)
         if (Number.isFinite(hs[i]!) && (low < 0 || hs[i]! < hs[low]!)) low = i;
+      const end = low < 0 ? [] : hs.slice(low + Math.round(0.6 / dt), low + Math.round(0.8 / dt) + 1).filter(Number.isFinite);
+      if (end.length) handsStillUp = (end.reduce((a, b) => a + b, 0) / end.length - hs[low]!) / S;
       const later = low >= 0 ? hs.slice(low, Math.min(n, low + win)).filter(Number.isFinite) : [];
       if (low >= 0 && later.length > win * 0.5) {
         const rise = (Math.max(...later) - hs[low]!) / S;
@@ -425,8 +430,10 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
   const ballCount = scene.ball.filter(Boolean).length;
   if (ballCount >= 4 && dt) {
     // Filmed along the pitch the ball leaves mostly toward or away from the camera, so
-    // its image speed would understate a drive: not observed rather than biased.
-    if (contactReliable && !coarseTiming && scene.plane === "sagittal") {
+    // its image speed would understate a drive: not observed rather than biased. At any frame rate:
+    // a ball that leaves the bat crosses the picture over whole frames, so 30 a second say it as well as 120, and without it
+    // a drive at 30 fps read as a defence (tests/real-movement.test.ts).
+    if (contactReliable && scene.plane === "sagittal") {
       const pts: { f: number; u: number; i: number }[] = [];
       for (let i = contact.frame + 1; i <= Math.min(n - 1, contact.frame + Math.round(0.08 / dt) + 1); i++) {
         const b = scene.ball[i];
@@ -464,5 +471,5 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
     }
   }
 
-  return { values, coarseTiming, refFrame, list };
+  return { values, coarseTiming, handsStillUp, refFrame, list };
 }

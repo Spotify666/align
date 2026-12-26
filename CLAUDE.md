@@ -147,7 +147,7 @@ commit and push at every working point; ship, verify production, tell the athlet
 | Gate against one-clip fixes (same movement, different recording) | `src/engine/eval/*`, `tests/metamorphic.test.ts`, `tests/baselines/metamorphic.json`, `scripts/eval/metamorphic.probe.ts`, `golden.probe.ts` |
 | Real-clip dataset and detector gate (labels, manifest, per-slice and leave-one-athlete-out, accept / reject) | `scripts/eval/dataset/README.md`, `label.html`, `dataset.mjs`, `real.probe.ts`, `compare-reports.mjs`, `src/engine/eval/dataset.ts`, `real.ts`, `detectors.ts`; clips in `eval-media/` (ignored) |
 | What depends on each event; what the contract costs | `scripts/eval/sensitivity.probe.ts`, `perf.probe.ts` |
-| Synthetic fixtures and population | `src/engine/fixtures/*` |
+| Synthetic fixtures and population; a real batter's own movement filmed every way a phone may (no other shot may pass) | `src/engine/fixtures/*` (`examples.ts`, `kept.ts`), `tests/real-movement.test.ts` |
 | Real-media evaluation | `scripts/eval/*` |
 | Rolling back the database changes of Batches 5–7 (rehearsed: `scripts/db/check-rls.sh --rollback`) | `supabase/rollback/` |
 | Screen map (every flow as the screens met in order; the same data makes the page, its print layout and the PDF to download) | `/design` (`components/design/screen-map.tsx`), `src/lib/screen-map.ts`, `/design/print`, `public/design/` (pictures, `aline-design.pdf`), made by `scripts/design/` (`capture.mjs`, every picture with nothing set up; then `pdf.mjs`: run both after a screen changes), `tests/screen-map.test.ts` (every button it names is one the app has) |
