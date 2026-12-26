@@ -47,8 +47,9 @@ Done (docs/13, "Every age, and less of everything"):
   "Right-handed" (the clip decides which foot is in front, and a tracker can swap left and right). It
   no longer names a side the batter said it isn't; Technical details tells both. No measure changes.
 - **Security**: the live site ran a version of Next.js with known serious holes (found by `npm audit`
-  while releasing, 2026-12-26). Updated to 16.4.6 with the other packages that needed it; the image
-  service it was worst in is switched off, as no page uses it. `npm audit` is now part of every release.
+  while releasing, 2026-12-26). Updated to 16.4.6 with the other packages that needed it. `npm audit`
+  is now part of every release. Next's own image service, where the worst one was, is switched off too,
+  as no page uses it; on the live site that address is Vercel's own service, and still answers.
 - The screen map and its PDF show today's app: 11 flows, 53 screens.
 
 What the code can't change, for the owner to decide:

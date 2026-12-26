@@ -13,7 +13,8 @@ const buildId = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYME
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // No page uses Next's image service, so its address isn't there to be asked (or attacked).
+  // No page uses Next's image service, so the app's own server doesn't run it. (On the live site the
+  // same address is Vercel's own service, which answers whatever this says: 2026-12-26.)
   images: { unoptimized: true },
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
   // The plan's map of the site (docs/13, section 3) names these addresses; each lands on the page that does that job.
