@@ -270,7 +270,8 @@ written for the side view, and the measure's own note already said so.
 - Of the 156 golden cases exactly five change (`front_on_ffd`, `pop_ffd_14`, `pop_ffd_28`,
   `pop_ffd_49`, `pop_ffd_57`: front-foot defences seen from the end, with a tracked bat), each with
   the same verdict and the same reason as before; only that check, and what it fed, moved.
-- Registry `b64fd16aac5ee1bc` (`20261225000100_registry_engine_0_9_1.sql`): only the version differs.
+- Registry `b64fd16aac5ee1bc` (`20261225000100_registry_engine_0_9_1.sql`): the version, and one more name
+  in the list of measures not graded from along the pitch. Applied to Supabase, its content the file's own.
 - Not checked on real clips: none were in the session. A bat is only tracked once the batter marks it.
 
 ## Next
