@@ -12,7 +12,10 @@ change that answers a new ask, so the next session starts from the same page.
 
 - **A drive could pass as a defence** (9 of 432 filmed ways, mostly at 30 frames a second with the ball marked).
   Fixed at its three causes, none left, and no defence lost: engine 0.9.2, docs/12, `tests/real-movement.test.ts`.
-- Next: whole clips through the app, each answer marked right, wrong or can't tell; then the two phones; the
+- **Whole films through the app** (28, each with a known answer; engine 0.9.3, docs/12): no wrong answer. Two faults fixed: a "camera
+  cut" that wasn't there threw away half of some clips, and leaning over the ball read as turning round, so good side-on defences
+  weren't confirmed. Both hands are now, from the side.
+- Next: the other flows (photos, two videos, the report's sections); then the two phones; the
   illustrations after that.
 
 ## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"

@@ -55,6 +55,30 @@ function ballSeenThroughStroke(scene: Scene, events: EventSet): boolean {
   return seen / (end - start + 1) >= 0.7;
 }
 
+/** How far the shoulders turn round from the stance by `to`, by the 3D estimate (a share of 90°, each frame read with those round it); null without one. */
+function estimatedTurn(scene: Scene, early: number, to: number): number | null {
+  if (!scene.estimate || !scene.dt) return null;
+  const line = Array.from({ length: to + 1 }, (_, i): [number, number] | null => {
+    const [a, b] = [scene.estimate!(i, "front_shoulder"), scene.estimate!(i, "back_shoulder")];
+    if (!a || !b) return null;
+    const long = Math.hypot(a[0] - b[0], a[2] - b[2]);
+    return long > 0.05 ? [(a[0] - b[0]) / long, (a[2] - b[2]) / long] : null;
+  });
+  const facing = (from: number, upTo: number): [number, number] | null => {
+    const got = line.slice(Math.max(0, from), upTo).filter((v): v is [number, number] => !!v);
+    return got.length ? [got.reduce((t, v) => t + v[0], 0), got.reduce((t, v) => t + v[1], 0)] : null;
+  };
+  const stance = facing(0, early);
+  if (!stance) return null;
+  const r = Math.max(1, Math.round(0.07 / scene.dt));
+  let most: number | null = null;
+  for (let i = early; i <= to; i++) {
+    const now = facing(i - r, i + r + 1);
+    if (now) most = Math.max(most ?? 0, Math.abs(Math.atan2(stance[0] * now[1] - stance[1] * now[0], stance[0] * now[0] + stance[1] * now[1])));
+  }
+  return most === null ? null : Math.min(1, most / (Math.PI / 2));
+}
+
 export function extractFeatures(scene: Scene, events: EventSet, delivery: DeliveryContext): FeatureSet {
   const S = scene.stature;
   const n = scene.n;
@@ -192,7 +216,11 @@ export function extractFeatures(scene: Scene, events: EventSet, delivery: Delive
       if (Number.isFinite(w)) wMin = Math.min(wMin, w);
     }
     if (Number.isFinite(w0) && w0 > 0.05 * S && Number.isFinite(wMin)) {
-      const rot = Math.max(0, Math.min(1, 1 - wMin / w0));
+      const narrowed = Math.max(0, Math.min(1, 1 - wMin / w0));
+      // The shoulders also close up in the picture when a batter only leans over the ball, and the tracker loses the far one
+      // behind the body: a defence read like a pull. A turn shows in the 3D estimate too, so it is as far as both say.
+      const turned = estimatedTurn(scene, early, Math.min(n - 1, refFrame + Math.round(n * 0.15)));
+      const rot = turned === null ? narrowed : Math.min(narrowed, turned);
       add("rotation", rot, {
         label: "Trunk rotation (2D proxy)",
         unit: "fraction",

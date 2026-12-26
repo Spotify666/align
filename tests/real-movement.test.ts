@@ -3,7 +3,7 @@ import { analyze } from "@/engine/analyze";
 import { bfdScript, ffdScript } from "@/engine/fixtures";
 import { exampleShot, type Attempt, type ExampleShot } from "@/engine/fixtures/examples";
 import { generate } from "@/engine/fixtures/generate";
-import type { TargetShot } from "@/engine/types";
+import { J, type TargetShot } from "@/engine/types";
 
 // A real batter's own movement (src/engine/fixtures/examples.ts), filmed every way a phone may film it: from each
 // camera position, at the frame rates phones record, with the ball and bat marked or not, by either hand, twelve times
@@ -49,6 +49,18 @@ describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
     each((view, fps, marked) => {
       if (view !== "behind") expect(accepted("front_foot_defence", "front_foot_defence", view, fps, marked), `${view} ${fps} ${marked}`).toBe(SEEDS);
     });
+  });
+  // What the body model does with a real batter leaning over the ball from the side: the far shoulder is read too near the
+  // other (in the owner's own clip the gap halves by contact), which looked like the whole body turning, as in a pull.
+  it("a front-foot defence is still one when leaning over the ball closes the shoulders up in the picture", () => {
+    const { played, ball } = exampleShot("front_foot_defence");
+    for (const handedness of ["right", "left"] as const) {
+      const obs = generate({ id: "m", label: "m", seed: 3, fps: 30, durationS: 2, statureM: 1.75, handedness, view: "side_on", played, script: { ...ffdScript(), ball }, withBat: false, withBall: false });
+      const [near, far] = handedness === "right" ? [J.left_shoulder, J.right_shoulder] : [J.right_shoulder, J.left_shoulder];
+      const body = obs.body.map((b, i) => b.map((p, j) => (j === far && p && b[near] && obs.t[i]! > 750 ? ([b[near][0] + (p[0] - b[near][0]) * 0.35, p[1], p[2]] as const) : p)));
+      const p = analyze({ ...obs, body }, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" });
+      expect(p.analysis_status, `${handedness}: ${p.status_reason}`).toBe("valid");
+    }
   });
   it("a back-foot defence is accepted every time from the side", () => {
     each((view, fps, marked) => {
