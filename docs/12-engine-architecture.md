@@ -323,8 +323,8 @@ the answer holds on to a known answer, not that Aline is right about real batter
 ## Engine 0.9.4 (2026-12-26): "your front foot landed late", when it hadn't
 
 The films' true joints were put through the same analysis as the tracked ones, to check what the batter is told and not only the shot's name.
-In 9 of the 13 confirmed front-foot defences filmed from the side (both hands, 30 and 60 fps, a phone held upright, hand-held, 25 degrees
-off, a second person in view) the front foot was read as landing 0.2 to 0.5 s after it did, and in most of them that became the one thing to fix.
+In 8 of the 11 confirmed front-foot defences filmed from the side (both hands, 30 and 60 fps, a phone held upright, hand-held, 25 degrees
+off, a second person in view) the front foot was read as landing 0.2 to 0.5 s after it did, and in all 8 that became the one thing to fix.
 
 - **Cause**: once the foot is down the tracker still misreads it for a frame, or takes one leg for the other. The landing was the end of the
   foot's *last* fast movement, so a one-frame leap counted as the foot still travelling, and the line was then read at that frame.
