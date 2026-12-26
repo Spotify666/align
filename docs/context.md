@@ -22,7 +22,14 @@ change that answers a new ask, so the next session starts from the same page.
   the angle that is sure names the shot for both (`sharedShot`, `src/engine/identify.ts`). Tried in the app in both orders.
 - **Photos** (9 tries, known moments): defences for both hands and both shots read right, a stance and a pull told what is off. A photo of
   a drive reads as a good position: one moment can't show the shot, and the report asks for a video.
-- Next: the report's sections, saving and progress; then the two phones; the
+- **After the answer** (five films by one batter, each row of the report opened): on the 11 confirmed side-on front-foot films every number
+  was set beside the true movement: the line within 4% of height, the step within 2% on most (7% at worst), each fix named a real fault. Your shots, Progress,
+  rename, share, print, PDF, "Download my data", deleting one and everything, and a shot model all did what they say. Two
+  wordings fixed: a drive's hands both "stayed" and "lifted", and "your usual" came after 3 shots in Comparison but 6 in Progress (the first is now "Your shots so far").
+- **Tapping the ball and bat** had only ever been tested by skipping it. Tapped for real, right taps keep or confirm the answer, but one slip
+  gave "172% of your height behind" as a fact. A tap no bat can reach, or out of order, is now asked for again (`src/lib/capture/check-mark.ts`).
+- **"Add the front angle" from a report** refused a video that "Two angles of one ball" takes. Both now ask the same questions.
+- Next: a coach's and an account's flows; then the two phones; the
   illustrations after that.
 
 ## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"

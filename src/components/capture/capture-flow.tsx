@@ -54,7 +54,7 @@ import { feetHandedness, gripHandedness } from "@/lib/capture/grip";
 import { buildObservation, EMPTY_MARKS, type Marks, type TrackingResult } from "@/lib/capture/build-observation";
 import { checkedAgain, getAnalysis, getTracks, loadProfile, saveAnalysis, saveProfile, updateAnalysis, type LocalProfile } from "@/lib/store";
 import { angleFamily, otherAngleView, type AngleFamily } from "@/engine/angles";
-import { handsHeight, sameBall, sameBallTwoVideos, shotTime, type Movement } from "@/engine/same-ball";
+import { handsHeight, sameBallTwoVideos, shotTime, type Movement } from "@/engine/same-ball";
 import { soundEnvelope } from "@/lib/capture/audio";
 import { holdUpdates } from "@/lib/fresh";
 import { decodeTracks } from "@/engine/tracks-codec";
@@ -205,7 +205,7 @@ export function CaptureFlow() {
     viewChosen: false,
     /** The camera position was read from the pose with confidence (not guessed, not chosen). */
     viewConfident: false,
-    /** Two angles of one ball only: the side or front angle as that option's check reads it (view-guess.ts `twoAngleView`). */
+    /** Two angles of one ball only: the side or front angle as its own check reads it (view-guess.ts `twoAngleView`). */
     viewTwo: false,
     shotChosen: false,
     slow: 1,
@@ -313,11 +313,13 @@ export function CaptureFlow() {
         if (!media) return;
         const tracks = await getTracks(id);
         const obs = tracks ? await decodeTracks(tracks) : null;
-        firstRef.current = { id, media: await fetch(media.url).then((r) => r.blob()).catch(() => null), shot: obs ? shotTime(a.payload, obs) : null };
+        firstRef.current = { id, media: await fetch(media.url).then((r) => r.blob()).catch(() => null), shot: obs ? shotTime(a.payload, obs) : null, move: obs ? handsHeight(obs) : null, ...(obs ? { checked: { payload: a.payload, obs } } : {}) };
         const next = { id, title: a.title, family };
         pairRef.current = next;
         setPair(next);
-        setShot(a.payload.requested_shot ?? "front_foot_defence");
+        // The same shot for both, unless Aline was left to tell: then this angle is read on its own too.
+        setShotState(a.payload.requested_shot ?? "front_foot_defence");
+        setChosen(a.session?.intended !== null);
       })
       .catch(() => undefined);
   }, []);
@@ -1128,37 +1130,25 @@ export function CaptureFlow() {
       const want = pairRef.current && !remark && tr.kind === "video" ? otherAngleView(pairRef.current.family) : null;
       if (want) {
         const seenView = finalMarks.view;
-        const detected = twoPairRef.current ? j.viewTwo : j.viewConfident;
-        if (j.viewChosen || !detected) return fail("Camera angle not detected", `Aline couldn't tell the camera angle of this video, so it isn't used. Choose a video of the same ball filmed straight from the ${want === "front_on" ? "front (the bowler's end)" : "side"}, with your whole body in view.`);
+        if (j.viewChosen || !j.viewTwo) return fail("Camera angle not detected", `Aline couldn't tell the camera angle of this video, so it isn't used. Choose a video of the same ball filmed straight from the ${want === "front_on" ? "front (the bowler's end)" : "side"}, with your whole body in view.`);
         if (seenView !== want) return fail(...wrongAngle(want, seenView));
         const first = firstRef.current;
         const shotB = shotTime(payload, attempt.obs);
-        if (twoPairRef.current) {
-          // Two videos chosen together: the same ball when the sound clearly lines up with the
-          // shot, or when the batter's movement does (the hands rise, come down and stop at the
-          // same moments in both). Neither: not the same ball.
-          stage("report", "active", "Checking it's the same ball, from your movement and the sound");
-          const [ea, eb] = await Promise.all([soundEnvelope(first?.media), soundEnvelope(fileRef.current)]);
-          // Without the moment of the shot in one of them there is nothing to line the two up by:
-          // say that, not "different ball" (pair-decide.ts says the same for two phones).
-          if (first?.shot == null || shotB == null)
-            return fail("Can't check it's the same ball", "Aline couldn't find the moment of the shot in one of the two videos, so it can't line them up. Film the whole shot in both, from before the bowler's run-up ends until after the follow-through.");
-          const two = sameBallTwoVideos({ a: ea, b: eb }, { a: first.move ?? null, b: handsHeight(attempt.obs) }, first.shot, shotB);
-          if (two.verdict !== "same")
-            return fail("Not the same ball", "Aline couldn't match these two videos as one ball: your movement doesn't line up between them at the moment of the shot, and neither does the sound. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end).");
-        } else {
-          // The report's "Add the other angle": both phones heard the same sounds, lined up with the shot.
-          stage("report", "active", "Checking it's the same ball, from the sound");
-          const [ea, eb] = await Promise.all([soundEnvelope(first?.media), soundEnvelope(fileRef.current)]);
-          const same = first?.shot != null && shotB != null ? sameBall(ea, eb, first.shot, shotB) : { verdict: "no_sound" as const };
-          if (same.verdict === "no_sound")
-            return fail("Can't check it's the same ball", "Aline checks that two videos show the same ball from their sound, and one of them has none it can read. Use the original videos, with sound, of one ball filmed by two phones at the same time.");
-          if (same.verdict !== "same")
-            return fail("Not the same ball", "These two videos don't sound like the same ball: their sounds don't line up with the moment of the shot. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end).");
-        }
+        // Chosen together or added from a report: the same ball when the sound clearly lines up with the
+        // shot, or when the batter's movement does (the hands rise, come down and stop at the
+        // same moments in both). Neither: not the same ball.
+        stage("report", "active", "Checking it's the same ball, from your movement and the sound");
+        const [ea, eb] = await Promise.all([soundEnvelope(first?.media), soundEnvelope(fileRef.current)]);
+        // Without the moment of the shot in one of them there is nothing to line the two up by:
+        // say that, not "different ball" (pair-decide.ts says the same for two phones).
+        if (first?.shot == null || shotB == null)
+          return fail("Can't check it's the same ball", "Aline couldn't find the moment of the shot in one of the two videos, so it can't line them up. Film the whole shot in both, from before the bowler's run-up ends until after the follow-through.");
+        const two = sameBallTwoVideos({ a: ea, b: eb }, { a: first.move ?? null, b: handsHeight(attempt.obs) }, first.shot, shotB);
+        if (two.verdict !== "same")
+          return fail("Not the same ball", "Aline couldn't match these two videos as one ball: your movement doesn't line up between them at the moment of the shot, and neither does the sound. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end).");
       }
       // Two videos of a shot the batter didn't name were each read on their own: the angle that is sure names it for both.
-      const shared = want && twoPairRef.current && unchosen && firstRef.current?.checked ? sharedShot(firstRef.current.checked.payload, payload) : null;
+      const shared = want && unchosen && firstRef.current?.checked ? sharedShot(firstRef.current.checked.payload, payload) : null;
       if (shared && payload.requested_shot !== shared) {
         const obs = askedAs(attempt.obs, shared);
         payload = analyze(obs, { analysisId: id, createdAt });
@@ -1166,7 +1156,8 @@ export function CaptureFlow() {
       } else if (shared) {
         const first = await getAnalysis(firstRef.current!.id);
         const obs = askedAs(firstRef.current!.checked!.obs, shared);
-        if (first) await saveAnalysis({ ...first, payload: analyze(obs, { analysisId: first.id, createdAt: first.createdAt }) }, await encodeTracks(obs), {});
+        // A result already in their account never changes there (a coach may have answered it).
+        if (first && !first.cloud) await saveAnalysis({ ...first, payload: analyze(obs, { analysisId: first.id, createdAt: first.createdAt }) }, await encodeTracks(obs), {});
       }
       stage("report", "active", "Saving it on this device");
       const gz = await encodeTracks(attempt.obs);
