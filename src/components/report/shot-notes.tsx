@@ -1,22 +1,27 @@
 "use client";
 // What the batter adds to their own shot: a name, notes, tags, and whether it counts toward their
-// usual. Kept on this device, saved as each box is left.
+// usual. Kept on this device, and in their account when the shot is saved there, as each box is left.
 
 import { useState } from "react";
 import { ownTitle, SHOT_NAME, shotOf } from "@/lib/shot-words";
+import { sendWords } from "@/lib/cloud";
 import { updateAnalysis, type StoredAnalysis } from "@/lib/store";
 import { USUAL_NEEDS } from "@/lib/usual";
 import { Fold } from "../common/fold";
 
-export function ShotNotes({ shot, onChange }: { shot: StoredAnalysis; onChange: (patch: Partial<StoredAnalysis>) => void }) {
+/** `remote`: the shot is in the batter's account and not on this device. */
+export function ShotNotes({ shot, remote = false, onChange }: { shot: StoredAnalysis; remote?: boolean; onChange: (patch: Partial<StoredAnalysis>) => void }) {
   const [said, setSaid] = useState("");
   const save = async (patch: Pick<Partial<StoredAnalysis>, "title" | "notes" | "tags" | "representative">) => {
     const same = (Object.keys(patch) as Array<keyof typeof patch>).every((k) => JSON.stringify(patch[k]) === JSON.stringify(shot[k]));
     if (same) return;
     try {
-      await updateAnalysis(shot.id, patch);
-      onChange(patch);
-      setSaid("Saved.");
+      const sent = !shot.cloud || (await sendWords(shot.id, patch).then(() => true, () => false));
+      if (remote && !sent) return setSaid("It couldn't be saved. Check your connection and try again.");
+      const kept = sent || !shot.cloud ? patch : { ...patch, cloud: { ...shot.cloud, behind: true } };
+      await updateAnalysis(shot.id, kept);
+      onChange(kept);
+      setSaid(sent ? "Saved." : "Saved on this device. It reaches your account the next time you open this shot signed in.");
     } catch {
       setSaid("It couldn't be saved on this device. Free some space and try again.");
     }

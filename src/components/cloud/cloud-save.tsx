@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { currentUser, latestConsent, saveToCloud, setConsent } from "@/lib/cloud";
-import { getAnalysis } from "@/lib/store";
+import { currentUser, latestConsent, SavedElsewhere, saveToCloud, setConsent } from "@/lib/cloud";
+import { getAnalysis, type StoredAnalysis } from "@/lib/store";
 import { Check, Upload } from "../icons";
 
 type S = "checking" | "signed_out" | "ready" | "confirm" | "saving" | "saved" | "error";
 
-export function CloudSave({ id }: { id: string }) {
+/** `onSaved`: the report is told at once, so a name given or a delete right after reaches the account too. */
+export function CloudSave({ id, onSaved }: { id: string; onSaved: (cloud: StoredAnalysis["cloud"]) => void }) {
   const [s, setS] = useState<S>("checking");
   const [msg, setMsg] = useState("");
 
@@ -21,15 +22,16 @@ export function CloudSave({ id }: { id: string }) {
     })();
   }, [id]);
 
-  async function go() {
+  async function go(agreed = false) {
     try {
+      if (agreed) await setConsent("cloud_storage", true);
       if (!(await latestConsent("cloud_storage"))) return setS("confirm");
       setS("saving");
       const frames = await keyframeBlobs(id);
-      await saveToCloud(id, frames);
+      onSaved(await saveToCloud(id, frames));
       setS("saved");
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Could not save");
+      setMsg(e instanceof SavedElsewhere ? "This shot is already saved in another account." : "It wasn't saved. Check your connection and try again.");
       setS("error");
     }
   }
@@ -51,13 +53,13 @@ export function CloudSave({ id }: { id: string }) {
     return (
       <span className="flex w-full flex-wrap items-center gap-3">
         <span className="w-full">Keep the report, its still pictures and the tracked points in your account? Never the video.</span>
-        <button className="btn btn-primary" onClick={async () => { await setConsent("cloud_storage", true); await go(); }}>Agree and save</button>
+        <button className="btn btn-primary" onClick={() => go(true)}>Agree and save</button>
         <button className="btn btn-ghost" onClick={() => setS("ready")}>Cancel</button>
       </span>
     );
   return (
     <span className="flex items-center gap-2">
-      <button className="btn btn-ghost" onClick={go} disabled={s === "saving"}>
+      <button className="btn btn-ghost" onClick={() => go()} disabled={s === "saving"}>
         <Upload size={16} /> {s === "saving" ? "Saving…" : "Save to account"}
       </button>
       {s === "error" && <span className="text-sm text-bad" role="alert">{msg}</span>}

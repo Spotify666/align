@@ -5,13 +5,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { decodeTracks } from "@/engine/tracks-codec";
-import { accountData, currentUser, latestConsent, setConsent } from "@/lib/cloud";
+import { accountData, currentUser, latestConsent, meetProfile, sendProfile, setConsent } from "@/lib/cloud";
+import { listCoaches, unlinkCoach, type CoachLink } from "@/lib/coach";
+import { historyWords, type HistoryEntry } from "@/lib/history-words";
 import { listModels } from "@/lib/pose-models";
 import { saveFile } from "@/lib/share";
-import { BODY_MEASUREMENTS, deleteEverything, getTracks, isMinor, listAnalyses, loadProfile, NO_MEASUREMENTS, saveProfile, type LocalProfile } from "@/lib/store";
+import { BODY_MEASUREMENTS, deleteEverything, forgetAccount, getTracks, isMinor, listAnalyses, loadProfile, NO_MEASUREMENTS, saveProfile, type LocalProfile } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
 import { LevelChoice } from "../capture/analysis-options";
 import { AgeChoice, HandChoice } from "../capture/before-first";
@@ -47,7 +49,7 @@ export function ProfilePage() {
   const [consents, setConsents] = useState<Record<string, boolean>>({});
   const [kept, setKept] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [log, setLog] = useState<Array<{ action: string; created_at: string }>>([]);
+  const [log, setLog] = useState<Array<HistoryEntry & { id: number; created_at: string }>>([]);
   const minor = isMinor(p.ageBand);
   const body = p.body ?? NO_MEASUREMENTS;
   const given = Object.values(body).filter((v) => v !== null).length;
@@ -58,8 +60,9 @@ export function ProfilePage() {
       .then(async (u) => {
         setUser(u);
         if (!u) return;
+        await meetProfile(u.id).then(setP).catch(() => null);
         setConsents(Object.fromEntries(await Promise.all(CONSENTS.map(async (c) => [c.kind, await latestConsent(c.kind)] as const))));
-        const { data } = await supabase().from("audit_log").select("action, created_at").order("created_at", { ascending: false }).limit(20);
+        const { data } = await supabase().from("audit_log").select("id, actor_id, action, subject_type, subject_id, subject_owner, detail, created_at").order("created_at", { ascending: false }).limit(20);
         setLog(data ?? []);
       })
       .catch(() => null);
@@ -69,11 +72,7 @@ export function ProfilePage() {
     const next = { ...p, ...patch };
     setP(next);
     saveProfile(next);
-    if (user)
-      supabase()
-        .from("profiles")
-        .upsert({ id: user.id, display_name: next.displayName || null, handedness: next.handedness, height_cm: next.heightCm, age_band: next.ageBand, skill_level: next.skill, is_minor: isMinor(next.ageBand) })
-        .then(() => null);
+    if (user) sendProfile(user.id, next, Object.keys(patch)).catch(() => null);
   };
 
   const [dataSaid, setDataSaid] = useState<string | null>(null);
@@ -182,15 +181,15 @@ export function ProfilePage() {
                 </ul>
                 {problem && <p role="alert" className="mt-4 text-bad">{problem}</p>}
               </Fold>
-              <Fold as="h3" title="Link a coach" hint="With the code they gave you">
+              <Fold as="h3" title="Your coach" hint="Link one with their code, or unlink">
                 <LinkCoach userId={user.id} minor={minor} ageBand={p.ageBand} onLinked={() => setConsents((x) => ({ ...x, coach_sharing: true, ...(minor ? { guardian: true } : {}) }))} />
               </Fold>
               {log.length > 0 && (
                 <Fold as="h3" title="History" hint="What was shared, changed or deleted">
                   <ul className="space-y-1.5 text-sm">
-                    {log.map((a, i) => (
-                      <li key={i} className="flex flex-wrap justify-between gap-x-4">
-                        <span>{a.action.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase())}</span>
+                    {log.map((a) => (
+                      <li key={a.id} className="flex flex-wrap justify-between gap-x-4">
+                        <span>{historyWords(a, user.id)}</span>
                         <span className="num text-fg-muted">{new Date(a.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
                       </li>
                     ))}
@@ -240,7 +239,9 @@ export function ProfilePage() {
               onYes={async () => {
                 const { error } = await supabase().functions.invoke("account-delete", { method: "POST" });
                 if (error) throw error;
-                await supabase().auth.signOut();
+                // They stay on this phone, and no longer say they are saved in an account.
+                await forgetAccount(user.id).catch(() => null);
+                await supabase().auth.signOut({ scope: "local" });
                 router.push("/");
               }}
             />
@@ -261,7 +262,35 @@ function LinkCoach({ userId, minor, ageBand, onLinked }: { userId: string; minor
   const [parent, setParent] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [coaches, setCoaches] = useState<CoachLink[]>([]);
+  const list = useCallback(() => listCoaches(userId).then(setCoaches).catch(() => null), [userId]);
+  useEffect(() => void list(), [list]);
   return (
+    <>
+    {coaches.length > 0 && (
+      <ul className="mb-7 divide-y divide-line border-y border-line" aria-label="Coaches you are linked to">
+        {coaches.map((c) => (
+          <li key={c.coach_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+            <span>Linked on {new Date(c.created_at).toLocaleDateString(undefined, { day: "numeric", month: "long" })}</span>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={async () => {
+                try {
+                  await unlinkCoach(userId, c.coach_id);
+                  setSaid({ ok: true, text: "Unlinked. That coach no longer sees your shots." });
+                } catch {
+                  setSaid({ ok: false, text: "That couldn't be saved. Check your connection and try again." });
+                }
+                await list();
+              }}
+            >
+              Unlink
+            </button>
+          </li>
+        ))}
+      </ul>
+    )}
     <form
       className="space-y-4"
       onSubmit={async (e) => {
@@ -279,6 +308,7 @@ function LinkCoach({ userId, minor, ageBand, onLinked }: { userId: string; minor
           if (error) setSaid({ ok: false, text: LINK_PROBLEM[error.message] ?? "That code didn't work. Codes last 14 days: ask your coach for a new one." });
           else {
             onLinked();
+            void list();
             setCode("");
             setSaid({ ok: true, text: "Linked. Your coach now sees the reports you save to your account." });
           }
@@ -301,5 +331,6 @@ function LinkCoach({ userId, minor, ageBand, onLinked }: { userId: string; minor
       <button className="btn btn-primary" disabled={busy || !code.trim() || (minor && !parent)}>{busy ? "Linking…" : "Link coach"}</button>
       {said && <p role={said.ok ? "status" : "alert"} className={said.ok ? "text-ok" : "text-bad"}>{said.text}</p>}
     </form>
+    </>
   );
 }

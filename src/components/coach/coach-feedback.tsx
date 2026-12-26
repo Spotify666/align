@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { currentUser } from "@/lib/cloud";
-import { listAssessments, listAssignments, setAssignmentStatus, type Assessment, type Assignment } from "@/lib/coach";
+import { dayDate, listAssessments, listAssignments, setAssignmentStatus, type Assessment, type Assignment } from "@/lib/coach";
 import { FOCUS_AREAS } from "@/lib/store";
 import { Fold } from "../common/fold";
 
@@ -61,7 +61,7 @@ export function CoachFeedback({ analysisId }: { analysisId: string }) {
               <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
                 <span className="min-w-0 flex-1 basis-48">
                   <span className="block font-medium">{t.drill || focusLabel(t.focus) || "To work on"}</span>
-                  {t.retest_by && <span className="block text-sm text-fg-muted">Check again by {new Date(t.retest_by).toLocaleDateString(undefined, { day: "numeric", month: "long" })}</span>}
+                  {t.retest_by && <span className="block text-sm text-fg-muted">Check again by {dayDate(t.retest_by).toLocaleDateString(undefined, { day: "numeric", month: "long" })}</span>}
                 </span>
                 <button
                   type="button"
