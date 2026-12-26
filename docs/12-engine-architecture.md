@@ -274,6 +274,27 @@ written for the side view, and the measure's own note already said so.
   in the list of measures not graded from along the pitch. Applied to Supabase, its content the file's own.
 - Not checked on real clips: none were in the session. A bat is only tracked once the batter marks it.
 
+## Engine 0.9.2 (2026-12-26): a drive that passed as a defence
+
+The generated movements every gate used are scripted poses. Played a real batter's own movement instead
+(`src/engine/fixtures/examples.ts`: the owner's traced defence, and a drive and a back-foot defence built from it),
+filmed 36 ways (three camera positions, 30, 60 and 120 fps, ball and bat marked or not) with twelve lots of tracking
+noise each, a drive was accepted as a front-foot defence in 9 of 432 clips. Standing rule 1 allows none.
+
+| Filmed | Accepted before | Now | Why it passed |
+|---|---|---|---|
+| Side-on, 30 fps, ball marked, bat not | 6 of 12 | 0 | The ball's speed off the bat was not read under 60 fps. It is now, at any rate |
+| Bowler's end, 30 fps, neither marked | 1 of 12 | 0 | The hands' speed can't be read from there. If the hands are still up 0.7 s after their lowest point, the bar is 0.9 (was 0.8) |
+| Behind, 30 and 60 fps, neither marked | 2 of 24 | 0 | Contact was guessed from the head alone, half a second early, in the stance. No downswing seen: not confirmed from the body |
+
+Kept: the same batter's front-foot defence is accepted 288 of 288 from the side and the bowler's end, the back-foot
+defence 144 of 144 from the side (`tests/real-movement.test.ts`, which fails on 0.9.1). The slice report is the same
+before and after, no golden verdict or reason changes, and the three real tracks answer as before.
+What it costs: filmed from behind with nothing marked, a defence whose downswing isn't seen is no longer confirmed
+(it was, by luck, in about 1 of 12).
+
+Not checked: a real clip of a drive. None was available.
+
 ## Next
 
 1. Label 20–30 real clips from at least 3 athletes (`scripts/eval/dataset/README.md`). Nothing

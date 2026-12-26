@@ -281,6 +281,8 @@ export const FRONT_FOOT_DEFENCE: CategorySpec = {
       "ffd.accept.max_unknown",
       "ffd.accept.min_evidence_coverage",
       "ffd.accept_body.min_probability",
+      "ffd.accept_body.max_hands_up",
+      "ffd.accept_body.min_probability_hands_up",
       "ffd.accept_body.min_margin",
       "ffd.accept_body.min_coverage",
       "ffd.accept_body.min_contact_visibility",

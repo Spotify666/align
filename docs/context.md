@@ -3,6 +3,18 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2026-12-26 · "First focus on testing flows of core functionality"
+
+> functionality wise every flow should be right. Not only UI. Functionality terms matter a lot. The core
+> solution is that. If that's not being tested in end to end, what's the point
+
+> First focus on testing flows of core functionality. Illustrations part is still poor. Lot of tokens but not fruitful
+
+- **A drive could pass as a defence** (9 of 432 filmed ways, mostly at 30 frames a second with the ball marked).
+  Fixed at its three causes, none left, and no defence lost: engine 0.9.2, docs/12, `tests/real-movement.test.ts`.
+- Next: whole clips through the app, each answer marked right, wrong or can't tell; then the two phones; the
+  illustrations after that.
+
 ## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"
 
 > the site feels info heavy. try to remove the noise and test all flows where 1000 users at once
