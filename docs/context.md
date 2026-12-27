@@ -35,7 +35,18 @@ change that answers a new ask, so the next session starts from the same page.
   dropped network mends itself, and "Film another ball" keeps the pairing. The old test put ready-made results on the phones;
   with two real films, one ball was refused as two. Now the sound is compared too (how sharply it rose, as
   numbers, never the sound itself), as "Two angles of one ball" already did.
-- Next: a coach's and an account's flows against a real server; the illustrations after that.
+- **Accounts and coaches, against the account server's own software** (sign-in emails, the database's rules, files, deletion, run on
+  this machine; until now a script had answered in its place, and it always said yes). Found and fixed:
+  - A save that broke half way could never be finished ("violates row-level security policy" on the screen). Now it can, and the files go first.
+  - Deleting a saved shot while signed out took it off the phone and left it in the account without a word. Now nothing goes, and it says to sign in.
+  - A name, notes or a delete straight after saving didn't reach the account; a new name never reached your other phone. Now they do, both ways.
+  - The account wasn't told an under-18's age until something in the profile was changed, so the parent's-yes rule could be missed. Now it is at sign-in.
+  - A new phone could wipe the name and height in the account. Now it fills itself from it.
+  - "This report isn't here" when the account just couldn't be reached; history that read "Insert"; no way to leave a coach ("Unlink" now);
+    a shot still "Saved to your account" after the account was deleted; west of Greenwich, "check again by" a day early.
+  - Deleting an account ignored a file it couldn't remove. Now the account goes only once every file has.
+  `npm run check:account` walks it all, on every push. Not verified: the live project itself, a real inbox, the admin's library pages.
+- Next: the illustrations.
 
 ## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"
 

@@ -17,7 +17,9 @@ export interface StoredAnalysis {
   notes: string;
   tags: string[];
   representative: boolean;
-  cloud: { syncedAt: string } | null;
+  /** Saved to an account: when, whose (unknown for shots saved before 2026-12-26), and whether the
+   * batter's own words for it (name, notes, tags) changed here without reaching it. */
+  cloud: { syncedAt: string; owner?: string; behind?: boolean } | null;
   /** Shared for comparison as a shot profile (numbers only): its id in the account. */
   sharedProfileId?: string | null;
   /** The same ball filmed from the other angle (side / front), when the batter added it. */
@@ -222,6 +224,11 @@ export async function deleteAnalysis(id: string) {
     t.objectStore("tracks").delete(id);
     t.objectStore("keyframes").delete(IDBKeyRange.bound(`${id}:`, `${id}:\uffff`));
   });
+}
+
+/** An account that is no more: the shots stay on this device, no longer said to be saved in it. */
+export async function forgetAccount(owner: string) {
+  for (const a of await listAnalyses()) if (a.cloud && (a.cloud.owner ?? owner) === owner) await updateAnalysis(a.id, { cloud: null, sharedProfileId: null });
 }
 
 /** Every report, picture and tracked point, the shot models and the profile. */
