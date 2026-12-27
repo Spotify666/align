@@ -443,7 +443,7 @@ function carriedFaces(dirs: Array<V3 | null>, from: number): Array<V3 | null> {
 }
 
 /** How sure a take is of the bat and the arms (src/engine/hold.ts): one camera guesses how near a hand is, two see it. */
-const ONE_CAMERA: Trust = { sight: [0, 0, 1], deep: 5, handle: 0.5, lean: 1.2, face: 15, straight: STRAIGHT, arms: 4 };
+const ONE_CAMERA: Trust = { sight: [0, 0, 1], deep: 5, handle: 0.5, lean: 1.2, face: 15, straight: STRAIGHT, arms: 4, wrists: 2 };
 const ALL_ROUND: Trust = { sight: null, deep: 1, handle: 1.5, lean: 2.5, face: 15, straight: STRAIGHT, arms: 4 };
 const armsOf = (L: Lengths): Bones => ({ front: [L.upper.front, L.fore.front], back: [L.upper.back, L.fore.back] });
 

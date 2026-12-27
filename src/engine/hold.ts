@@ -134,6 +134,8 @@ export interface Trust {
   /** How closely the bat is kept straight where nobody saw its face (`STRAIGHT`). */
   straight: number;
   arms: number;
+  /** The same for the wrists alone, where they were seen better than the elbows (`arms` when not said). */
+  wrists?: number;
   /** How firmly each moment stays by the one before it, 0 for not at all (`FOLLOWS` when not said). */
   steady?: number;
 }
@@ -268,7 +270,7 @@ function problem(seen: Seen, trust: Trust, was: Hold, steady: number) {
         past(bend, within(ELBOW)) / 4, len(held.short[s]) / 0.002,
       );
       off(sub(a.elbow, seen.elbows[s]), trust.arms * CM, seen.sure?.elbows[s]);
-      off(sub(a.wrist, seen.wrists[s]), trust.arms * CM, seen.sure?.wrists[s]);
+      off(sub(a.wrist, seen.wrists[s]), (trust.wrists ?? trust.arms) * CM, seen.sure?.wrists[s]);
       // The arm goes round the chest, not through it.
       for (const p of [a.elbow, mid(a.elbow, a.wrist), a.wrist]) {
         const v = sub(p, seen.hips);

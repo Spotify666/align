@@ -36,6 +36,12 @@ const number = (page) => page.locator('li[aria-current="step"] strong').innerTex
 const codeOf = async (page) => (await page.locator('[aria-label^="Code "]').innerText()).trim();
 // Two phones film the one shot, each with a tracker that trembles in its own way.
 const made = (view, id, key) => generatedShot({ key, options: { view, seed: view === "side_on" ? 101 : 501 }, id, title: view === "side_on" ? "Side clip" : "Front clip", session: { intended: null } });
+// Every real clip has sound, and it goes with the result as how sharply it rose, a hundred times a second (`packSound`).
+// What a ball sounds like, as one phone hears it: at its own loudness, with its own hiss. Movement alone can't always tell
+// (a short, compact defence under a trembling tracker reads 0.92 to 0.96 against a limit of 0.95).
+const chance = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
+const heard = (ball, phone) => Buffer.from(Uint8Array.from({ length: 200 }, (_, i) => Math.round(25 * (0.8 + 0.3 * phone) * (chance(i + 1 + 1000 * ball) + 0.25 * chance(i + 1 + 5000 * phone))))).toString("base64");
+const withSound = (page, id, sound) => page.evaluate(([k, v]) => sessionStorage.setItem("aline.pair.sound", JSON.stringify({ ...JSON.parse(sessionStorage.getItem("aline.pair.sound") ?? "{}"), [k]: v })), [id, sound]);
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 const [A, B, C] = await Promise.all(["first", "second", "third"].map(phone));
@@ -94,9 +100,11 @@ await A.getByRole("link", { name: "Check my clip" }).click();
 expect(await shows(A, "Back to your two phones"), "while a clip is being checked there is a way back");
 expect(await shows(B, /away from this page/), "the other phone is told this one is away, not that it dropped out");
 await putShots(A, [await made("side_on", uuid(1))]);
+await withSound(A, uuid(1), heard(1, 1));
 await A.getByRole("link", { name: "Back to your two phones" }).click();
 expect((await A.locator("select").inputValue()) === uuid(1), "coming back, the clip just checked is this phone's");
 await putShots(B, [await made("front_on", uuid(2))]);
+await withSound(B, uuid(2), heard(1, 2));
 await B.reload({ waitUntil: "load" });
 expect((await B.locator("select").inputValue()) === uuid(2), "a reload changes nothing");
 // The first phone locked itself: the result waits for it.
@@ -125,6 +133,7 @@ await A.getByText("Check my clip").waitFor();
 expect((await A.locator("select").inputValue()) === "", "the last ball's clip isn't offered as this one's");
 await putShots(A, [await made("side_on", uuid(3))]);
 await putShots(B, [await made("front_on", uuid(4), "drive")]);
+await Promise.all([withSound(A, uuid(3), heard(2, 1)), withSound(B, uuid(4), heard(3, 2))]);
 await Promise.all([A, B].map((p) => p.reload({ waitUntil: "load" })));
 await press(B, "Send the result");
 expect((await shows(A, "They stay two reports.", 20000)) && (await shows(B, "They stay two reports.")), "two different balls are not put together, and both phones say so");
