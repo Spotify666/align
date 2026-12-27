@@ -702,6 +702,13 @@
 :root[data-theme="light"] .batter-still {
   background-image: url("/art/batter/contact-light.webp");
 }
+/* A small picture of him at one moment, in each theme's own light. */
+.in-picture {
+  background: var(--dark) center / 100% 100% no-repeat;
+}
+:root[data-theme="light"] .in-picture {
+  background-image: var(--light);
+}
 /* The landing's batter takes the height that is left, so the button stays on the first screen of any
    phone, held either way. */
 @media (max-width: 63.99rem) {

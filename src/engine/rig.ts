@@ -102,20 +102,15 @@ export function carry(v: V3, from: V3, to: V3): V3 {
   if (!axis) return v;
   return rotate(v, axis, Math.acos(Math.min(1, Math.max(-1, dot(a, b)))));
 }
-/** Down and behind the batter, where a bat rests between the backlift and the ball, and the face it has there. */
-const REST: V3 = [-Math.SQRT1_2, -Math.SQRT1_2, 0];
-const REST_FACE: V3 = [Math.SQRT1_2, -Math.SQRT1_2, 0];
 /**
- * The hitting face's direction when nothing says which way it looks: toward the bowler with the
- * blade down, carried round with the bat's swing and never twisted. "Always toward the bowler"
- * (until 2026-12-22) has no answer as the bat passes horizontal: the face, and the gloves drawn
- * from it, turned right over there in one step (177 degrees in 1/240 s on the home page). Carried
- * from the rest position the answer is smooth for every way a bat points but one: forward and up,
- * away from any defence.
+ * The hitting face's direction when nothing says which way it looks: a straight bat's, square to the line the ball comes
+ * along. Toward the bowler with the blade down, at the ground with the bat level behind the batter, and never opened to
+ * the off side on the way (2026-12-27: until then it was carried from a rest position, which opened it as the bat went
+ * up). It turns only as fast as the bat does; only a bat pointing straight across the pitch has no answer.
  */
 export const restFace = (dir: V3): V3 => {
   const d = unit(dir) ?? ([0, -1, 0] as V3);
-  return unit(perpTo(carry(REST_FACE, REST, d), d)) ?? anyPerp(d);
+  return unit([-d[1], d[0], 0]) ?? anyPerp(d);
 };
 
 /** The bat's frame: along (handle to toe), the hitting face's normal (as given, else `restFace`), and across the blade. */

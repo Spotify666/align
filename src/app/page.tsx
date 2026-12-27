@@ -1,35 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { Chevron } from "@/components/icons";
+import { Info, Lock, Target } from "@/components/icons";
 import { BatterShot } from "@/components/common/batter-shot";
-import { AnswerLines, Angle } from "@/components/report/answer";
-import { plainSummary } from "@/engine/summary";
-import { sampleAnalysis } from "@/lib/demo";
-import { forDisplay } from "@/lib/display-text";
+import { InPictures } from "@/components/common/in-pictures";
 
 export const metadata: Metadata = { title: { absolute: "Aline · Every shot, explained" } };
 
-const STEPS = [
-  { name: "Film", text: "One defence, from the side, head to feet." },
-  { name: "Check", text: "Aline reads it on your phone. No sign-up." },
-  { name: "Practise", text: "One drill. Then film again and see the change." },
-];
-
 // What is true today, said in the open: what is graded, where the video goes, how far it is tested.
-const TRUE_TODAY: Array<{ id?: string; text: string; link?: [href: string, label: string] }> = [
-  { text: "Two shots are graded: the front-foot and the back-foot defence." },
-  { text: "Your video never leaves your phone." },
-  { id: "levels", text: "You choose how much detail you see, from a beginner to a professional." },
-  { text: "Aline is new. Its ranges come from coaching and are still being tested on players.", link: ["/science", "How it's measured"] },
-  { id: "coaches", text: "Coaches can review the shots their players share, and set drills.", link: ["/coach", "For coaches"] },
+const TRUE_TODAY = [
+  { Icon: Lock, text: "Your video stays on your phone" },
+  { Icon: Target, text: "Front-foot and back-foot defence, for now" },
+  { Icon: Info, text: "New, and still being tested on players" },
 ];
 
-// The landing page: what Aline does, shown on a real batter, and one button. Under it, what comes
-// back (the first sample's own answer, worked out while the site is built), how it works in three lines,
-// and what is true today. It has its own header and footer (the app shell steps aside on "/").
+// The landing page: what Aline does, shown on a real batter, and one button. Under it, how it works in three pictures
+// and what is true today in three lines. It has its own header and footer (the app shell steps aside on "/").
 export default function Landing() {
-  const sample = plainSummary(forDisplay(sampleAnalysis("valid_ffd")!.payload));
   return (
     <main id="main" className="landing flex min-h-svh flex-col bg-bg text-fg">
       <header className="mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 pt-[env(safe-area-inset-top)] sm:min-h-16 sm:px-6">
@@ -48,7 +35,7 @@ export default function Landing() {
           <h1 className="display text-[min(2.6rem,16.5vw)] leading-[1.02] sm:text-6xl wide:text-7xl low:text-5xl">
             Every shot, <span className="text-brand">explained.</span>
           </h1>
-          <p className="mt-2 max-w-md text-lg leading-snug text-fg-muted sm:mt-5 sm:text-xl low:mt-2 low:text-lg">Film one defence. See what was good, and the one thing to fix.</p>
+          <p className="mt-2 max-w-md text-lg leading-snug text-fg-muted sm:mt-5 sm:text-xl low:mt-2 low:text-lg">Film your defence. See what to fix.</p>
         </div>
         <div className="order-3 mt-3 flex flex-col gap-1 big:order-1 sm:max-w-sm wide:order-none wide:col-start-1 wide:row-start-3 wide:mt-8 low:row-start-2 low:mt-4">
           <Link href="/check" className="btn btn-primary btn-lg w-full">Check your shot</Link>
@@ -59,59 +46,24 @@ export default function Landing() {
         </div>
       </section>
 
-      <section aria-labelledby="sample-h" className="border-t border-line">
-        <div className="mx-auto grid w-full max-w-6xl gap-x-12 gap-y-6 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:py-20">
-          <h2 id="sample-h" className="display text-3xl sm:text-4xl">What you get back</h2>
-          <div>
-            <div className="flex items-center justify-between gap-3 big:flex-wrap">
-              <span className="text-sm text-fg-subtle">Sample</span>
-              <Angle label={sample.angle.short} />
-            </div>
-            <p className="display mt-3 text-2xl sm:text-3xl">{sample.verdict}</p>
-            <AnswerLines className="mt-5" lines={sample.lines} />
-          </div>
-        </div>
-      </section>
-
       <section id="how" aria-labelledby="how-h" className="scroll-mt-6 border-t border-line">
-        <div className="mx-auto grid w-full max-w-6xl gap-x-12 gap-y-6 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:py-20">
-          <h2 id="how-h" className="display text-3xl sm:text-4xl">How it works</h2>
-          <ol className="space-y-5 text-lg leading-snug">
-            {STEPS.map((s) => (
-              <li key={s.name} className="grid grid-cols-[5.75rem_1fr] gap-x-3 big:grid-cols-1">
-                <span className="font-semibold">{s.name}</span>
-                <span className="text-fg-muted">{s.text}</span>
+        <h2 id="how-h" className="sr-only">How it works</h2>
+        <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:py-20">
+          <InPictures />
+          <ul aria-label="True today" className="mx-auto mt-12 flex w-fit flex-col gap-x-10 gap-y-3 text-fg-muted lg:mt-16 lg:flex-row">
+            {TRUE_TODAY.map(({ Icon, text }) => (
+              <li key={text} className="flex items-center gap-3">
+                <Icon size={20} className="shrink-0 text-fg" />
+                {text}
               </li>
             ))}
-          </ol>
-        </div>
-      </section>
-
-      <section aria-labelledby="true-h" className="border-t border-line">
-        <div className="mx-auto grid w-full max-w-6xl gap-x-12 gap-y-6 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:py-20">
-          <h2 id="true-h" className="display text-3xl sm:text-4xl">True today</h2>
-          <div>
-            <ul className="divide-y divide-line border-y border-line">
-              {TRUE_TODAY.map((t) => (
-                <li key={t.text} id={t.id} className="scroll-mt-20 py-4">
-                  {t.text}
-                  {t.link && (
-                    <Link href={t.link[0]} prefetch={false} className="-mb-2 flex min-h-11 w-fit items-center gap-1 font-medium underline-offset-4 hover:underline">
-                      {t.link[1]}
-                      <Chevron size={16} className="text-fg-subtle" />
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <Link href="/check" className="btn btn-primary btn-lg mt-10 w-full sm:w-auto sm:min-w-72">Check your shot</Link>
-          </div>
+          </ul>
         </div>
       </section>
 
       <footer className="mt-auto border-t border-line">
         <nav aria-label="Footer" className="mx-auto flex max-w-6xl flex-wrap gap-x-6 px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-sm text-fg-muted sm:px-6">
-          {[["/guide", "How to film"], ["/sample", "Sample results"], ["/science", "How it's measured"], ["/privacy", "Privacy"], ["/visitors", "Visitors"]].map(([href, label]) => (
+          {[["/guide", "How to film"], ["/sample", "Sample results"], ["/science", "How it's measured"], ["/coach", "For coaches"], ["/privacy", "Privacy"], ["/visitors", "Visitors"]].map(([href, label]) => (
             <Link key={href} href={href!} prefetch={false} className="inline-flex min-h-11 items-center hover:text-fg">{label}</Link>
           ))}
         </nav>

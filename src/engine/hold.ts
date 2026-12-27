@@ -22,7 +22,7 @@
 // right-hander's left hand, and a left-hander's hold is the same by role, never a mirrored picture.
 
 import type { Pose } from "./pose-model";
-import { BAT, add, angleDeg, batFrame, carry, cross, distance, dot, gripPoint, len, lerp, mid, mul, perpTo, rotate, sub, twoBone, unit, type GripSide, type V3 } from "./rig";
+import { BAT, add, angleDeg, batFrame, carry, cross, distance, dot, gripPoint, len, lerp, mid, mul, perpTo, restFace, rotate, sub, twoBone, unit, type GripSide, type V3 } from "./rig";
 
 const DEG = 180 / Math.PI;
 const SIDES = ["front", "back"] as const;
@@ -98,6 +98,9 @@ export function armStands(side: GripSide, arm: { shoulder: V3; elbow: V3; wrist:
   };
 }
 const past = (x: number, [lo, hi]: readonly [number, number]) => Math.max(0, x - hi) + Math.min(0, x - lo);
+/** The hold is looked for this far inside what a wrist and a forearm can do (degrees): nobody bats at the very end of a joint. */
+const SPARE = 7;
+const within = ([lo, hi]: readonly [number, number]): readonly [number, number] => [lo + SPARE, hi - SPARE];
 /** How far past what an arm can do this one is, degrees (0: a person could hold it so). */
 export function strain(side: GripSide, arm: { shoulder: V3; elbow: V3; wrist: V3 }, grip: V3, dir: V3): number {
   const a = armStands(side, arm, handAt({ wrist: arm.wrist, grip, dir, side }));
@@ -128,7 +131,11 @@ export interface Trust {
   handle: number;
   lean: number;
   face: number;
+  /** How closely the bat is kept straight where nobody saw its face (`STRAIGHT`). */
+  straight: number;
   arms: number;
+  /** How firmly each moment stays by the one before it, 0 for not at all (`FOLLOWS` when not said). */
+  steady?: number;
 }
 /** What the bat and both hands do at one moment, in terms that stay true as the body moves: what `reachFor` builds the arms from. */
 export interface Hold {
@@ -180,6 +187,11 @@ function withinReach(h: Hold, shoulders: Both<V3>, bones: Bones): { hold: Hold; 
 }
 
 const CM = 1 / 175;
+/**
+ * How closely a bat whose face nobody saw is kept straight (`restFace`), degrees. The owner, 2026-12-27: "Opening the face of bat even before attempting to shot. It's incorrect." With
+ * nothing said, the wrists' own ease chose, and it chose a face turned well open from the stance on.
+ */
+export const STRAIGHT = 6;
 /** An elbow neither locks straight nor folds shut (degrees, 180 straight). */
 const ELBOW = [40, 160] as const;
 /** The chest an arm goes round: half its width and half its depth with an arm's own thickness, body heights. */
@@ -235,6 +247,10 @@ function problem(seen: Seen, trust: Trust, was: Hold, steady: number) {
     if (seen.bat.face) {
       const f = batFrame(h.dir, seen.bat.face).face;
       e.push((Math.atan2(dot(cross(f, h.face), h.dir), dot(f, h.face)) * DEG) / trust.face);
+    } else {
+      // Nobody saw which way it looks: a straight bat, as near as these arms can hold one.
+      const f = restFace(h.dir);
+      e.push((Math.atan2(dot(cross(f, h.face), h.dir), dot(f, h.face)) * DEG) / trust.straight);
     }
     for (const s of SIDES) {
       own[s][0] = e.length;
@@ -246,10 +262,10 @@ function problem(seen: Seen, trust: Trust, was: Hold, steady: number) {
       e.push(
         (h.round[s] - rest.round) / 14, past(h.round[s], can.round) / 3,
         (h.lie[s] - rest.lie) / 12, past(h.lie[s], can.lie) / 2,
-        (w.back - rest.back) / 60, past(w.back, can.back) / 3,
-        (w.side - rest.side) / 40, past(w.side, can.side) / 3,
-        w.turn / 110, past(w.turn, can.turn) / 5,
-        past(bend, ELBOW) / 4, len(held.short[s]) / 0.002,
+        (w.back - rest.back) / 60, past(w.back, within(can.back)) / 3,
+        (w.side - rest.side) / 40, past(w.side, within(can.side)) / 3,
+        w.turn / 110, past(w.turn, within(can.turn)) / 5,
+        past(bend, within(ELBOW)) / 4, len(held.short[s]) / 0.002,
       );
       off(sub(a.elbow, seen.elbows[s]), trust.arms * CM, seen.sure?.elbows[s]);
       off(sub(a.wrist, seen.wrists[s]), trust.arms * CM, seen.sure?.wrists[s]);
@@ -351,6 +367,8 @@ const ZERO = Array.from({ length: N }, () => 0);
 const [LOOK, PROMISING] = [5, 4];
 /** How much further from where the bat pointed a moment ago the other way it may point can be, and still be looked at (degrees). */
 const CHANGES = 40;
+/** How firmly one moment of a movement stays by the one before it. */
+const FOLLOWS = 0.35;
 /** The hold for one moment: from `was` when it follows on from one, else the best of the ways a batter could take it up. */
 export function holdBat(seen: Seen, trust: Trust, was: Hold | null = null): { hold: Hold; cost: number } {
   type Try = { p: ReturnType<typeof problem>; x: number[]; cost: number };
@@ -361,7 +379,7 @@ export function holdBat(seen: Seen, trust: Trust, was: Hold | null = null): { ho
   const least = Math.min(...all.map(turn));
   const ways = all.filter((d) => turn(d) <= least + CHANGES);
   const tries = was
-    ? ways.map((dir) => from(problem(seen, trust, { ...was, handle: seen.bat.handle, dir, face: carry(was.face, was.dir, dir) }, 0.35), ZERO, 12))
+    ? ways.map((dir) => from(problem(seen, trust, { ...was, handle: seen.bat.handle, dir, face: carry(was.face, was.dir, dir) }, trust.steady ?? FOLLOWS), ZERO, 12))
     : ways.flatMap((dir) => (seen.bat.face ? [0] : [0, 45, -45, 90, -90, 180]).flatMap((turned) =>
         ([[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]] as const).map(([f, b]) => from(problem(seen, trust, fresh(seen, dir, turned), 0), ZERO.map((_, k) => (k === 8 ? f : k === 11 ? b : 0)), LOOK)),
       )).sort((a, b) => a.cost - b.cost).slice(0, PROMISING).map((t) => from(t.p, t.x, 25 - LOOK));
@@ -386,20 +404,33 @@ export function between(a: Hold, b: Hold, t: number): Hold {
 const EVEN = 0.035;
 
 /**
- * The hold through a whole movement: settled first where the bat hangs most nearly down (there a defence shows the
- * ball its face), then followed both ways from there, and evened out in time so nothing trembles or jumps.
+ * The hold through a whole movement: settled where the bat hangs most nearly down (there a defence shows the ball its
+ * face) and followed both ways from there, or from its first moment where that lies nearer to what was seen, and evened out in time so nothing trembles or jumps.
  */
 export function holdThrough(moments: readonly Seen[], times: readonly number[], trust: Trust): Hold[] {
   const n = moments.length;
   if (!n) return [];
-  let start = 0;
+  let down = 0;
   moments.forEach((m, i) => {
-    if (m.bat.dir[1] < moments[start]!.bat.dir[1] - 1e-6) start = i;
+    if (m.bat.dir[1] < moments[down]!.bat.dir[1] - 1e-6) down = i;
   });
-  const holds = new Array<Hold>(n);
-  holds[start] = holdBat(moments[start]!, trust).hold;
-  for (let i = start + 1; i < n; i++) holds[i] = holdBat(moments[i]!, trust, holds[i - 1]!).hold;
-  for (let i = start - 1; i >= 0; i--) holds[i] = holdBat(moments[i]!, trust, holds[i + 1]!).hold;
+  /** The whole movement followed from one moment, and how far it is from what was seen. */
+  const followed = (start: number) => {
+    const holds = new Array<Hold>(n);
+    let cost = 0;
+    const take = (i: number, was: Hold | null) => {
+      const r = holdBat(moments[i]!, trust, was);
+      holds[i] = r.hold;
+      cost += r.cost;
+    };
+    take(start, null);
+    for (let i = start + 1; i < n; i++) take(i, holds[i - 1]!);
+    for (let i = start - 1; i >= 0; i--) take(i, holds[i + 1]!);
+    return { holds, cost };
+  };
+  // An arm taken up the wrong way round at one moment stays so all through: followed from the start too, the nearer kept.
+  const ways = [...new Set([down, 0])].map(followed);
+  const { holds } = ways.reduce((a, b) => (b.cost < a.cost ? b : a));
   if (n < 3) return holds;
   return holds.map((h, i) => {
     let by = 0;

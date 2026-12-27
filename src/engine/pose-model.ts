@@ -22,7 +22,7 @@
 
 import { buildScene, type Scene, type SemanticJoint } from "./scene";
 import { HAND_SIZE, holdBat, holdOf, inHold, poseStrain, seenIn, type Both, type Hold, type Trust } from "./hold";
-import { BAT, add, angleDeg, twoBone, cross, distance, dot, gripPoint, mid, mul, perpTo, slerpDir, sub, unit, type V3 } from "./rig";
+import { BAT, add, angleDeg, carry, twoBone, cross, distance, dot, gripPoint, mid, mul, perpTo, slerpDir, sub, unit, type V3 } from "./rig";
 import type { AnalysisPayload, CaptureObservation, EventType, Handedness, TargetShot } from "./types";
 
 export const POSE_MODEL_SCHEMA = "aline.pose-model/1" as const;
@@ -165,7 +165,7 @@ export const holdPoint = (p: Pose): V3 => mid(...(SIDES.map((s) => add(p[j(s, "w
 export const batDirection = (p: Pose): V3 | null => (p.bat_handle && p.bat_toe ? unit(sub(p.bat_toe, p.bat_handle)) : null);
 
 /** A person placed it, so it is where they put it: the bat first, then the arms as near as arms can be to where they were. */
-const PLACED: Trust = { sight: null, deep: 1, handle: 2.5, lean: 1.5, face: 12, arms: 8 };
+const PLACED: Trust = { sight: null, deep: 1, handle: 2.5, lean: 1, face: 12, straight: 8, arms: 5, steady: 1.3 };
 /** How far the bat swings at one go, degrees: a longer swing is followed in steps, so the arms come round with it and never flip. */
 const STEP = 20;
 /**
@@ -287,8 +287,15 @@ export function dragHandle(pose: Pose, handle: Handle, target: V3, last: Pose = 
   // With a bat, an edit that would leave it held as no batter can, or put the blade through a leg, is refused: the last
   // pose the batter can hold stays (2026-11-20). A pose that is already outside them (an old saved model) moves freely,
   // so it can always be brought back.
-  return batDirection(next) && heldNaturally(last) && !heldNaturally(next) ? last : next;
+  if (batDirection(next) && heldNaturally(last) && (!heldNaturally(next) || (handle.endsWith("_wrist") && elbowOver(last, next)))) return last;
+  return next;
 }
+/** Whether an elbow has gone over to the other side of its arm in one step: at full reach it hardly shows which way it bends, and no arm does that. */
+const elbowOver = (a: Pose, b: Pose): boolean =>
+  SIDES.some((s) => {
+    const bends = (p: Pose) => cross(sub(p[j(s, "wrist")], p[j(s, "shoulder")]), sub(p[j(s, "elbow")], p[j(s, "shoulder")]));
+    return dot(bends(a), bends(b)) < 0;
+  });
 
 /** How close the blade may come to a shin or thigh's line (body heights): a pad's or a thigh's half-thickness and the blade's. */
 export const LEG_CLEARANCE = 0.035;
@@ -319,7 +326,11 @@ export function segmentGap(a: V3, b: V3, c: V3, d: V3): number {
 /** `dragHandle` without the check that the bat is still held naturally. */
 function dragFree(pose: Pose, handle: Handle, target: V3, last: Pose): Pose {
   const dir = batDirection(pose);
-  if (handle === "bat_toe") return dir ? placeBat(pose, sub(target, pose.bat_handle!), { from: last }) : pose;
+  if (handle === "bat_toe") {
+    const to = unit(sub(target, pose.bat_handle ?? target));
+    // The blade is carried round with its toe, never twisted on the way.
+    return dir && to ? placeBat(pose, to, { face: pose.bat_face && carry(pose.bat_face, dir, to), from: last }) : pose;
+  }
   const next = moveBody(pose, handle, target);
   const [side, part] = handle.split("_") as [Side, string];
   if (!dir || !["shoulder", "elbow", "wrist"].includes(part)) return next; // the arms and the bat are as they were, or went with the body
@@ -334,7 +345,7 @@ function dragFree(pose: Pose, handle: Handle, target: V3, last: Pose): Pose {
   }
   // An elbow that is moved goes where it is put as far as its hand, on the handle, lets it.
   const sure = part === "elbow" ? { elbows: { front: 1, back: 1, [side]: 4 }, wrists: { front: 1, back: 1, [side]: 0.2 } } : undefined;
-  return placeBat(next, dir, { handle: add(pose.bat_handle!, by), from: last, sure });
+  return placeBat(next, dir, { handle: add(pose.bat_handle!, by), face: pose.bat_face, from: last, sure });
 }
 
 /** `dragHandle` for the body alone (see there). */

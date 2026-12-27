@@ -132,23 +132,22 @@ function onLegs(b: Body, share = 0.6): Body {
   return { ...b, ankle, knee };
 }
 
-/** Where the hands and the bat are wanted at a moment: the handle from between the shoulders, the bat's way, its face, each elbow from its own shoulder. */
+/** Where the hands and the bat are wanted at a moment: the handle from between the shoulders, the bat's way, each elbow from its own shoulder. */
 interface Hands {
   at: V3;
   dir: V3;
-  face: V3 | null;
   elbows: Both<V3>;
 }
 function handsOf(p: Pose): Hands {
   const chest = mid(p.front_shoulder, p.back_shoulder);
-  return { at: sub(p.bat_handle!, chest), dir: unit(sub(p.bat_toe!, p.bat_handle!))!, face: p.bat_face!, elbows: both((s) => sub(p[`${s}_elbow`], p[`${s}_shoulder`])) };
+  return { at: sub(p.bat_handle!, chest), dir: unit(sub(p.bat_toe!, p.bat_handle!))!, elbows: both((s) => sub(p[`${s}_elbow`], p[`${s}_shoulder`])) };
 }
 const blend = (a: Hands, b: Hands, k: number): Hands => ({
-  at: lerp(a.at, b.at, k), dir: unit(lerp(a.dir, b.dir, k))!, face: a.face && b.face ? unit(lerp(a.face, b.face, k)) : null, elbows: both((s) => lerp(a.elbows[s], b.elbows[s], k)),
+  at: lerp(a.at, b.at, k), dir: unit(lerp(a.dir, b.dir, k))!, elbows: both((s) => lerp(a.elbows[s], b.elbows[s], k)),
 });
 
-/** How closely the arms follow what is wanted of them: the bat closely, the elbows as they come. */
-const ASKED: Trust = { sight: null, deep: 1, handle: 1.5, lean: 3, face: 15, arms: 5 };
+/** How closely the arms follow what is wanted of them: the bat closely, its face straight, the elbows as they come. */
+const ASKED: Trust = { sight: null, deep: 1, handle: 1.5, lean: 3, face: 15, straight: 7, arms: 5 };
 const BONES = { front: [L.upper.front, L.fore.front], back: [L.upper.back, L.fore.back] } as const;
 
 export interface Example {
@@ -169,7 +168,7 @@ function played(shot: string, contact: number, seconds: number, at: (t: number) 
     const chest = mid(p.front_shoulder, p.back_shoulder);
     const handle = add(chest, hands.at);
     const elbows = both((s) => add(p[`${s}_shoulder`], hands.elbows[s]));
-    return { shoulders: both((s) => p[`${s}_shoulder`]), hips: mid(p.front_hip, p.back_hip), elbows, wrists: both(() => handle), bones: BONES, sure: { elbows: both(() => 1), wrists: both(() => 0) }, bat: { handle, dir: hands.dir, face: hands.face } };
+    return { shoulders: both((s) => p[`${s}_shoulder`]), hips: mid(p.front_hip, p.back_hip), elbows, wrists: both(() => handle), bones: BONES, sure: { elbows: both(() => 1), wrists: both(() => 0) }, bat: { handle, dir: hands.dir } };
   });
   return { shot, contact, every: 1 / FPS, poses: holdThrough(wanted, times, ASKED).map((h, i) => inHold(stood[i]!, h, BONES)) };
 }
@@ -215,7 +214,7 @@ export function frontFoot(ball = BALL, seconds = SECONDS): Example {
     const own = handsOf(filmed(through(clip, t)));
     // Straight, and beside the front pad with no way through between them, by the time it meets the ball: how far across
     // the hands are and how a bat leans that way is what one side-on camera shows least.
-    const met: Hands = { ...own, at: add(own.at, cm(-2.5, -4, -5.5)), dir: [-Math.sin(lean), -Math.cos(lean), 0.03], face: [0.95, -0.28, 0.15] };
+    const met: Hands = { ...own, at: add(own.at, cm(-2.5, -4, -5.5)), dir: [-Math.sin(lean), -Math.cos(lean), 0.03] };
     return { body: body(t), hands: blend(own, met, ramp(t, ball - 0.32, ball - 0.03)) };
   });
 }
@@ -229,7 +228,7 @@ export function backFoot(ball = BALL, seconds = SECONDS): Example {
   const clip = downTo(ball);
   const land = { back: ball - 0.3, front: ball - 0.14 };
   const lift = (t: number, from: number, to: number) => cm(0, through([[from, 0], [(from + to) / 2, 5], [to, 0]], t), 0);
-  const met: Hands = { at: cm(31, -34.8, 15), dir: unit([-0.256, -1, -0.109])!, face: unit([1, -0.14, -0.28])!, elbows: { front: cm(14, -21.8, 32.2), back: cm(8, -26, -8) } };
+  const met: Hands = { at: cm(31, -34.8, 15), dir: unit([-0.256, -1, -0.109])!, elbows: { front: cm(14, -21.8, 32.2), back: cm(8, -26, -8) } };
   return played("back_foot_defence", ball, seconds, (t) => {
     const back = ramp(t, ball - 0.56, land.back);
     const front = ramp(t, ball - 0.42, land.front);
@@ -250,7 +249,7 @@ export function backFoot(ball = BALL, seconds = SECONDS): Example {
     });
     const own = handsOf(filmed(through(clip, t)));
     const [k, w] = [ramp(t, ball - 0.35, ball - 0.02), ramp(t, ball - 0.376, ball - 0.02)];
-    return { body, hands: { at: lerp(own.at, met.at, k), dir: between(own.dir, met.dir, w), face: between(own.face!, met.face!, w), elbows: both((s) => lerp(own.elbows[s], met.elbows[s], k)) } };
+    return { body, hands: { at: lerp(own.at, met.at, k), dir: between(own.dir, met.dir, w), elbows: both((s) => lerp(own.elbows[s], met.elbows[s], k)) } };
   });
 }
 
@@ -258,7 +257,7 @@ export function backFoot(ball = BALL, seconds = SECONDS): Example {
 
 export function drive(ball = BALL, seconds = SECONDS): Example {
   const [body, clip] = [strideTo(ball), downTo(ball)];
-  const met: Hands = { at: cm(41.6, -11, 12.9), dir: unit([-0.1, -1, -0.12])!, face: unit([1, 0, -0.54])!, elbows: { front: cm(22, -7, 21), back: cm(43, -4, 9) } };
+  const met: Hands = { at: cm(41.6, -11, 12.9), dir: unit([-0.1, -1, -0.12])!, elbows: { front: cm(22, -7, 21), back: cm(43, -4, 9) } };
   const end = { at: cm(49, 13, 32.9), dir: unit([0.51, 0.3, -0.65])!, elbows: { front: cm(11, -6, 10), back: cm(18, -4, 0) } };
   return played("drive", ball, seconds, (t) => {
     const down = blend(handsOf(filmed(through(clip, t))), met, ramp(t, ball - 0.3, ball + 0.1));
@@ -271,6 +270,6 @@ export function drive(ball = BALL, seconds = SECONDS): Example {
     const [a, z] = [Math.atan2(down.dir[0], -down.dir[1]), Math.atan2(end.dir[0], -end.dir[1])];
     const w = a + (z - a) * k;
     const dir = unit([Math.sin(w), -Math.cos(w), down.dir[2] + (end.dir[2] - down.dir[2]) * k])!;
-    return { body: turned, hands: { at: lerp(down.at, end.at, k), dir, face: t > ball + 0.02 ? null : down.face, elbows: both((s) => lerp(down.elbows[s], end.elbows[s], k)) } };
+    return { body: turned, hands: { at: lerp(down.at, end.at, k), dir, elbows: both((s) => lerp(down.elbows[s], end.elbows[s], k)) } };
   });
 }

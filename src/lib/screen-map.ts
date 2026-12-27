@@ -45,8 +45,8 @@ export const SCREENS: Screen[] = [
     ],
   },
   {
-    id: "landing-answer", name: "What you get back", route: "/", href: "/",
-    says: "A sample answer in full: what was good, the one fix, and a cue to remember. Then how it works, in three steps.",
+    id: "landing-answer", name: "Film, see, practise", route: "/", href: "/",
+    says: "How it works in three pictures, and what is true today in three lines.",
     options: [["See a sample result", "The whole report, for any age."]],
   },
   {
