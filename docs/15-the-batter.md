@@ -41,9 +41,9 @@ him; he is prepared after them.
 
 | Page | Largest words shown | Blocking | Downloaded |
 |---|---|---|---|
-| Landing | 0.17 s | 0.7 s | 432 → 1,101 KB |
-| Home | 0.16 s | 0.8 s | 631 → 1,226 KB |
-| A sample report | 0.29 s | 0.3 s | 855 KB |
+| Landing | 0.14 s | 0.5 s | 432 → 1,101 KB |
+| Home | 0.12 s | 0.7 s | 631 → 1,226 KB |
+| A sample report | 0.18 s | 0.2 s | 855 KB |
 
 The blocking time was 0.04 to 0.11 s on the landing and 0.4 to 0.47 s on Home without him. The test machine has no graphics
 chip, so its processor does that work too: a trace put most of it in waiting for the drawing. His textures and shape are handed over with a first
