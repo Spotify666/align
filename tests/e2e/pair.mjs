@@ -34,7 +34,8 @@ const shows = (page, text, ms = 9000) => page.getByText(text).first().waitFor({ 
 const press = (page, name) => page.getByRole("button", { name, exact: true }).click();
 const number = (page) => page.locator('li[aria-current="step"] strong').innerText();
 const codeOf = async (page) => (await page.locator('[aria-label^="Code "]').innerText()).trim();
-const made = (view, id, key) => generatedShot({ key, options: { view }, id, title: view === "side_on" ? "Side clip" : "Front clip", session: { intended: null } });
+// Two phones film the one shot, each with a tracker that trembles in its own way.
+const made = (view, id, key) => generatedShot({ key, options: { view, seed: view === "side_on" ? 101 : 501 }, id, title: view === "side_on" ? "Side clip" : "Front clip", session: { intended: null } });
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 const [A, B, C] = await Promise.all(["first", "second", "third"].map(phone));
