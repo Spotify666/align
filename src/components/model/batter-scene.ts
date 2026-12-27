@@ -323,7 +323,8 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const around = room(light);
-  scene.environment = pmrem.fromScene(around, 0.03).texture;
+  // Soft light off three lamps: finer than this can't be told apart on him, and took a slow device most of a second.
+  scene.environment = pmrem.fromScene(around, 0.03, 0.1, 100, { size: 64 }).texture;
   scene.environmentIntensity = light ? 0.85 : 0.8;
   pmrem.dispose();
   // One warm lamp high in front that throws the shadow; two cool ones behind that draw his edge.
