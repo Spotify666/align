@@ -109,13 +109,21 @@ function geometryOf(f: BatterFile, name: string): THREE.BufferGeometry {
 
 async function picture(f: BatterFile, name: string, colour: boolean): Promise<THREE.Texture> {
   const [at, size] = f.head.pictures[name]!;
-  const url = URL.createObjectURL(new Blob([new Uint8Array(f.data, f.start + at, size)], { type: "image/webp" }));
+  const blob = new Blob([new Uint8Array(f.data, f.start + at, size)], { type: "image/webp" });
+  const t = await unpackedApart(blob).catch(() => throughAnImage(blob));
+  t.flipY = false;
+  t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+/** The picture unpacked away from the page, so the page never stops for it. */
+const unpackedApart = async (blob: Blob): Promise<THREE.Texture> => new THREE.Texture(await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
+/** For a browser that can't. */
+async function throughAnImage(blob: Blob): Promise<THREE.Texture> {
+  const url = URL.createObjectURL(blob);
   try {
-    const t = await new THREE.TextureLoader().loadAsync(url);
-    t.flipY = false;
-    t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = 4;
-    return t;
+    return await new THREE.TextureLoader().loadAsync(url);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -305,12 +313,12 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, sharp));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = light ? 0.95 : 0.92;
+  if (process.env.NODE_ENV === "production") renderer.debug.checkShaderErrors = false; // asking makes the page wait
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const canvas = renderer.domElement;
   canvas.setAttribute("aria-hidden", "true");
   canvas.style.display = "block";
-  el?.appendChild(canvas);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -397,13 +405,16 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
 
   const ready = fetchBatter(who)
     .then(Batter.from)
-    .then((b) => {
+    .then(async (b) => {
+      scene.add(b.group);
+      // The graphics side gets ready for him in its own time, while the page goes on.
+      if (!gone) await renderer.compileAsync(scene, cam).catch(() => null);
       if (gone) {
         b.dispose();
         return false;
       }
       batter = b;
-      scene.add(b.group);
+      el?.appendChild(canvas); // not before there is something to show: an empty one costs the page as much
       if (last) draw(...last);
       return true;
     })

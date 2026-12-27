@@ -34,6 +34,21 @@ None of it is read by the analysis (`tests/hold.test.ts`, `tests/rig.test.ts`).
 - In a report he stands where the picture had the batter (`tests/batter-track.test.ts`): from the side a joint is
   typically 1 to 6 cm from the true one, from behind as much as 10 to 15 cm.
 
+## What he costs a page
+
+`TIMING=1 npm run check:pages` (phone width, processor slowed four times, 2026-12-27). The page's first words don't wait for
+him; he is prepared after them.
+
+| Page | Largest words shown | Blocking | Downloaded |
+|---|---|---|---|
+| Landing | 0.20 s | 1.2 s | 432 → 1,101 KB |
+| Home | 0.24 s | 1.4 s | 631 → 1,226 KB |
+| A sample report | 0.35 s | 0.3 s | 855 KB |
+
+The blocking time was 0.04 to 0.11 s on the landing and 0.4 to 0.47 s on Home without him. The test machine has no graphics
+chip, so its processor does that work too: a trace put most of it in waiting for the drawing. A phone has the chip; how long
+one takes was not measured. A phone that saves data or has little memory keeps the still, and one that draws too slowly goes back to it.
+
 ## Limits, said plainly
 
 - One camera sees where a hand is, not how near: depth, and which way the bat's face turns, are worked out, not seen.
