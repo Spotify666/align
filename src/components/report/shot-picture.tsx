@@ -84,7 +84,10 @@ export function ShotStill({ obs, track, frame, src, seen, shown, mark = null, la
       c.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawShot(ctx, { size: { w, h }, obs, track, frame, picture, view: from.view, camera: from.camera, ground: "line", paint: ready ? paint : undefined, shown, mark: ready ? mark : null, light: !!paper });
-      if (paper && ready) paper(c.toDataURL("image/jpeg", 0.85));
+      if (paper && ready) {
+        paper(c.toDataURL("image/jpeg", 0.85));
+        c.dataset.drawn = ""; // the PDF and the print screen wait for it (print-report.tsx)
+      }
     };
     draw();
     if (paper) return; // the same dots whatever size the page is
