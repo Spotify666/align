@@ -90,12 +90,17 @@ export async function launch(engine) {
     return value;
   };
   let session = null;
-  for (let i = 0; i < 20 && !session; i++) {
+  // A machine that has just started can take many seconds over its first browser.
+  for (let i = 0; i < 100 && !session; i++) {
     session = await call("POST", "/session", { capabilities: { alwaysMatch: e.options() } }).catch(async (err) => {
       if (!/fetch failed/.test(String(err))) throw err;
       await wait(400);
       return null;
     });
+  }
+  if (!session) {
+    stop();
+    throw new Error(`${e.driver} never answered${driver.exitCode === null ? "" : `: it stopped (${driver.exitCode})`}`);
   }
   const at = `/session/${session.sessionId}`;
   const own = await call("GET", `${at}/window`);

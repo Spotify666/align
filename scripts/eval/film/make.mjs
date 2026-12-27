@@ -52,7 +52,12 @@ export async function record(page, spec, rec, out) {
 export async function filmPage(browser) {
   const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
   page.on("pageerror", (e) => console.log("PAGEERROR", e.message));
-  await page.goto("about:blank");
+  // The batter's own files come from the repo, at an address of no real site.
+  await page.route("http://film.test/**", (r) => {
+    const { pathname } = new URL(r.request().url());
+    return pathname === "/" ? r.fulfill({ contentType: "text/html", body: "<!doctype html>" }) : r.fulfill({ path: `${root}public${pathname}` }).catch(() => r.abort());
+  });
+  await page.goto("http://film.test/");
   await page.addScriptTag({ content: await filmScript() });
   await page.waitForFunction(() => document.title === "ready", null, { timeout: 60000 });
   return page;
