@@ -695,15 +695,22 @@
 .batter-figure svg {
   pointer-events: none;
 }
+/* The batter at contact, until he is drawn himself (scripts/batter/stills.mjs). */
+.batter-still {
+  background: url("/art/batter/contact-dark.webp") center / 100% 100% no-repeat;
+}
+:root[data-theme="light"] .batter-still {
+  background-image: url("/art/batter/contact-light.webp");
+}
 /* The landing's batter takes the height that is left, so the button stays on the first screen of any
    phone, held either way. */
 @media (max-width: 63.99rem) {
-  .batter-figure > div {
+  .landing .batter-figure > div {
     max-width: calc(max(100svh - 24.25rem, 8rem) * var(--ar));
   }
 }
 @media (min-width: 40rem) and (max-height: 32rem) {
-  .batter-figure > div {
+  .landing .batter-figure > div {
     max-width: calc(max(100svh - 11.5rem, 9rem) * var(--ar));
   }
 }

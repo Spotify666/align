@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { analyze } from "@/engine/analyze";
-import { analyzeUnchosen } from "@/engine/identify";
+import { analyzeUnchosen, askedAs, sharedShot, type Checked } from "@/engine/identify";
 import { assessCapture } from "@/engine/quality";
 import { encodeTracks, quantise } from "@/engine/tracks-codec";
 import { type CameraPoint, type CaptureObservation, type CaptureQuality, type FrameQuality, type ImgPoint, type TargetShot, type Tier } from "@/engine/types";
@@ -41,7 +41,7 @@ import {
 } from "@/lib/capture/pose";
 import { batterCandidates, boxAt, findWindows, MAX_SCAN_SEC, scanVideo, verifyWindows, type BatterCandidate, type ScanResult } from "@/lib/capture/scan";
 import { visionPool } from "@/lib/capture/vision-pool";
-import { guessView, twoAngleView } from "@/lib/capture/view-guess";
+import { guessView, twoAngleView, viewFor } from "@/lib/capture/view-guess";
 import { strokeSegment } from "@/lib/capture/segments";
 import { linkBack } from "@/lib/capture/link";
 import { LumaTrack } from "@/lib/capture/picture-cuts";
@@ -54,7 +54,9 @@ import { feetHandedness, gripHandedness } from "@/lib/capture/grip";
 import { buildObservation, EMPTY_MARKS, type Marks, type TrackingResult } from "@/lib/capture/build-observation";
 import { checkedAgain, getAnalysis, getTracks, loadProfile, saveAnalysis, saveProfile, updateAnalysis, type LocalProfile } from "@/lib/store";
 import { angleFamily, otherAngleView, type AngleFamily } from "@/engine/angles";
-import { handsHeight, sameBall, sameBallTwoVideos, shotTime, type Movement } from "@/engine/same-ball";
+import { packSound } from "@/lib/pair";
+import { clipForPairing, placeInPairing } from "@/lib/pair-kept";
+import { handsHeight, sameBallTwoVideos, shotTime, type Movement } from "@/engine/same-ball";
 import { soundEnvelope } from "@/lib/capture/audio";
 import { holdUpdates } from "@/lib/fresh";
 import { decodeTracks } from "@/engine/tracks-codec";
@@ -64,7 +66,7 @@ import { MarkEvidence } from "./mark-evidence";
 import { MomentPicker } from "./moment-picker";
 import { BatterPicker } from "./batter-picker";
 import { ViewPicker } from "./view-picker";
-import { Check } from "../icons";
+import { Check, Chevron } from "../icons";
 import { timeEnd, timeFlush, timeStart } from "@/lib/capture/timing";
 import {
   GATE_SAMPLES,
@@ -139,6 +141,8 @@ export function CaptureFlow() {
   // The shot to analyse: the back-foot defence when opened with ?shot=back, else the front-foot
   // defence. Follows the address when a link changes it while the page stays open.
   const params = useSearchParams();
+  /** Checking this phone's clip for two phones filming one ball: the answer goes back to them. */
+  const forPair = params.get("for") === "pair";
   const urlParam = params.get("shot");
   const urlShot: TargetShot = urlParam === "back" ? "back_foot_defence" : "front_foot_defence";
   const [shot, setShotState] = useState<TargetShot>(urlShot);
@@ -205,7 +209,7 @@ export function CaptureFlow() {
     viewChosen: false,
     /** The camera position was read from the pose with confidence (not guessed, not chosen). */
     viewConfident: false,
-    /** Two angles of one ball only: the side or front angle as that option's check reads it (view-guess.ts `twoAngleView`). */
+    /** Two angles of one ball only: the side or front angle as its own check reads it (view-guess.ts `twoAngleView`). */
     viewTwo: false,
     shotChosen: false,
     slow: 1,
@@ -266,7 +270,7 @@ export function CaptureFlow() {
   // Two videos chosen together (side + front of one ball): the second waits while the first runs.
   const twoRef = useRef<{ second: File | null } | null>(null);
   // The first angle, for the same-ball check: its file (or session video) and when its shot was.
-  const firstRef = useRef<{ id: string; media: Blob | null; shot: number | null; move?: Movement | null } | null>(null);
+  const firstRef = useRef<{ id: string; media: Blob | null; shot: number | null; move?: Movement | null; checked?: Checked } | null>(null);
   const [twoStep, setTwoStep] = useState<1 | 2 | null>(null);
   // Both videos, shown together while they run; and the side/front slots on the Add screen.
   const [twoFiles, setTwoFiles] = useState<[File, File] | null>(null);
@@ -313,11 +317,13 @@ export function CaptureFlow() {
         if (!media) return;
         const tracks = await getTracks(id);
         const obs = tracks ? await decodeTracks(tracks) : null;
-        firstRef.current = { id, media: await fetch(media.url).then((r) => r.blob()).catch(() => null), shot: obs ? shotTime(a.payload, obs) : null };
+        firstRef.current = { id, media: await fetch(media.url).then((r) => r.blob()).catch(() => null), shot: obs ? shotTime(a.payload, obs) : null, move: obs ? handsHeight(obs) : null, ...(obs ? { checked: { payload: a.payload, obs } } : {}) };
         const next = { id, title: a.title, family };
         pairRef.current = next;
         setPair(next);
-        setShot(a.payload.requested_shot ?? "front_foot_defence");
+        // The same shot for both, unless Aline was left to tell: then this angle is read on its own too.
+        setShotState(a.payload.requested_shot ?? "front_foot_defence");
+        setChosen(a.session?.intended !== null);
       })
       .catch(() => undefined);
   }, []);
@@ -563,7 +569,7 @@ export function CaptureFlow() {
       // The top hand on the handle is the front-side hand: this batter's own hand, whatever the profile says.
       j.hand = gripHandedness(frames.map((f) => f.body), j.meta.width / j.meta.height, 1)?.handedness ?? null;
       const g = guessView(frames, j.hand ?? profile.handedness);
-      const choice: ViewChoice = g && (g.view === "front_on" || g.view === "behind") ? g.view : "side_on";
+      const choice = viewFor(g, forPair ? placeInPairing() : null);
       setGuess(g ? choice : null);
       j.view = choice;
       j.viewConfident = !!g?.confident;
@@ -942,7 +948,7 @@ export function CaptureFlow() {
       const watching = (stroke >= 5 ? out.body.slice(0, stroke) : out.body).map((b, i) => ({ body: b, world: out.world[i] ?? [] }));
       const g = j.viewChosen ? null : guessView(watching, grip ?? j.hand ?? profile.handedness);
       if (g) {
-        const choice: ViewChoice = g.view === "front_on" || g.view === "behind" ? g.view : "side_on";
+        const choice = viewFor(g, forPair ? placeInPairing() : null);
         const two = choice !== "behind" && twoAngleView(g, choice);
         if (choice !== j.view) {
           j.view = choice;
@@ -1128,34 +1134,34 @@ export function CaptureFlow() {
       const want = pairRef.current && !remark && tr.kind === "video" ? otherAngleView(pairRef.current.family) : null;
       if (want) {
         const seenView = finalMarks.view;
-        const detected = twoPairRef.current ? j.viewTwo : j.viewConfident;
-        if (j.viewChosen || !detected) return fail("Camera angle not detected", `Aline couldn't tell the camera angle of this video, so it isn't used. Choose a video of the same ball filmed straight from the ${want === "front_on" ? "front (the bowler's end)" : "side"}, with your whole body in view.`);
+        if (j.viewChosen || !j.viewTwo) return fail("Camera angle not detected", `Aline couldn't tell the camera angle of this video, so it isn't used. Choose a video of the same ball filmed straight from the ${want === "front_on" ? "front (the bowler's end)" : "side"}, with your whole body in view.`);
         if (seenView !== want) return fail(...wrongAngle(want, seenView));
         const first = firstRef.current;
         const shotB = shotTime(payload, attempt.obs);
-        if (twoPairRef.current) {
-          // Two videos chosen together: the same ball when the sound clearly lines up with the
-          // shot, or when the batter's movement does (the hands rise, come down and stop at the
-          // same moments in both). Neither: not the same ball.
-          stage("report", "active", "Checking it's the same ball, from your movement and the sound");
-          const [ea, eb] = await Promise.all([soundEnvelope(first?.media), soundEnvelope(fileRef.current)]);
-          // Without the moment of the shot in one of them there is nothing to line the two up by:
-          // say that, not "different ball" (pair-decide.ts says the same for two phones).
-          if (first?.shot == null || shotB == null)
-            return fail("Can't check it's the same ball", "Aline couldn't find the moment of the shot in one of the two videos, so it can't line them up. Film the whole shot in both, from before the bowler's run-up ends until after the follow-through.");
-          const two = sameBallTwoVideos({ a: ea, b: eb }, { a: first.move ?? null, b: handsHeight(attempt.obs) }, first.shot, shotB);
-          if (two.verdict !== "same")
-            return fail("Not the same ball", "Aline couldn't match these two videos as one ball: your movement doesn't line up between them at the moment of the shot, and neither does the sound. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end).");
-        } else {
-          // The report's "Add the other angle": both phones heard the same sounds, lined up with the shot.
-          stage("report", "active", "Checking it's the same ball, from the sound");
-          const [ea, eb] = await Promise.all([soundEnvelope(first?.media), soundEnvelope(fileRef.current)]);
-          const same = first?.shot != null && shotB != null ? sameBall(ea, eb, first.shot, shotB) : { verdict: "no_sound" as const };
-          if (same.verdict === "no_sound")
-            return fail("Can't check it's the same ball", "Aline checks that two videos show the same ball from their sound, and one of them has none it can read. Use the original videos, with sound, of one ball filmed by two phones at the same time.");
-          if (same.verdict !== "same")
-            return fail("Not the same ball", "These two videos don't sound like the same ball: their sounds don't line up with the moment of the shot. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end).");
-        }
+        // Chosen together or added from a report: the same ball when the sound clearly lines up with the
+        // shot, or when the batter's movement does (the hands rise, come down and stop at the
+        // same moments in both). Neither: not the same ball.
+        stage("report", "active", "Checking it's the same ball, from your movement and the sound");
+        const [ea, eb] = await Promise.all([soundEnvelope(first?.media), soundEnvelope(fileRef.current)]);
+        // Without the moment of the shot in one of them there is nothing to line the two up by:
+        // say that, not "different ball" (pair-decide.ts says the same for two phones).
+        if (first?.shot == null || shotB == null)
+          return fail("Can't check it's the same ball", "Aline couldn't find the moment of the shot in one of the two videos, so it can't line them up. Film the whole shot in both, from before the bowler's run-up ends until after the follow-through.");
+        const two = sameBallTwoVideos({ a: ea, b: eb }, { a: first.move ?? null, b: handsHeight(attempt.obs) }, first.shot, shotB);
+        if (two.verdict !== "same")
+          return fail("Not the same ball", "Aline couldn't match these two videos as one ball: your movement doesn't line up between them at the moment of the shot, and neither does the sound. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end).");
+      }
+      // Two videos of a shot the batter didn't name were each read on their own: the angle that is sure names it for both.
+      const shared = want && unchosen && firstRef.current?.checked ? sharedShot(firstRef.current.checked.payload, payload) : null;
+      if (shared && payload.requested_shot !== shared) {
+        const obs = askedAs(attempt.obs, shared);
+        payload = analyze(obs, { analysisId: id, createdAt });
+        attempt = { ...attempt, obs, payload };
+      } else if (shared) {
+        const first = await getAnalysis(firstRef.current!.id);
+        const obs = askedAs(firstRef.current!.checked!.obs, shared);
+        // A result already in their account never changes there (a coach may have answered it).
+        if (first && !first.cloud) await saveAnalysis({ ...first, payload: analyze(obs, { analysisId: first.id, createdAt: first.createdAt }) }, await encodeTracks(obs), {});
       }
       stage("report", "active", "Saving it on this device");
       const gz = await encodeTracks(attempt.obs);
@@ -1186,14 +1192,15 @@ export function CaptureFlow() {
         setPair(next);
         twoPairRef.current = true;
         setTwoPair(true);
-        firstRef.current = { id, media: fileRef.current, shot: shotTime(payload, attempt.obs), move: handsHeight(attempt.obs) };
+        firstRef.current = { id, media: fileRef.current, shot: shotTime(payload, attempt.obs), move: handsHeight(attempt.obs), checked: { payload, obs: attempt.obs } };
         const second = twoRef.current.second;
         twoRef.current = { second: null };
-        // The second video is the same ball: it is checked as the shot the first was.
+        // The second video is the same ball: checked as the shot the batter named, or left to Aline again. An angle that
+        // couldn't tell must not decide for the one that can; one shot is settled on once both are read.
         job.current.target = target;
-        job.current.unchosen = false;
+        job.current.unchosen = unchosen;
         setShotState(target);
-        setChosen(true);
+        setChosen(!unchosen);
         setTwoStep(2);
         void startVideo(second);
         return;
@@ -1205,6 +1212,11 @@ export function CaptureFlow() {
         await updateAnalysis(id, { otherAngle: pairWith.id });
         router.push(`/angles?a=${pairWith.id}&b=${id}`);
         return;
+      }
+      // Checked for two phones filming one ball: back to them, with this as the phone's clip of it.
+      if (forPair && tr.kind === "video") {
+        const sound = await soundEnvelope(fileRef.current);
+        if (clipForPairing(id, sound && packSound(sound))) return router.push("/check/pair");
       }
       router.push(`/report/${id}`);
     } catch (e) {
@@ -1267,6 +1279,11 @@ export function CaptureFlow() {
       <video ref={bindVideo} muted playsInline preload="auto" aria-hidden className="pointer-events-none fixed left-0 top-0 h-px w-px opacity-0" />
       <div className={`mx-auto px-4 py-6 sm:px-6 sm:py-10 ${phase === "add" || phase === "working" ? "max-w-xl" : "max-w-3xl"}`}>
         <div key={phase} data-step={phase} ref={stepBox} tabIndex={-1} className="page-in space-y-6 outline-none">
+            {phase === "add" && forPair && (
+              <Link href="/check/pair" className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
+                <Chevron size={18} className="rotate-180" /> Back to your two phones
+              </Link>
+            )}
             {phase === "add" && (
               <AddScreen
                 profile={profile}

@@ -20,19 +20,32 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   let removed = 0;
-  for (const bucket of BUCKETS) {
-    // Objects are stored as <uid>/<analysis id>/<file>.
-    const { data: folders } = await admin.storage.from(bucket).list(user.id, { limit: 1000 });
-    for (const folder of folders ?? []) {
-      const prefix = `${user.id}/${folder.name}`;
-      const { data: files } = await admin.storage.from(bucket).list(prefix, { limit: 1000 });
-      const paths = (files ?? []).map((f) => `${prefix}/${f.name}`);
-      if (folder.id) paths.push(prefix);
-      if (paths.length) {
-        await admin.storage.from(bucket).remove(paths);
-        removed += paths.length;
+  // Every file first, and the account only once none is left: with the account gone, nobody could
+  // ask for a file that stayed behind. A list gives 1000 at most, so it is read until it is empty.
+  try {
+    for (const bucket of BUCKETS) {
+      const files = admin.storage.from(bucket);
+      const inside = async (path: string) => {
+        const { data, error } = await files.list(path, { limit: 1000 });
+        if (error) throw error;
+        return data;
+      };
+      // Objects are stored as <uid>/<analysis id>/<file>.
+      for (let folders = await inside(user.id); folders.length; folders = await inside(user.id)) {
+        const before = removed;
+        for (const folder of folders) {
+          const prefix = `${user.id}/${folder.name}`;
+          const paths = folder.id ? [prefix] : (await inside(prefix)).map((f) => `${prefix}/${f.name}`);
+          if (!paths.length) continue;
+          const { data, error } = await files.remove(paths);
+          if (error) throw error;
+          removed += data.length;
+        }
+        if (removed === before) throw new Error("files could not be removed");
       }
     }
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : "files could not be removed" }, 500);
   }
   await admin.from("audit_log").insert({ actor_id: null, subject_owner: null, action: "account_deleted", subject_type: "user", subject_id: user.id, detail: { objects_removed: removed } });
   const { error } = await admin.auth.admin.deleteUser(user.id);

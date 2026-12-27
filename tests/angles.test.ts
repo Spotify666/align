@@ -5,6 +5,7 @@ import { analyze } from "@/engine/analyze";
 import { generate } from "@/engine/fixtures/generate";
 import { bfdScript, ffdScript } from "@/engine/fixtures/index";
 import { angleFamily, combineAngles } from "@/engine/angles";
+import { sharedShot } from "@/engine/identify";
 import type { AnalysisPayload, CaptureObservation } from "@/engine/types";
 
 const opts = { analysisId: "a", createdAt: "2026-11-08T00:00:00.000Z" };
@@ -65,6 +66,23 @@ describe("two angles of the same ball", () => {
     const c = combineAngles(bfd("side_on"), bfd("side_on"));
     expect(c.status).toBe("same_angle");
     expect(c.measures).toEqual([]);
+  });
+
+  it("a shot nobody named is never called \"not told\" as if they had, and two sure answers that differ give none", () => {
+    const unsure: AnalysisPayload = { ...bfd("side_on"), analysis_status: "uncertain_shot", status_reason: "body_hidden", metrics: [] };
+    const front: AnalysisPayload = { ...bfd("front_on"), analysis_status: "uncertain_shot", status_reason: "body_hidden", metrics: [] };
+    expect(combineAngles(unsure, front, "plain", true).summary.verdict).toBe("Aline can't tell which shot this is.");
+    expect(combineAngles(unsure, front).summary.verdict).toBe("Aline can't tell if this is a back-foot defence.");
+    expect(combineAngles(bfd("side_on"), analyze(clip(ffdScript(), "front_on"), opts), "plain", true).status).toBe("disagree");
+  });
+
+  it("neither angle named: the one that is sure names the shot for both, whichever video came first", () => {
+    const sure = bfd("side_on");
+    const unsure: AnalysisPayload = { ...analyze(clip(ffdScript(), "front_on"), opts), analysis_status: "uncertain_shot", status_reason: "body_inconclusive" };
+    expect(sharedShot(sure, unsure)).toBe("back_foot_defence");
+    expect(sharedShot(unsure, sure)).toBe("back_foot_defence");
+    expect(sharedShot(sure, sure)).toBeNull();
+    expect(sharedShot(sure, analyze(clip(ffdScript(), "front_on"), opts))).toBeNull();
   });
 
   it("two clips checked as different shots aren't combined", () => {

@@ -1,7 +1,7 @@
 // Two phones, one ball: the pairing protocol (`src/lib/pair.ts`). Codes, the clock between the
 // phones, long messages in pieces, and that a result carries only what is declared.
 import { describe, expect, it } from "vitest";
-import { CODE_LENGTH, cleanCode, pairCheck, clockOffset, fromBase64, newCode, readResult, Reassembler, RESULT_KEYS, resultMessage, toBase64, toPieces, clipSincePairing } from "@/lib/pair";
+import { CODE_LENGTH, cleanCode, packSound, pairCheck, clockOffset, fromBase64, newCode, readResult, Reassembler, RESULT_KEYS, resultMessage, toBase64, toPieces, clipSincePairing, unpackSound } from "@/lib/pair";
 
 describe("pairing two phones", () => {
   it("makes codes that can't be misheard and reads them back however they're typed", () => {
@@ -38,7 +38,7 @@ describe("pairing two phones", () => {
 
   it("cuts a long message into pieces and puts it back together in any order", () => {
     const text = "x".repeat(130_000) + "end";
-    const pieces = toPieces("a", "m1", text, 48_000);
+    const pieces = toPieces("a", 1, text, 48_000);
     expect(pieces).toHaveLength(3);
     const r = new Reassembler();
     expect(r.add(pieces[2]!)).toBeNull();
@@ -50,10 +50,14 @@ describe("pairing two phones", () => {
   it("sends a result with only its declared parts: never a video, a picture or a file", () => {
     const tracks = new Uint8Array([1, 2, 3, 250, 0, 9]);
     const msg = resultMessage({ id: "a1", title: "Net session", recordedAt: "2026-11-14T10:00:00Z", payload: { schema: "align.analysis/1" } }, tracks);
-    expect(Object.keys(msg).sort()).toEqual([...RESULT_KEYS].sort());
+    expect(Object.keys({ ...msg, sound: "" }).sort()).toEqual([...RESULT_KEYS].sort());
     expect(fromBase64(msg.tracks)).toEqual(tracks);
     const back = readResult(JSON.stringify(msg))!;
     expect(back.id).toBe("a1");
+    // The sound goes as how sharply it rose, a hundred times a second, and comes back as good as it was.
+    const heard = Float32Array.from([0, 0.5, 3.21, 8.8]);
+    const withSound = readResult(JSON.stringify(resultMessage({ id: "a1", title: "", recordedAt: "", payload: {} }, tracks, packSound(heard))))!;
+    unpackSound(withSound.sound!).forEach((v, i) => expect(Math.abs(v - heard[i]!)).toBeLessThan(0.03));
     // Anything undeclared makes the whole message unreadable, so it is never saved.
     expect(readResult(JSON.stringify({ ...msg, video: "data:video/mp4;base64,AAAA" }))).toBeNull();
     expect(readResult(JSON.stringify({ ...msg, keyframes: {} }))).toBeNull();
@@ -66,7 +70,7 @@ import { analyze } from "@/engine/analyze";
 import { FIXTURE_SPECS } from "@/engine/fixtures";
 import { generate } from "@/engine/fixtures/generate";
 import { pairOutcome } from "@/lib/pair-decide";
-import type { CaptureObservation } from "@/engine/types";
+import { J, type CaptureObservation } from "@/engine/types";
 
 describe("the first phone's decision", () => {
   const opts = { analysisId: "p", createdAt: "2026-10-01T00:00:00.000Z" };
@@ -81,10 +85,20 @@ describe("the first phone's decision", () => {
     expect(r.together, JSON.stringify(r)).toBe(true);
   });
 
+  it("goes by the sound where the hands were followed too roughly, and only when it lines up", () => {
+    // The hands from the bowler's end, lost: a level line says nothing about the ball.
+    const [side, end] = [shot("valid_ffd", "side_on"), shot("valid_ffd", "front_on")];
+    const lost = { ...end, obs: { ...end.obs, body: end.obs.body.map((b) => b.map((p, j) => (p && (j === J.left_wrist || j === J.right_wrist) ? [p[0], b[J.left_hip]![1], p[2]] : p))) } as unknown as CaptureObservation };
+    const noise = (seed: number) => Float32Array.from({ length: 400 }, (_, i) => Math.abs(Math.sin((i + 1) * 12.9898 + seed) * 43758.5453) % 1);
+    expect(pairOutcome(side, lost).together).toBe(false);
+    expect(pairOutcome({ ...side, sound: noise(1) }, { ...lost, sound: noise(1) })).toEqual({ together: true, by: "sound" });
+    expect(pairOutcome({ ...side, sound: noise(1) }, { ...lost, sound: noise(2) }).together).toBe(false);
+  });
+
   it("never puts two clips from the same place together", () => {
     const r = pairOutcome(shot("valid_ffd", "side_on"), shot("valid_ffd", "side_on", 99));
     expect(r.together).toBe(false);
-    if (!r.together) expect(r.why).toMatch(/same place/);
+    if (!r.together) expect(r.why).toBe("same_place");
   });
 
   it("never silently pairs two different balls", () => {

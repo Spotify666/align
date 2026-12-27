@@ -42,7 +42,7 @@ export function AnglesReport() {
     };
   }, [ida, idb]);
 
-  const c = useMemo(() => (state.kind === "ready" ? combineAngles(state.a.payload, state.b.payload, level) : null), [state, level]);
+  const c = useMemo(() => (state.kind === "ready" ? combineAngles(state.a.payload, state.b.payload, level, [state.a, state.b].every((x) => x.session?.intended === null)) : null), [state, level]);
 
   if (state.kind === "loading") return <PageLoading what="Opening both angles of the ball…" />;
   if (state.kind === "missing" || !c)
@@ -99,8 +99,8 @@ export function AngleChecks({ c, numbers }: { c: CombinedAngles; numbers: boolea
 }
 
 /** The same ball from the other angle, inside one clip's report (Comparison): the combined answer and each check. */
-export function BothAngles({ payload, other, level, href }: { payload: AnalysisPayload; other: { id: string; payload: AnalysisPayload }; level: ReadingLevel; href: string }) {
-  const c = useMemo(() => combineAngles(payload, other.payload, level), [payload, other, level]);
+export function BothAngles({ payload, other, level, href, unchosen }: { unchosen?: boolean; payload: AnalysisPayload; other: { id: string; payload: AnalysisPayload }; level: ReadingLevel; href: string }) {
+  const c = useMemo(() => combineAngles(payload, other.payload, level, unchosen), [payload, other, level, unchosen]);
   return (
     <section aria-labelledby="both-h" className="space-y-5">
       <header>

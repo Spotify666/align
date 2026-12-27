@@ -5,6 +5,7 @@
 import { supabase } from "./supabase/client";
 import { everyRow, rowsById } from "./supabase/rows";
 import type { FocusArea } from "@/engine/category";
+import type { HistoryEntry } from "./history-words";
 
 export type Agreement = "agree" | "disagree" | "unsure";
 
@@ -50,13 +51,8 @@ export interface Squad {
   members: string[];
 }
 
-export interface HistoryRow {
+export interface HistoryRow extends HistoryEntry {
   id: number;
-  action: string;
-  subject_type: string;
-  subject_id: string | null;
-  subject_owner: string | null;
-  detail: Record<string, unknown>;
   created_at: string;
 }
 
@@ -155,6 +151,9 @@ export async function listQueue(playerIds: string[]): Promise<QueueItem[]> {
 /** Shots by their ids, however old: for a list that names more than the review list holds. */
 export const listShots = (ids: string[]) => rowsById<QueueItem>(ids, (some) => db().from("analyses").select(QUEUE_COLUMNS).in("id", some));
 
+/** A date without a time ("2027-01-10") as that day where the reader is, not the evening before. */
+export const dayDate = (date: string) => new Date(`${date}T00:00:00`);
+
 /** What a coach wrote (`coachId`), or what a player's coaches wrote about one shot (`analysisId`). Newest first. */
 export async function listAssessments(of: { coachId: string } | { analysisId: string }): Promise<Assessment[]> {
   return everyRow<Assessment>((from, to) => {
@@ -194,9 +193,22 @@ export async function listHistory(limit = 40): Promise<HistoryRow[]> {
   return ok(
     await db()
       .from("audit_log")
-      .select("id, action, subject_type, subject_id, subject_owner, detail, created_at")
+      .select("id, actor_id, action, subject_type, subject_id, subject_owner, detail, created_at")
       .in("subject_type", ["squads", "squad_members", "coach_assessments", "assignments", "coach_link"])
       .order("created_at", { ascending: false })
       .limit(limit),
   ) as HistoryRow[];
+}
+
+export interface CoachLink {
+  coach_id: string;
+  created_at: string;
+}
+/** The coaches a player is linked to now. */
+export async function listCoaches(playerId: string): Promise<CoachLink[]> {
+  return ok(await db().from("coach_links").select("coach_id, created_at").eq("player_id", playerId).eq("status", "active").order("created_at")) as CoachLink[];
+}
+/** Ends one link: that coach stops seeing the player's shots at once. Their earlier words stay. */
+export async function unlinkCoach(playerId: string, coachId: string) {
+  ok(await db().from("coach_links").update({ status: "revoked" }).eq("player_id", playerId).eq("coach_id", coachId));
 }

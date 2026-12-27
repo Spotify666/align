@@ -1,16 +1,15 @@
-// Draws a film of a batter whose every movement is known: the batter in kit (lib/mannequin.ts)
+// Draws a film of a batter whose every movement is known: the batter in kit (components/model/batter-scene.ts)
 // playing a generated shot, from any camera position, for either hand, with a standing fielder or a
 // hand-held camera if asked. Runs in a browser page (make.mjs records it); used only to test the app
 // from a video file to its answer (scripts/checks/answers.mjs). Nobody's footage, and not a stand-in
 // for real batters: it says whether the whole path keeps hold of a known answer, not whether the
 // answer is right for a real person.
-import { createMannequinScene, type Camera } from "@/components/model/mannequin-view";
+import { createBatterScene } from "@/components/model/batter-scene";
 import { bfdScript, cutScript, driveScript, ffdScript, halfDriveScript, pullScript } from "@/engine/fixtures";
 import { generate, type ShotScript } from "@/engine/fixtures/generate";
-import type { V3 } from "@/engine/pose-model";
 import type { CaptureObservation } from "@/engine/types";
 import { batterTrack, poseAt, standsAt } from "@/lib/batter-track";
-import { cameraFor, toScreen } from "@/lib/motion/view";
+import { cameraFor, toScreen, type Camera } from "@/lib/motion/view";
 import { textbookShot } from "@/lib/textbook";
 
 export interface FilmSpec {
@@ -37,6 +36,7 @@ export interface FilmSpec {
 }
 
 type Key<T> = Array<[number, T]>;
+type V3 = [number, number, number];
 /** The generator brings the hands to the ball when they meet: here they never do within the film. */
 const NOT_PLAYED: ShotScript["ball"] = { ...ffdScript().ball, releaseT: 9, visible: false };
 /** A sweep: a long stride, the back knee to the ground, the bat swung flat across the front pad. */
@@ -79,7 +79,7 @@ function waitScript(): ShotScript {
   };
 }
 const SCRIPTS: Record<Exclude<FilmSpec["shot"], "textbook_ffd" | "textbook_bfd">, (v?: Record<string, number>) => ShotScript> = {
-  ffd: (v) => ffdScript({ hold: true, ...v } as Parameters<typeof ffdScript>[0]),
+  ffd: (v) => ffdScript(v as Parameters<typeof ffdScript>[0]),
   bfd: (v) => bfdScript(v), drive: driveScript, half_drive: halfDriveScript, pull: pullScript, cut: cutScript, sweep: sweepScript, leave: leaveScript, none: waitScript,
 };
 
@@ -94,7 +94,7 @@ function shotOf(spec: FilmSpec): { obs: CaptureObservation; contact: number } {
   let contact = 0;
   const obs = generate({
     statureM: spec.stature ?? 1.75, durationS: 2, fps: EVERY, seed: 5, noise: 0, id: JSON.stringify(spec), label: "Film", handedness: hand, include3d: true,
-    script: { ...SCRIPTS[spec.shot](spec.with), smooth: "pchip" },
+    script: SCRIPTS[spec.shot](spec.with),
     onFrame: (_t, _world, _bat, _ball, contactT) => void (contact = contactT),
   });
   return { obs, contact };
@@ -103,19 +103,19 @@ function shotOf(spec: FilmSpec): { obs: CaptureObservation; contact: number } {
 declare global {
   interface Window {
     /** Sets the film up; `starts` and `hits` are when each ball's movement begins and when bat meets ball, in seconds of the film. */
-    film: (spec: FilmSpec) => { seconds: number; w: number; h: number; starts: number[]; hits: number[] };
+    film: (spec: FilmSpec) => Promise<{ seconds: number; w: number; h: number; starts: number[]; hits: number[] }>;
     frameAt: (t: number) => string;
     /** Where each joint really is in the picture at a moment (shares of it), by the batter's own left and right. */
     jointsAt: (t: number) => Record<string, [number, number]>;
   }
 }
 
-window.film = (spec) => {
+window.film = async (spec) => {
   const [W, H] = [spec.w ?? 1280, spec.h ?? 720];
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [W, H];
   const ctx = canvas.getContext("2d")!;
-  const scene = createMannequinScene(null, true)!;
+  const scene = createBatterScene(null, { light: true, sharp: 1 })!;
   const { obs, contact } = shotOf(spec);
   const track = batterTrack(obs);
   const frames = obs.t.length;
@@ -153,7 +153,7 @@ window.film = (spec) => {
     }
   }
   // Someone else, standing in their own stance further back, never moving much.
-  const other = spec.others ? createMannequinScene(null, true)! : null;
+  const other = spec.others ? createBatterScene(null, { light: true, sharp: 1 })! : null;
   const waiting = spec.others ? poseAt(batterTrack(shotOf({ shot: "none", stature: 1.7 }).obs), 0) : null;
   if (waiting) {
     delete waiting.bat_handle;
@@ -183,6 +183,7 @@ window.film = (spec) => {
       return [[j.replace("front_", `${front}_`).replace("back_", `${rear}_`).replace(/^head$/, "nose"), [(x + dx) / W, (y + dy) / H] as [number, number]]];
     }));
   };
+  if (!(await scene.ready) || (other && !(await other.ready))) throw new Error("the batter couldn't be fetched");
   window.frameAt = (t) => {
     const [dx, dy] = wandered(t);
     ctx.setTransform(1, 0, 0, 1, dx, dy);
@@ -190,12 +191,12 @@ window.film = (spec) => {
     if (other && waiting) {
       const sway: typeof waiting = JSON.parse(JSON.stringify(waiting));
       const far = cameraFor({ W, H, scale: scale * 0.8, groundY: groundY - H * 0.03, yaw: yaw + 90, pitch: 0, centre: [stand[0], stand[1]], flip: 1 });
-      other.draw(sway, far);
+      other.draw(sway, far, null, false);
       ctx.drawImage(other.canvas, -W * 0.33, 0, W, H);
     }
     const { alive, at, i } = standing(t);
     if (alive) {
-      scene.draw(alive, cam);
+      scene.draw(alive, cam, null, false);
       ctx.drawImage(scene.canvas, 0, 0, W, H);
     }
     const ball = at > 0 && at < one ? track.ball[Math.min(frames - 1, Math.round(i))] : null;

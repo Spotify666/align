@@ -1,5 +1,5 @@
 // The batter as a whole person through a clip: every joint placed in body heights on the shot's own
-// axes (forward, up, across to the off side), so the batter in kit (lib/mannequin.ts) can be drawn
+// axes (forward, up, across to the off side), so the batter in kit (lib/batter-rig.ts) can be drawn
 // wherever a report has no picture to show, and turned round. The camera `asFilmed` stands that
 // figure exactly where the picture had the batter (tests/batter-track.test.ts holds it to that).
 //

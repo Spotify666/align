@@ -22,7 +22,7 @@
 
 import { buildScene, type Scene, type SemanticJoint } from "./scene";
 import { HAND_SIZE, holdBat, holdOf, inHold, poseStrain, seenIn, type Both, type Hold, type Trust } from "./hold";
-import { BAT, GRIP, add, angleDeg, twoBone, cross, distance, dot, gripPoint, mid, mul, perpTo, slerpDir, sub, unit, type V3 } from "./rig";
+import { BAT, add, angleDeg, twoBone, cross, distance, dot, gripPoint, mid, mul, perpTo, slerpDir, sub, unit, type V3 } from "./rig";
 import type { AnalysisPayload, CaptureObservation, EventType, Handedness, TargetShot } from "./types";
 
 export const POSE_MODEL_SCHEMA = "aline.pose-model/1" as const;

@@ -11,7 +11,7 @@ export function DeleteReport({ inAccount, onDelete }: { inAccount: boolean; onDe
       question={`Delete it from this device${inAccount ? " and your account" : ""}? It can't be undone.`}
       yes="Delete it"
       busy="Deleting…"
-      failed="It couldn't be deleted from your account, so nothing was. Check your connection and try again."
+      failed="It couldn't be deleted from your account, so nothing was. Sign in, or check your connection, and try again."
       onYes={onDelete}
     />
   );

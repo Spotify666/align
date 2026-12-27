@@ -10,7 +10,22 @@ import { bonesOf, poseStrain } from "@/engine/hold";
 import type { Pose } from "@/engine/pose-model";
 import { BAT, GRIP, angleDeg, distance, dot, mid, mul, add, sub, unit, type V3 } from "@/engine/rig";
 import { SHOTS_IN_MOTION } from "@/lib/motion/all";
-import { segmentDistance } from "@/lib/motion/quality";
+
+/** Closest distance between segments ab and cd. */
+function segmentDistance(a: V3, b: V3, c: V3, d: V3): number {
+  const u = sub(b, a);
+  const v = sub(d, c);
+  const w = sub(a, c);
+  const A = dot(u, u), B = dot(u, v), C = dot(v, v), D = dot(u, w), E = dot(v, w);
+  const den = A * C - B * B;
+  let s = den > 1e-12 ? Math.min(1, Math.max(0, (B * E - C * D) / den)) : 0;
+  let t = C > 1e-12 ? Math.min(1, Math.max(0, (B * s + E) / C)) : 0;
+  s = A > 1e-12 ? Math.min(1, Math.max(0, (B * t - D) / A)) : 0;
+  t = C > 1e-12 ? Math.min(1, Math.max(0, (B * s + E) / C)) : 0;
+  const p = [a[0] + u[0] * s, a[1] + u[1] * s, a[2] + u[2] * s] as const;
+  const q = [c[0] + v[0] * t, c[1] + v[1] * t, c[2] + v[2] * t] as const;
+  return distance(p, q);
+}
 
 const CM = 175; // the batter the examples are drawn for
 const SHOTS: Array<[string, ExampleShot, Attempt]> = [
@@ -76,8 +91,8 @@ describe.each(PLAYED)("%s", (_, at, from, to) => {
   it("moves without a jump anywhere", () => {
     for (let i = 1; i < poses.length; i++) for (const [part, v] of Object.entries(poses[i]!)) {
       if (part === "bat_face") continue;
-      // A bat's toe coming down at under 70 km/h is the quickest thing in any of them.
-      expect(distance(v as V3, poses[i - 1]![part as keyof Pose] as V3) * CM * 120, part).toBeLessThan(part === "bat_toe" ? 1900 : 900);
+      // A bat's toe coming down at under 70 km/h is the quickest thing in any of them; of the body, the drive's back elbow on the way down.
+      expect(distance(v as V3, poses[i - 1]![part as keyof Pose] as V3) * CM * 120, part).toBeLessThan(part === "bat_toe" ? 1900 : 950);
     }
   });
 });

@@ -14,7 +14,7 @@ import { listModels } from "@/lib/pose-models";
 import { ownTitle, SHOT_NAME, shotOf } from "@/lib/shot-words";
 import { confirmed, usualFrom } from "@/lib/usual";
 import { deleteAnalysis, getAnalysis, getKeyframes, getTracks, isUnkept, listAnalyses, loadProfile, saveAnalysis, updateAnalysis, type StoredAnalysis } from "@/lib/store";
-import { ANALYSIS_ID, currentUser, deleteFromCloud, loadCloudAnalysis } from "@/lib/cloud";
+import { ANALYSIS_ID, currentUser, deleteFromCloud, loadCloudAnalysis, meetWords } from "@/lib/cloud";
 import { Annotations } from "../coach/annotations";
 import { CoachFeedback } from "../coach/coach-feedback";
 import { sessionCapture, sessionMedia } from "@/lib/session-media";
@@ -39,6 +39,8 @@ type State =
       baseline: BaselineComparison[];
       reference: CompareReference | null;
       remote?: boolean;
+      /** The batter's own words came in from their account just now: the boxes are filled again. */
+      met?: boolean;
       /** From an account: whose it is, and whether that is someone who shares with the viewer (a coach's player). */
       ownerId?: string;
       shared?: boolean;
@@ -84,7 +86,7 @@ export function LocalReport({ id }: { id: string }) {
         const cloud = await Promise.race([loadCloudAnalysis(id).catch(() => "timeout" as const), timeout]);
         if (cloud === "timeout") return alive && setState({ kind: ANALYSIS_ID.test(id) ? "unreachable" : "missing" });
         if (!cloud) return alive && setState({ kind: "missing" });
-        stored = { id, createdAt: cloud.payload.created_at, recordedAt: cloud.recordedAt, payload: cloud.payload, title: cloud.title, notes: "", tags: [], representative: false, cloud: { syncedAt: cloud.recordedAt } };
+        stored = { id, createdAt: cloud.payload.created_at, recordedAt: cloud.recordedAt, payload: cloud.payload, title: cloud.title, notes: cloud.notes, tags: cloud.tags, representative: cloud.representative, cloud: { syncedAt: cloud.recordedAt, owner: cloud.ownerId } };
         const viewer = await currentUser().catch(() => null);
         const shared = !!viewer && viewer.id !== cloud.ownerId;
         if (!alive) return;
@@ -102,6 +104,9 @@ export function LocalReport({ id }: { id: string }) {
         if (!alive) return;
         // The report shows now; the comparisons with earlier analyses (inside its sections) follow.
         setState({ kind: "ready", stored, obs, keyframes, baseline: [], reference: null, other });
+        meetWords(stored)
+          .then((patch) => patch && alive && setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, ...patch }, met: true } : s)))
+          .catch(() => {});
       }
       // Personal baseline from earlier valid analyses of the same shot on this device.
       const all = await listAnalyses();
@@ -253,7 +258,7 @@ export function LocalReport({ id }: { id: string }) {
       coach={state.stored.cloud && !state.shared ? <CoachFeedback analysisId={id} /> : null}
       notes={
         <>
-          {!state.remote && <ShotNotes shot={state.stored} onChange={(patch) => setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, ...patch } } : s))} />}
+          {!state.shared && <ShotNotes key={String(!!state.met)} shot={state.stored} remote={state.remote} onChange={(patch) => setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, ...patch } } : s))} />}
           {state.stored.cloud && <Annotations analysisId={id} payload={p} ownerId={state.ownerId} />}
         </>
       }
@@ -261,7 +266,7 @@ export function LocalReport({ id }: { id: string }) {
         // A coach looks; only the batter keeps or deletes it, on this device or in their account.
         state.shared ? null : (
           <>
-            {!state.remote && <CloudSave id={id} />}
+            {!state.remote && <CloudSave key={String(!!state.stored.cloud)} id={id} onSaved={(cloud) => setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, cloud } } : s))} />}
             <DeleteReport
               inAccount={!!state.stored.cloud}
               onDelete={async () => {

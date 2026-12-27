@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { Chevron } from "@/components/icons";
-import { BatterFigure } from "@/components/landing/batter-figure";
+import { BatterShot } from "@/components/common/batter-shot";
 import { AnswerLines, Angle } from "@/components/report/answer";
 import { plainSummary } from "@/engine/summary";
 import { sampleAnalysis } from "@/lib/demo";
@@ -55,7 +55,7 @@ export default function Landing() {
           <Link href="/sample/valid_ffd" prefetch={false} className="btn btn-quiet w-full">See a sample result</Link>
         </div>
         <div className="order-2 sm:mt-6 wide:order-none wide:col-start-2 wide:row-span-3 wide:row-start-1 low:row-span-2 wide:mt-0 wide:self-center">
-          <BatterFigure />
+          <BatterShot />
         </div>
       </section>
 

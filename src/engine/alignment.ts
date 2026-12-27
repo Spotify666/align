@@ -124,17 +124,32 @@ export function frameSize(scene: Scene, frame: number): number {
   return median(sizes);
 }
 
-function offsetsAt(scene: Scene, frame: number, axis: LineAxis, sign: number): Offsets {
+/** Where a joint is at a frame; on a frame the tracker misread (over a tenth of a stature off the joint's own path, as when it swaps the legs), where the path is. */
+type Read = (frame: number, joint: SemanticJoint) => [number, number] | null;
+function reader(scene: Scene): Read {
+  const dt = scene.dt;
+  if (!dt || scene.cameraMoving) return scene.inPicture;
+  const paths = new Map<SemanticJoint, Signal>();
+  return (frame, joint) => {
+    const p = scene.inPicture(frame, joint);
+    if (!p) return p;
+    if (!paths.has(joint)) paths.set(joint, withoutMisreads((i) => scene.inPicture(i, joint), scene.n, dt));
+    const at = paths.get(joint)!(frame)!;
+    return Math.hypot(p[0] - at[0]!, p[1] - at[1]!) > 0.1 * scene.stature ? [at[0]!, at[1]!] : p;
+  };
+}
+
+function offsetsAt(scene: Scene, frame: number, axis: LineAxis, sign: number, read: Read): Offsets {
   const out = { head: NaN, shoulder: NaN, knee: NaN };
   // Side-on the picture's horizontal is the forward axis; from either end it is sideways
   // (never the 3D estimate). Signed so + is toward the bowler, or toward the off side.
-  const a = scene.inPicture(frame, "front_ankle");
+  const a = read(frame, "front_ankle");
   if (!a) return out;
   const own = scene.cameraMoving ? frameSize(scene, frame) : NaN;
   const S = Number.isFinite(own) && own > 0 ? own : scene.stature;
   const k = axis === "forward" ? 1 : sign;
   for (const part of LINE_PARTS) {
-    const p = scene.inPicture(frame, JOINT_OF[part]);
+    const p = read(frame, JOINT_OF[part]);
     if (p) out[part] = (k * (p[0] - a[0])) / S;
   }
   return out;
@@ -153,6 +168,32 @@ export function inLine(o: Offsets, axis: LineAxis, skipHead = false): boolean | 
 }
 
 export type Signal = (i: number) => number[] | null;
+
+/**
+ * A part's path without the frames the tracker misread: each frame is the middle of those within 100 ms. A part that leaps
+ * away and is back a frame or two later never moved (a landed foot read elsewhere once looked like a foot landing late); a
+ * real movement goes on in one direction, and its middle is where it was.
+ */
+export function withoutMisreads(raw: Signal, n: number, dt: number): Signal {
+  const r = Math.max(1, Math.round(0.1 / dt));
+  const memo = new Map<number, number[] | null>();
+  const seen = new Map<number, number[] | null>();
+  const at: Signal = (i) => (seen.has(i) || seen.set(i, raw(i)), seen.get(i)!);
+  const near = new Float64Array(2 * r + 1);
+  return (i) => {
+    if (memo.has(i)) return memo.get(i)!;
+    const own = at(i);
+    // The same number of frames each side, so a moving part isn't pulled toward the longer one at a clip's ends.
+    const k = Math.min(r, i, n - 1 - i);
+    const out = own && own.map((_, c) => {
+      let m = 0;
+      for (let j = i - k; j <= i + k; j++) { const v = at(j); if (v) near[m++] = v[c]!; }
+      return near.subarray(0, m).sort()[m >> 1]!;
+    });
+    memo.set(i, out);
+    return out;
+  };
+}
 
 /**
  * When a part reaches its set position. Each part travels from where it was before the
@@ -268,6 +309,7 @@ export function measureAlignment(scene: Scene, contact: number, view: CameraView
   if (axis === "sideways" && !scene.across) return null;
   const { sign, unclear } = axis === "sideways" ? offSideSign(scene, view, hand) : { sign: 1, unclear: false };
   const S = scene.stature;
+  const read = reader(scene);
   // Around contact: ±1 frame. A zooming camera: the frames within 120 ms where the picture's
   // scale is steady (a zoom mid-frame reads the body against two different sizes).
   const steady = (i: number) => {
@@ -276,7 +318,7 @@ export function measureAlignment(scene: Scene, contact: number, view: CameraView
   };
   const near = (k: number) => Array.from({ length: 2 * k + 1 }, (_, o) => contact - k + o).filter((i) => i >= 0 && i < scene.n);
   const window = !scene.dt ? [contact] : scene.cameraMoving ? near(Math.max(1, Math.round(0.12 / scene.dt))).filter(steady) : near(1);
-  const reads = window.map((i) => offsetsAt(scene, i, axis, sign));
+  const reads = window.map((i) => offsetsAt(scene, i, axis, sign, read));
   const atContact = { head: median(reads.map((o) => o.head)), shoulder: median(reads.map((o) => o.shoulder)), knee: median(reads.map((o) => o.knee)) };
   if (LINE_PARTS.filter((p) => Number.isFinite(atContact[p])).length < 2) return null;
 
@@ -298,18 +340,19 @@ export function measureAlignment(scene: Scene, contact: number, view: CameraView
     const b = scene.inPicture(i, "back_hip");
     return a && b ? [(a[1] + b[1]) / 2 / S] : null;
   };
+  const still = (s: Signal) => withoutMisreads(s, scene.n, dt);
   const arrivals = {
-    foot: landing(pic("front_ankle"), start, contact, scene.n, dt),
-    knee: arrival(knee, start, contact, scene.n, 0.015, dt),
-    shoulder: arrival(pic("front_shoulder"), start, contact, scene.n, 0.02, dt),
-    head: arrival(pic("head"), start, contact, scene.n, 0.02, dt),
+    foot: landing(still(pic("front_ankle")), start, contact, scene.n, dt),
+    knee: arrival(still(knee), start, contact, scene.n, 0.015, dt),
+    shoulder: arrival(still(pic("front_shoulder")), start, contact, scene.n, 0.02, dt),
+    head: arrival(still(pic("head")), start, contact, scene.n, 0.02, dt),
   };
   const setFrames = [arrivals.foot, arrivals.knee, arrivals.shoulder].map((a) => a.frame).filter((x): x is number => x !== null);
   const setPoint = setFrames.length >= 2 ? Math.max(...setFrames) : null;
   const known = opts.contactKnown ?? true;
   const ref = !known && setPoint !== null ? setPoint : contact;
   const lineAt = (f: number) => {
-    const rs = [f - 1, f, f + 1].filter((i) => i >= 0 && i < scene.n).map((i) => offsetsAt(scene, i, axis, sign));
+    const rs = [f - 1, f, f + 1].filter((i) => i >= 0 && i < scene.n).map((i) => offsetsAt(scene, i, axis, sign, read));
     return { head: median(rs.map((o) => o.head)), shoulder: median(rs.map((o) => o.shoulder)), knee: median(rs.map((o) => o.knee)) };
   };
   const line = ref === contact ? atContact : lineAt(ref);
@@ -329,14 +372,14 @@ export function measureAlignment(scene: Scene, contact: number, view: CameraView
   let ok = 0;
   let counted = 0;
   for (let i = Math.max(0, from); i <= ref && !late; i++) {
-    const v = inLine(offsetsAt(scene, i, axis, sign), axis, unclear);
+    const v = inLine(offsetsAt(scene, i, axis, sign, read), axis, unclear);
     if (v === null) continue;
     counted++;
     if (v) ok++;
   }
   const traceFrom = start;
   const traceTo = end;
-  const offsets = Array.from({ length: traceTo - traceFrom + 1 }, (_, k) => offsetsAt(scene, traceFrom + k, axis, sign));
+  const offsets = Array.from({ length: traceTo - traceFrom + 1 }, (_, k) => offsetsAt(scene, traceFrom + k, axis, sign, read));
   return {
     ...empty,
     reference: ref,

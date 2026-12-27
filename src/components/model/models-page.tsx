@@ -77,7 +77,7 @@ export function ModelsPage() {
             <span className="text-sm font-semibold">Name</span>
             <input className="field mt-1.5" value={name} maxLength={80} placeholder={usual} onChange={(e) => setName(e.target.value)} />
           </label>
-          <p className="text-fg-muted">It starts from a real batter's movement at contact, for you to move.</p>
+          <p className="text-fg-muted">It starts from a real batter&apos;s movement at contact, for you to move.</p>
           <div className="flex flex-wrap gap-3">
             <button className="btn btn-primary btn-lg">Start placing joints</button>
             <button type="button" className="btn btn-ghost btn-lg" onClick={() => setMode("list")}>Cancel</button>

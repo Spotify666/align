@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { HAND_SIZE, poseStrain } from "@/engine/hold";
 import { ARM_GIVE, MOMENTS, dragHandle, heldNaturally, placeBat, type Handle, type Pose, type V3 } from "@/engine/pose-model";
-import { GRIP, add, angleDeg, armStrain, cross, distance, dot, gripPoint, mul, sub, unit } from "@/engine/rig";
-import { starterPose, withStarterBat } from "@/lib/pose-models";
+import { add, angleDeg, cross, distance, dot, gripPoint, mul, sub, unit } from "@/engine/rig";
+import { starterPose, withStarterBat } from "@/lib/pose-starters";
 
 // The shot-model editor's bat (2026-11-20): its toe dragged right round in each view, and each hand
 // dragged out past the arm's reach, a step at a time as a finger drags. Held to: every bone one
@@ -27,8 +28,8 @@ function check(p: Pose, lengths: number[], prev: Record<string, V3 | null>, last
   for (const s of ["front", "back"] as const) {
     if (last && swung < 30) for (const k of ["elbow", "wrist"] as const) expect(distance(p[`${s}_${k}`], last[`${s}_${k}`]), `${s} ${k} jumped`).toBeLessThan(0.06);
     const g = gripPoint(p.bat_handle!, dir, s);
-    expect(distance(p[`${s}_wrist`], g)).toBeCloseTo(GRIP.hand, 6);
-    expect(armStrain({ shoulder: p[`${s}_shoulder`], elbow: p[`${s}_elbow`], wrist: p[`${s}_wrist`], grip: g, dir, side: s })).toBeLessThanOrEqual(ARM_GIVE);
+    expect(distance(p[`${s}_wrist`], g)).toBeCloseTo(HAND_SIZE, 6);
+    expect(poseStrain(p)![s]).toBeLessThanOrEqual(ARM_GIVE);
     const bend = angleDeg(sub(p[`${s}_elbow`], p[`${s}_shoulder`]), sub(p[`${s}_wrist`], p[`${s}_elbow`]));
     const n = bend > 15 && bend < 165 ? unit(cross(sub(p[`${s}_wrist`], p[`${s}_shoulder`]), sub(p[`${s}_elbow`], p[`${s}_shoulder`]))) : null;
     if (n && prev[s] && swung < 30 && dot(n, prev[s]!) < 0) flips++;
@@ -46,12 +47,13 @@ describe("the editor's bat", () => {
         it(`${shot}, ${m.id}: the toe dragged right round from ${plane} keeps the hands on the bat as a batter's are`, () => {
           let p = withStarterBat(starterPose(shot, m.id), shot, m.id);
           expect(heldNaturally(p)).toBe(true);
+          const began = p; // as the page drags: from where the finger went down, following on from what it shows
           const lengths = lengthsOf(p);
           const prev: Record<string, V3 | null> = { front: null, back: null };
           let flips = 0;
           for (let a = 0; a <= 360; a += 3) {
             const last = p;
-            p = dragHandle(p, "bat_toe", add(p.bat_handle!, mul(at((a * Math.PI) / 180), 0.43)));
+            p = dragHandle(began, "bat_toe", add(began.bat_handle!, mul(at((a * Math.PI) / 180), 0.43)), last);
             flips += check(p, lengths, prev, last).flips;
           }
           expect(flips).toBe(0);
@@ -64,10 +66,11 @@ describe("the editor's bat", () => {
           let p = withStarterBat(starterPose(shot, "contact"), shot, "contact");
           const lengths = lengthsOf(p);
           const prev: Record<string, V3 | null> = { front: null, back: null };
+          const began = p;
           const start = p[hand];
           let flips = 0;
           for (let k = 1; k <= 40; k++) {
-            p = dragHandle(p, hand as Handle, add(start, mul(way, 0.02 * k)));
+            p = dragHandle(began, hand as Handle, add(start, mul(way, 0.02 * k)), p);
             flips += check(p, lengths, prev).flips;
           }
           expect(flips).toBe(0);

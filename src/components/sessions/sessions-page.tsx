@@ -73,7 +73,9 @@ export function SessionsPage() {
   const rows = useMemo<Row[]>(() => {
     const profile = loadProfile();
     const here = (shots ?? []).map((a) => {
-      const title = ownTitle(a) ?? statusLabel(a.payload);
+      // Named again on another phone: the account knows, unless this phone has a newer name to send.
+      const there = a.cloud && !a.cloud.behind ? cloud.find((c) => c.id === a.id)?.title : null;
+      const title = ownTitle({ title: there ?? a.title }) ?? statusLabel(a.payload);
       const words = shotWords(a, profile);
       return { id: a.id, at: a.recordedAt, status: a.payload.analysis_status, title, words, text: `${title} ${statusLabel(a.payload)} ${words} ${a.notes} ${a.tags.join(" ")}`.toLowerCase(), shot: a };
     });

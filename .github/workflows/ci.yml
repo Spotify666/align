@@ -29,6 +29,23 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Every page, both themes (accessibility, controls, scroll, errors, links)
         run: npm run check:pages
+      - name: Two phones, one ball, over a connection that fails as a field's does
+        run: npm run check:pair
+
+  # The account server's own software, with this repository's rules, on the runner: never the live project.
+  accounts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Signing in, saving, two phones of one person, a coach, a player under 18, deletion
+        run: npm run check:account
 
   # The same pages and flows in the engines people's browsers are made of (iPhones and iPads are all WebKit).
   browsers:

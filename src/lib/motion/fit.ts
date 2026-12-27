@@ -23,7 +23,7 @@
 import { holdThrough, inHold, oneHand, seenIn, type Bones, type Hold, type Trust } from "@/engine/hold";
 import { chestOf, pelvisOf, type Pose } from "@/engine/pose-model";
 import {
-  BAT, FOOT, GRIP, add, carry, cross, dot, footOf, handleInHands, onSphere, onTwoSpheres, batFrame, distance, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
+  BAT, FOOT, GRIP, add, carry, cross, footOf, handleInHands, onSphere, onTwoSpheres, batFrame, distance, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
   type GripState, type V3,
 } from "@/engine/rig";
 import type { SemanticJoint } from "@/engine/scene";

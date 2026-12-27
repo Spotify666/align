@@ -37,6 +37,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
+        // The batter's files: each is named by what is in it, so a changed one has a new name.
+        source: "/art/batter/:file((?:.+)\\.bin)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         // Only the pose model files. "/models/:path*" also matched the /models pages, so browsers
         // kept a year-old page after every release.
         source: "/models/:file((?:.+)\\.(?:task|tflite))",

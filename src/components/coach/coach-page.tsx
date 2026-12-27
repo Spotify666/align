@@ -11,10 +11,11 @@ import type { FocusArea } from "@/engine/category";
 import type { TargetShot } from "@/engine/types";
 import { currentUser } from "@/lib/cloud";
 import {
-  addAssignment, addToSquad, createSquad, exportCsv, listAssessments, listAssignments, listHistory, listQueue, listShots, listSquads,
+  addAssignment, addToSquad, createSquad, dayDate, exportCsv, listAssessments, listAssignments, listHistory, listQueue, listShots, listSquads,
   QUEUE_HOLDS, queueOrder, removeFromSquad, saveAssessment, setAssignmentStatus,
   type Agreement, type Assessment, type Assignment, type HistoryRow, type QueueItem, type Squad,
 } from "@/lib/coach";
+import { historyWords } from "@/lib/history-words";
 import { copyText, saveFile, shareOrCopy } from "@/lib/share";
 import { SHOT_NAME } from "@/lib/shot-words";
 import { FOCUS_AREAS } from "@/lib/store";
@@ -181,7 +182,7 @@ export function CoachPage() {
                     <li key={a.id} className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 py-3">
                       <span className="min-w-0 flex-1 basis-48">
                         <span className="block font-medium">{a.drill || focusLabel(a.focus) || "To work on"}</span>
-                        <span className="block text-sm text-fg-muted">{nameOf.get(a.player_id) ?? "Player"}{a.retest_by ? `, check again by ${day(a.retest_by)}` : ""}</span>
+                        <span className="block text-sm text-fg-muted">{nameOf.get(a.player_id) ?? "Player"}{a.retest_by ? `, check again by ${dayDate(a.retest_by).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}</span>
                       </span>
                       {a.status === "open" ? (
                         <button
@@ -215,7 +216,7 @@ export function CoachPage() {
                 <ul className="divide-y divide-line border-y border-line">
                   {history.map((h) => (
                     <li key={h.id} className="py-3">
-                      <span className="block">{historyWords(h)}{h.subject_owner && nameOf.get(h.subject_owner) ? `, ${nameOf.get(h.subject_owner)}` : ""}</span>
+                      <span className="block">{historyWords(h, user.id)}{h.subject_owner && nameOf.get(h.subject_owner) ? `, ${nameOf.get(h.subject_owner)}` : ""}</span>
                       <span className="block text-sm text-fg-subtle">{new Date(h.created_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
                     </li>
                   ))}
@@ -263,13 +264,6 @@ function SignedOut() {
       </div>
     </div>
   );
-}
-
-function historyWords(h: HistoryRow): string {
-  const verb = h.action === "insert" ? "added" : h.action === "delete" ? "removed" : h.action === "update" ? "changed" : h.action.replace(/_/g, " ");
-  const what: Record<string, string> = { squads: "a squad", squad_members: "a player in a squad", coach_assessments: "your view of a shot", assignments: "a drill", coach_link: "a player's link" };
-  const status = typeof h.detail?.status === "string" && h.subject_type === "assignments" && h.action === "update" ? `, now ${h.detail.status}` : "";
-  return `${what[h.subject_type] ?? h.subject_type} ${verb}${status}`.replace(/^./, (c) => c.toUpperCase());
 }
 
 interface Draft {

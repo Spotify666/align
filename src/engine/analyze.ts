@@ -22,7 +22,7 @@ import {
 import { FRONTAL_METRICS, FRONTAL_UNGRADED, frontalMetrics, withholdAlongPitch } from "./frontal";
 import { assessCapture, bodyCoverage } from "./quality";
 import { buildScene } from "./scene";
-import { detectEvents, handsSeries, type EventSet } from "./events";
+import { HEAD_ONLY, detectEvents, handsSeries, type EventSet } from "./events";
 import { estimateDelivery } from "./delivery";
 import { extractFeatures } from "./features";
 import { classify, leadingAlternative, SHOT_DISPLAY, type Classification } from "./classify";
@@ -112,6 +112,8 @@ function statusOf(
   tracking: TrackingSummary,
   contactVisibility: number,
   contactObserved: number,
+  /** Filmed from either end of the pitch, the hands stayed up after the stroke; and whether they were ever seen to come down to it. */
+  { handsUp, downswing }: { handsUp: boolean; downswing: boolean },
 ): { status: AnalysisStatus; reason: string } {
   const p = cls.probabilities;
   const pFfd = p.front_foot_defence;
@@ -151,12 +153,14 @@ function statusOf(
 
   // Bat or ball not seen (the usual phone clip): the shot may still be confirmed from
   // body and hand movement, against a higher bar. Their own measures stay unreported.
+  // A shot whose downswing was never seen isn't confirmed from the body: a stance fits as well.
   const acceptBody =
     tracking.body.ok &&
+    downswing &&
     contactVisibility >= th("ffd.accept_body.min_contact_visibility") &&
     (!tracking.bat.ok || !tracking.ball.ok) &&
     cls.top === "front_foot_defence" &&
-    pFfd >= th("ffd.accept_body.min_probability") &&
+    pFfd >= th(handsUp ? "ffd.accept_body.min_probability_hands_up" : "ffd.accept_body.min_probability") &&
     cls.margin >= th("ffd.accept_body.min_margin") &&
     p.unknown <= th("ffd.accept.max_unknown") &&
     cls.bodyCoverage >= th("ffd.accept_body.min_coverage");
@@ -669,7 +673,7 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
   const contactKnown = !!contactEv && contactEv.confidence >= 0.65;
   const seenContactFrame = contactKnown ? contactEv!.frame : null;
   const alignment: Alignment | null = contactEv ? measureAlignment(scene, contactEv.frame, obs.camera.view, obs.athlete.handedness, { contactKnown }) : null;
-  let { status, reason } = statusOf(obs, cls, tracking, contactVisibility(scene, contactEv?.frame), contactObserved(scene, contactEv?.frame));
+  let { status, reason } = statusOf(obs, cls, tracking, contactVisibility(scene, contactEv?.frame), contactObserved(scene, contactEv?.frame), { handsUp: frontal && (features.handsStillUp ?? 0) > th("ffd.accept_body.max_hands_up"), downswing: contactEv?.method !== HEAD_ONLY });
   // Without bat and ball, contact is placed at the set position: the defence meets the ball
   // from there, and the body shows it far better than the gloved hands do.
   if (contactEv && alignment?.referenceKind === "set" && alignment.reference !== contactEv.frame) {

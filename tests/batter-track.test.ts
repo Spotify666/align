@@ -45,9 +45,11 @@ describe("the batter as a whole person", () => {
         }
       });
       expect(off.length).toBeGreaterThan(500);
-      // Within the tracker's own trembling: under 1% of the batter's height, and never far.
-      expect(median(off)).toBeLessThan(0.01);
-      expect(Math.max(...off)).toBeLessThan(0.08);
+      // He has a person's own bones, not the tracker's points joined up, and stands on the ground, which a lens at
+      // the end of the pitch doesn't show (lib/batter-stand.ts): from the side within 2% of his height, from an end 3%.
+      const along = "view" in o;
+      expect(median(off)).toBeLessThan(along ? 0.03 : 0.02);
+      expect(Math.max(...off)).toBeLessThan(along ? 0.11 : 0.08);
     }
   });
 
@@ -64,7 +66,7 @@ describe("the batter as a whole person", () => {
     const mine = v3((k) => (p.front_hip[k] + p.back_hip[k]) / 2);
     for (const part of PARTS) {
       const q = truth(part);
-      expect(distance(sub(p[part], mine), [(q[0] - hips[0]) / 1.75, (q[1] - hips[1]) / 1.75, (q[2] - hips[2]) / 1.75])).toBeLessThan(0.06);
+      expect(distance(sub(p[part], mine), [(q[0] - hips[0]) / 1.75, (q[1] - hips[1]) / 1.75, (q[2] - hips[2]) / 1.75]), part).toBeLessThan(o.view === "behind" ? 0.07 : 0.06); // behind, the near foot is the back one, and the lens makes the most of it
     }
     // The front foot is nearer the bowler, whichever hand and wherever the camera stood.
     expect(p.front_foot[0]).toBeGreaterThan(p.back_foot[0]);
