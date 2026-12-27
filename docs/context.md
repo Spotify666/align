@@ -3,6 +3,20 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2026-12-27 · "Bat is wrongly depicted with motion"; "the landing page is info heavy"
+
+> In the illustration Bat is wrongly depicted with motion. Opening the face of bat even before attempting to shot. It's
+> incorrect
+
+> Also the landing page is info heavy. Visual cues and keeping it concise should do the job. Not info dump
+
+- **The bat** (docs/15): right. Its face was turned 45 degrees to the off side from the stance on. Now it stays straight, edge-on
+  from the side, and meets the ball facing the bowler; at the top of the backlift it turns a little, as the clip shows. The same
+  in every drawn shot, reports and the shot editor. The back-foot example's back elbow, on the wrong side, is put right too.
+- **The landing**: under the first screen, three pictures with a word each (Film, See, Practise), three short lines of what is true
+  today, the footer. The sample answer, the steps in sentences, the list and the second button are gone.
+- The analysis is untouched. Not verified: a coach's eye on the bat; a real phone.
+
 ## 2026-12-26 · "First focus on testing flows of core functionality"
 
 > functionality wise every flow should be right. Not only UI. Functionality terms matter a lot. The core

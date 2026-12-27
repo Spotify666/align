@@ -34,6 +34,26 @@ None of it is read by the analysis (`tests/hold.test.ts`, `tests/rig.test.ts`).
 - In a report he stands where the picture had the batter (`tests/batter-track.test.ts`): from the side a joint is
   typically 1 to 6 cm from the true one, from behind as much as 10 to 15 cm.
 
+- The bat's face (2026-12-27, the owner: "Opening the face of bat even before attempting to shot. It's incorrect"): one
+  camera can't see which way it looks, so it is held as straight as the wrists allow (`restFace`, `STRAIGHT`). Before, an
+  old guess kept with the clip as if it had been seen, and the wrists' own ease, had it open all the way.
+
+| How far the face looks to the off side, filmed shot | Before | Now |
+|---|---|---|
+| Stance | 45 degrees | 18 |
+| Top of the backlift | 40, and facing the bowler | about 36, facing the ground behind him |
+| On the way down, at most | 56 (70 in the example) | about 36 at its start, 15 by the pads |
+| Contact | 27 | 2 |
+
+  At the top the clip itself shows the blade partly turned to the camera, by its width about 35 degrees.
+  `tests/hold.test.ts` holds all four shots to it. A movement is also followed from two moments, not one, and the nearer
+  kept: an elbow taken up the wrong way round at contact used to stay so all through (the back-foot example's was).
+
+- Straightening the bat first took the hands up to 9 cm from where the clip has them, and their travel down by a third; the two-phone
+  test in CI caught it. The wrists now count for more (`Trust.wrists`), on average within 6 to 7 cm; the rest is what a straight
+  bat asks of the bottom hand. That test's clips now have sound, as real ones do: a defence this compact, under a trembling
+  tracker, reads 0.92 to 0.96 by movement alone against a limit of 0.95, which was not changed.
+
 ## What he costs a page
 
 `TIMING=1 npm run check:pages` (phone width, processor slowed four times, 2026-12-27). The page's first words don't wait for

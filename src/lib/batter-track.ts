@@ -10,7 +10,7 @@
 
 import { frameSize } from "@/engine/alignment";
 import { JOINT_LABEL, type Pose, type V3 } from "@/engine/pose-model";
-import { between, holdThrough, inHold, type Hold, type Seen, type Trust } from "@/engine/hold";
+import { STRAIGHT, between, holdThrough, inHold, type Hold, type Seen, type Trust } from "@/engine/hold";
 import { GRIP, add, carry, distance, dot, lerp, mid, mul, sub, twoBone, unit } from "@/engine/rig";
 import { buildScene, semanticToJoint, type Scene, type SemanticJoint } from "@/engine/scene";
 import { J, type CaptureObservation } from "@/engine/types";
@@ -298,7 +298,7 @@ function holdBats(
       bat: { handle: add(handle, mul(way, GRIP.top)), dir: mul(way, o.sight && share < 0.9 ? Math.max(0.05, share) : 1) },
     };
   };
-  const trust: Trust = { sight: o.sight && unit(o.sight), deep: o.deep, handle: 1.2, lean: 2.5, face: 15, arms: 4 };
+  const trust: Trust = { sight: o.sight && unit(o.sight), deep: o.deep, handle: 1.2, lean: 2.5, face: 15, straight: STRAIGHT, arms: 4 };
   const every = Math.max(1, Math.round((fps || 1) / HOLDS_PER_S));
   for (let a = 0; a < with_.length; ) {
     let b = a;

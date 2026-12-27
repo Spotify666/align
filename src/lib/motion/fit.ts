@@ -20,7 +20,7 @@
 // `poseAt` plays the fit at any time with the same solve, so a frame between two tracked ones keeps
 // every length and the grip too. Read by no part of the analysis.
 
-import { holdThrough, inHold, oneHand, seenIn, type Bones, type Hold, type Trust } from "@/engine/hold";
+import { STRAIGHT, holdThrough, inHold, oneHand, seenIn, type Bones, type Hold, type Trust } from "@/engine/hold";
 import { chestOf, pelvisOf, type Pose } from "@/engine/pose-model";
 import {
   BAT, FOOT, GRIP, add, carry, cross, footOf, handleInHands, onSphere, onTwoSpheres, batFrame, distance, holds, len, mid, mul, perpTo, restFace, sub, twoBone, unit,
@@ -443,8 +443,8 @@ function carriedFaces(dirs: Array<V3 | null>, from: number): Array<V3 | null> {
 }
 
 /** How sure a take is of the bat and the arms (src/engine/hold.ts): one camera guesses how near a hand is, two see it. */
-const ONE_CAMERA: Trust = { sight: [0, 0, 1], deep: 5, handle: 1.5, lean: 2.5, face: 15, arms: 4 };
-const ALL_ROUND: Trust = { sight: null, deep: 1, handle: 1.5, lean: 2.5, face: 15, arms: 4 };
+const ONE_CAMERA: Trust = { sight: [0, 0, 1], deep: 5, handle: 0.5, lean: 1.2, face: 15, straight: STRAIGHT, arms: 4, wrists: 2 };
+const ALL_ROUND: Trust = { sight: null, deep: 1, handle: 1.5, lean: 2.5, face: 15, straight: STRAIGHT, arms: 4 };
 const armsOf = (L: Lengths): Bones => ({ front: [L.upper.front, L.fore.front], back: [L.upper.back, L.fore.back] });
 
 /** Fits a take of any shot. Throws only on a take that names another shot or lacks a shot's event. */

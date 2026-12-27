@@ -5,6 +5,7 @@ import type { Pose } from "@/engine/pose-model";
 import { angleDeg, distance, dot, handleInHands, restFace, sub, unit, type V3 } from "@/engine/rig";
 import { fitTake, poseAt } from "@/lib/motion/fit";
 import type { Shot, Take } from "@/lib/motion/types";
+import { SHOTS_IN_MOTION } from "@/lib/motion/all";
 import { FILMED, HOME_VIEW } from "@/lib/motion/moving";
 import { toScreen } from "@/lib/motion/view";
 
@@ -87,5 +88,26 @@ describe("the home page's batter holds the bat as the clip shows", () => {
   });
   it("meets the ball on the frame the clip shows", () => {
     expect(take.events.contact).toBeCloseTo(hold.contact / 29.97, 2);
+  });
+});
+
+// The owner, 2026-12-27: "Bat is wrongly depicted with motion. Opening the face of bat even before attempting to shot.
+// It's incorrect." The face had looked 45 degrees to the off side from the stance on and up to 70 on the way down.
+describe("the bat's face stays straight", () => {
+  /** How far the face looks to the off side, degrees: 0 for a straight bat. */
+  const open = (p: Pose) => (Math.asin(p.bat_face![2]) * 180) / Math.PI;
+  it.each(SHOTS_IN_MOTION.map((s) => [s.id, s] as const))("%s: never opened before the ball, and at the bowler when it comes", (_, s) => {
+    const [top, , contact] = s.moments.map((m) => m.t) as [number, number, number];
+    for (let t = s.from; t <= contact; t += 1 / 60) {
+      // At the top of the backlift the wrists turn it a little; in the stance and on the way to the ball they don't.
+      const most = t < top - 0.25 ? 25 : t < top + 0.2 ? 45 : t < contact - 0.08 ? 35 : 20;
+      expect(Math.abs(open(s.poseAt(t))), `at ${t.toFixed(2)} s`).toBeLessThan(most);
+      // Behind him the face looks at the ground, not at the sky.
+      const p = s.poseAt(t);
+      const dir = unit(sub(p.bat_toe!, p.bat_handle!))!;
+      if (dir[0] < -0.6) expect(dot(p.bat_face!, [0, 1, 0]), `at ${t.toFixed(2)} s`).toBeLessThan(0);
+    }
+    expect(Math.abs(open(s.poseAt(contact)))).toBeLessThan(10);
+    expect(s.poseAt(contact).bat_face![0]).toBeGreaterThan(0.75);
   });
 });
