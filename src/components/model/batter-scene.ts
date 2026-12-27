@@ -409,6 +409,14 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
       scene.add(b.group);
       // The graphics side gets ready for him in its own time, while the page goes on.
       if (!gone) await renderer.compileAsync(scene, cam).catch(() => null);
+      // Then his skin, kit and shape are handed over with a first drawing nobody sees. Left to the first picture
+      // that copies him, the whole page would stand still until they had arrived.
+      if (!gone) {
+        cam.position.set(0, 0.5, 5);
+        cam.lookAt(0, 0.5, 0);
+        renderer.render(scene, cam);
+        await drawn(renderer.getContext() as WebGL2RenderingContext);
+      }
       if (gone) {
         b.dispose();
         return false;
@@ -432,6 +440,16 @@ export function createBatterScene(el: HTMLElement | null, options: SceneOptions 
     canvas.remove();
   };
   return { draw, canvas, ready, dispose };
+}
+
+/** Once the graphics side has done all it was asked. Asked now and then, never waited on: the page goes on meanwhile. */
+async function drawn(gl: WebGL2RenderingContext): Promise<void> {
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!mark) return;
+  gl.flush();
+  const until = performance.now() + 15000;
+  while (!gl.isContextLost() && performance.now() < until && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise((r) => setTimeout(r, 30));
+  gl.deleteSync(mark);
 }
 
 const flatOnGround = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);

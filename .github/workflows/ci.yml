@@ -12,7 +12,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25 # a runner has no graphics chip: its processor draws the batter, about ten minutes of pages
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
