@@ -1,12 +1,11 @@
 // The one body-and-bat rig every figure in Aline is solved with: the shot-model editor
 // (placeBat, dragHandle), the fitted motion of a real or generated take
-// (src/lib/motion), and the drawing of the gloves on the handle (src/lib/mannequin.ts). Asked for
+// (src/lib/motion), and the batter every screen draws (src/lib/batter-rig.ts). Asked for
 // on 2026-11-18: "one motion system for any cricket batting shot… the same human skeleton,
 // equipment model, camera model and physical constraints as every other shot".
 //
 // What this file is, and is not:
-// - Pure geometry: two bones reaching for a target with a stable bend direction, an arm closing on
-//   a grip of the bat, the bat as one rigid body with its grip anchors. Units: body heights. Axes:
+// - Pure geometry: two bones reaching for a target with a stable bend direction, the bat as one rigid body with its grip anchors. Units: body heights. Axes:
 //   forward (toward the bowler), up, across (toward the off side), as everywhere in the engine.
 // - It is NOT part of the analysis: `analyze` never reads it (tests/rig.test.ts), and nothing in it
 //   is an engine threshold. Its sizes and limits are a drawing's and a rig's (an adult's hand, a
