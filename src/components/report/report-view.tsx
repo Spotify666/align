@@ -34,7 +34,7 @@ import { ShareResult } from "./share-result";
 import { SideBySide } from "./side-by-side";
 import { TechnicalSection, type TechnicalPart } from "./technical-section";
 import { TrainingSection } from "./training-section";
-import { keepSampleView, useAgeView } from "./use-age-view";
+import { DrawnAs, keepSampleView, useAgeView } from "./use-age-view";
 import { WholeWords } from "../common/whole-words";
 
 interface Props {
@@ -103,7 +103,7 @@ export function ReportView({
   const [technical, setTechnical] = useState<TechnicalPart | null>(null);
 
   const [picked, setPicked] = useState<AgeView | null>(null);
-  const { age, level } = useAgeView({ session, sample: !!stored.demo, picked });
+  const { age, level, who } = useAgeView({ session, sample: !!stored.demo, picked });
   // How many checks are listed first: the level they chose, else a short list under 19 and an adult's after.
   const analysisLevel: AnalysisLevel = useSyncExternalStore(noSubscribe, () => session?.level ?? loadProfile().level ?? (age === "adult" ? levelFromReading(level) : "beginner"), () => "beginner" as AnalysisLevel);
   const focusKey = useSyncExternalStore(noSubscribe, () => (session?.focusAreas ?? loadProfile().focusAreas ?? []).join(","), () => "");
@@ -236,13 +236,14 @@ export function ReportView({
   const seeDrill = <button type="button" className="btn btn-ghost btn-lg" onClick={() => choose("training", "training")}>See the drill</button>;
 
   return (
+    <DrawnAs value={who}>
     <div className="mx-auto max-w-5xl px-4 pb-12 pt-2 sm:px-6 sm:pt-6">
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3">
         <Link href={back.href} className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
           <Chevron size={18} className="rotate-180" /> {back.label}
         </Link>
         <div className="flex flex-wrap items-center gap-x-2">
-          {canShare && (confirmed || positionGraded(p)) && <ShareResult p={p} filmed={filmed} obs={obs} age={age} verdict={sum.verdict} lines={lines} />}
+          {canShare && (confirmed || positionGraded(p)) && <ShareResult p={p} filmed={filmed} obs={obs} age={age} who={who} verdict={sum.verdict} lines={lines} />}
           <Link href={printHref} prefetch={false} className="inline-flex min-h-12 items-center gap-2 pl-2 text-fg-muted hover:text-fg">
             <Download size={18} /> PDF
           </Link>
@@ -353,5 +354,6 @@ export function ReportView({
 
       {actions && <div className="mt-8 flex flex-wrap items-center gap-3">{actions}</div>}
     </div>
+    </DrawnAs>
   );
 }

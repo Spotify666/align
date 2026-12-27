@@ -9,7 +9,7 @@ import { estimateDelivery } from "@/engine/delivery";
 import { mirror } from "@/engine/eval/transforms";
 import { detectEvents } from "@/engine/events";
 import { extractFeatures } from "@/engine/features";
-import { bfdScript, ffdScript } from "@/engine/fixtures";
+import { exampleShot } from "@/engine/fixtures/examples";
 import { generate } from "@/engine/fixtures/generate";
 import { frontalMetrics } from "@/engine/frontal";
 import { computeMetrics } from "@/engine/metrics";
@@ -23,8 +23,8 @@ import { fixMark, markOf } from "@/lib/shot-mark";
 const OPTS: AnalyzeOptions = { analysisId: "t", createdAt: "2026-01-01T00:00:00.000Z" };
 const base = { statureM: 1.75, durationS: 2, fps: 60, seed: 5, noise: 0.0005 } as const;
 type Options = Parameters<typeof generate>[0];
-const front = (o: Partial<Options> = {}) => generate({ ...base, id: "f", label: "f", handedness: "right", script: ffdScript({ hold: true }), ...o } as Options);
-const back = (o: Partial<Options> = {}): CaptureObservation => ({ ...generate({ ...base, id: "b", label: "b", handedness: "right", script: bfdScript({ backStep: 0.2 }), ...o } as Options), target: "back_foot_defence" });
+const front = (o: Partial<Options> = {}) => generate({ ...base, id: "f", label: "f", handedness: "right", script: exampleShot("front_foot_defence"), ...o } as Options);
+const back = (o: Partial<Options> = {}): CaptureObservation => ({ ...generate({ ...base, id: "b", label: "b", handedness: "right", script: exampleShot("back_foot_defence"), ...o } as Options), target: "back_foot_defence" });
 const FILMED: Array<[string, (make: (o?: Partial<Options>) => CaptureObservation) => CaptureObservation]> = [
   ["side-on", (make) => make()],
   ["side-on, left-handed", (make) => make({ handedness: "left" })],

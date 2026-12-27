@@ -83,7 +83,8 @@ describe("a report on this device", () => {
     const models = await import("@/lib/pose-models");
     await store.saveAnalysis(shot("a"), tracks, { 3: picture() });
     store.saveProfile({ ...store.DEFAULT_PROFILE, handedness: "left" });
-    models.saveModel(models.newModel({ name: "Mine", shot: "front_foot_defence", battingSide: "right", angles: "both" as never, heightCm: null }));
+    const starters = await import("@/lib/pose-starters");
+    models.saveModel(starters.newModel({ name: "Mine", shot: "front_foot_defence", battingSide: "right", angles: "both" as never, heightCm: null }));
     small.set("align.theme", "light");
     await store.deleteEverything();
     expect(idb.rows("analyses").size).toBe(0);

@@ -160,7 +160,7 @@ const parts = {
   },
   async "other answers"() {
     const p = await phone({ fresh: true });
-    for (const key of ["ffd_as_bfd", "pull", "occluded", "photo", "capture_failed"]) {
+    for (const key of ["ffd_as_bfd", "drive", "occluded", "photo", "capture_failed"]) {
       await p.go(`/sample/${key}`, 1200);
       await p.save(`sample-${key}`);
     }
@@ -226,7 +226,7 @@ const parts = {
     await p.go("/models");
     await p.save("models");
     await p.go(`/models/edit?m=${model.id}`, 1800);
-    await p.open("Figure and bat");
+    await p.open("Batter and bat");
     await p.page.getByText("Holding a bat").click();
     await p.to(p.page.locator('section[aria-label="The figure"]'));
     await p.page.waitForTimeout(600);
@@ -313,7 +313,7 @@ const parts = {
     await p.open("From your coach");
     await p.save("feedback");
     await p.go("/profile", 1500);
-    await p.open("Link a coach", 320);
+    await p.open("Your coach", 320);
     await p.save("profile-coach");
     await p.close();
   },

@@ -28,6 +28,10 @@ export const PLAIN: ReadonlyArray<readonly [string, string]> = [
   ["Align provisional coaching range v0.1 (coach-authored, not yet validated)", "Aline's own coaching range, not yet tested on measured players."],
   ["Shot confidence comes from a transparent prototype model; it is not yet calibrated on labelled cricket clips.", "How sure Aline is of the shot is an early figure, not yet checked against labelled cricket clips."],
   ["(batting hand and toes disagree)", "(the batting hand and the toes disagree)"],
+  ["Trunk rotation (2D proxy)", "Body turn"],
+  ["Trunk rotation (3D estimate)", "Body turn"],
+  ["large trunk rotation", "the body turned a lot"],
+  ["limited trunk rotation", "the body turned a little"],
 ];
 
 const inSeconds = (ms: string) => String(Number((Number(ms) / 1000).toFixed(3)));

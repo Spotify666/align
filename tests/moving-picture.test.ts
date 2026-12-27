@@ -3,7 +3,7 @@
 // and two batters side by side are framed alike, so what looks different is the batter.
 import { describe, expect, it } from "vitest";
 import { frameAtTime } from "@/components/report/use-shot-player";
-import { bfdScript, ffdScript } from "@/engine/fixtures";
+import { exampleShot } from "@/engine/fixtures/examples";
 import { generate } from "@/engine/fixtures/generate";
 import { distance, type V3 } from "@/engine/rig";
 import { asFilmed, batterTrack, framedAlike, poseAt, reachOf } from "@/lib/batter-track";
@@ -11,7 +11,7 @@ import { toScreen } from "@/lib/motion/view";
 import { textbookShot } from "@/lib/textbook";
 
 const film = (o: Partial<Parameters<typeof generate>[0]> = {}) =>
-  batterTrack(generate({ id: "t", label: "t", statureM: 1.75, durationS: 2, fps: 60, seed: 5, handedness: "right", script: ffdScript({ hold: true }), ...o }));
+  batterTrack(generate({ id: "t", label: "t", statureM: 1.75, durationS: 2, fps: 60, seed: 5, handedness: "right", script: exampleShot("front_foot_defence", { back: 12, head: 24 }), ...o }));
 const SIZE = { w: 320, h: 360 };
 const JOINTS = ["head", "front_shoulder", "back_shoulder", "front_hip", "back_hip", "front_knee", "back_knee", "front_ankle", "back_ankle", "front_wrist", "back_wrist"] as const;
 
@@ -66,7 +66,7 @@ describe("two batters side by side", () => {
     ["the textbook", film(), { track: book.track, frame: 80 }],
     ["a child, smaller in the picture", film(), { track: film({ statureM: 1.35 }), frame: 90 }],
     ["a left-hander", film(), { track: film({ handedness: "left" }), frame: 90 }],
-    ["a back-foot defence", film(), { track: film({ script: bfdScript({ backStep: 0.2 }) }), frame: 90 }],
+    ["a back-foot defence", film(), { track: film({ script: exampleShot("back_foot_defence") }), frame: 90 }],
   ] as const;
 
   it.each(pairs)("are the same size, with the front foot in the same place and all of both inside: %s", (_, track, them) => {

@@ -95,10 +95,22 @@ const keep = (page, ageBand) => settle(page, base, { ageBand, shots, models: [mo
 const problems = [];
 const links = new Set();
 const rows = [];
+// A browser each for the pages open side by side: pages in one browser queue for one graphics process,
+// and without a graphics chip four batters at once kept a page waiting longer than anyone's device would.
+const lanes = Array.from({ length: AT_ONCE }, () => ({}));
+const launched = [];
+const start = async (args = []) => {
+  const b = await chromium.launch({ args });
+  launched.push(b);
+  return b;
+};
+const usual = async (lane) => (lane.usual ??= await start());
+const large = async (lane) => (lane.large ??= await start(["--blink-settings=defaultFontSize=32,defaultFixedFontSize=26"]));
+
 /** Does the jobs a few at a time. */
 const each = async (jobs, act) => {
   const left = [...jobs];
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (left.length) await act(left.shift()); }));
+  await Promise.all(lanes.map(async (lane) => { while (left.length) await act(left.shift(), lane); }));
 };
 
 /** What is wrong with the page as it stands. Runs in the page. */
@@ -128,6 +140,14 @@ const read = () => {
   };
 };
 
+/** Waits until nothing on the page is still changing colour or size: on a busy machine a change made for 150 ms takes longer. */
+const atRest = (page) =>
+  page.evaluate(async () => {
+    const until = performance.now() + 8000;
+    do await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    while (performance.now() < until && document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity));
+  });
+
 /** Opens every closed row. Some draw what they hold, more closed rows among it, only once opened. */
 const open = async (page) => {
   for (let i = 0; i < 5; i++) {
@@ -141,12 +161,13 @@ const open = async (page) => {
   }
   // Measured at rest: a row still opening is not yet its size.
   await page.waitForTimeout(250);
+  await atRest(page);
 };
 
 /** Goes through all a page has: its closed rows, the menu (from Home), and a report's sections one by one, a sample's for each age. */
 const walk = async (page, at, look, say) => {
   // Pressed as a finger would. What lies over it is said, and the walk goes on.
-  const press = (it, name) => it.click({ timeout: 4000 }).catch(() => (say(`"${name}" can't be pressed`), it.evaluate((e) => e.click())));
+  const press = (it, name) => it.click({ timeout: 10000 }).catch(() => (say(`"${name}" can't be pressed`), it.evaluate((e) => e.click())));
   await open(page);
   await look("");
   if (at === "/home") {
@@ -181,8 +202,6 @@ const walk = async (page, at, look, say) => {
     }
 };
 
-const browser = await chromium.launch();
-const large = await chromium.launch({ args: ["--blink-settings=defaultFontSize=32,defaultFixedFontSize=26"] });
 try {
   // As each age sees them: the pages with what a person has kept differ by it, the rest are asked below.
   const jobs = ["dark", "light"].flatMap((theme, i) => [
@@ -190,9 +209,9 @@ try {
     ...pages.filter((path) => only || !MORE_SAMPLES.includes(path) || MORE_SAMPLES.indexOf(path) % 2 === i).map((path) => ({ theme, path })),
     ...kept.flatMap((path) => (path === "/progress" || path === "/report/:shot" ? ["u13", "13_15", "adult"] : [["u13", "adult"][i]]).map((ageBand) => ({ theme, path, ageBand }))),
   ]);
-  await each(jobs, async ({ theme, path: at, ageBand }) => {
+  await each(jobs, async ({ theme, path: at, ageBand }, lane) => {
     const path = ageBand ? `${at} (with shots, ${ageBand})` : at;
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    const ctx = await (await usual(lane)).newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     await ctx.route(/supabase\.co/, database);
     const page = await ctx.newPage();
     const errors = [];
@@ -217,6 +236,7 @@ try {
     await page.waitForTimeout(timing ? 1200 : 600);
     if (!response || response.status() >= 400) problems.push(`${path}: answered ${response?.status() ?? "nothing"}`);
     if (theme === "light") await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+    await atRest(page);
     if (load) {
       const m = await page.evaluate(() => ({ lcp: Math.round(window.__lcp), tbt: Math.round(window.__tbt), cls: +window.__cls.toFixed(3) }));
       rows.push(`${path} | ${m.lcp} ms | ${m.tbt} ms | ${m.cls} | ${Math.round(load.bytes / 1024)} KB`);
@@ -248,8 +268,8 @@ try {
   });
   // The one thing to do, "Check your shot", is on the first screen: upright, on its side, small or large.
   const first = ["/", "/home"].filter((p) => pages.includes(p)).flatMap((at) => [[195, 422], [320, 568], [390, 844], [568, 320], [844, 390], [820, 1180], [1280, 800]].map(([width, height]) => ({ at, width, height })));
-  await each(first, async ({ at, width, height }) => {
-    const ctx = await browser.newContext({ viewport: { width, height } });
+  await each(first, async ({ at, width, height }, lane) => {
+    const ctx = await (await usual(lane)).newContext({ viewport: { width, height } });
     await ctx.route(/supabase\.co/, database);
     const page = await ctx.newPage();
     await page.goto(base + at, { waitUntil: "load", timeout: 60000 }).catch(() => null);
@@ -257,15 +277,15 @@ try {
     if (end > height) problems.push(`${at} at ${width} by ${height}: the main button is below the first screen`);
     await ctx.close();
   });
-  const ctx = await browser.newContext();
+  const ctx = await (await usual(lanes[0])).newContext();
   await each([...links].filter((l) => l && !l.startsWith("/api") && !l.startsWith("/auth")), async (l) => {
     const r = await ctx.request.get(base + l, { maxRedirects: 5 }).catch(() => null);
     if (!r || r.status() >= 400) problems.push(`link ${l}: answered ${r?.status() ?? "nothing"}`);
   });
   // The same pages, larger, for each age that sees them differently.
   const seen = [...pages.map((at) => ({ at })), ...kept.flatMap((at) => ["u13", "13_15", "adult"].map((ageBand) => ({ at, ageBand })))].filter((j) => !j.at.endsWith("/print"));
-  await each(LARGER.flatMap((size) => seen.map((j) => ({ ...j, size }))), async ({ at, ageBand, size }) => {
-    const ctx = await (size.letters ? large : browser).newContext({ viewport: { width: size.width, height: size.height }, isMobile: true, hasTouch: true });
+  await each(LARGER.flatMap((size) => seen.map((j) => ({ ...j, size }))), async ({ at, ageBand, size }, lane) => {
+    const ctx = await (await (size.letters ? large : usual)(lane)).newContext({ viewport: { width: size.width, height: size.height }, isMobile: true, hasTouch: true });
     await ctx.route(/supabase\.co/, database);
     const page = await ctx.newPage();
     const say = (what, where = "") => problems.push(`${size.as}, ${ageBand ? `${at} (with shots, ${ageBand})` : at}${where}: ${what}`);
@@ -278,8 +298,7 @@ try {
     await ctx.close();
   });
 } finally {
-  await browser.close();
-  await large.close();
+  await Promise.all(launched.map((b) => b.close()));
   stop();
 }
 

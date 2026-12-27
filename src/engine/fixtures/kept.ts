@@ -1,5 +1,5 @@
-// A movement kept as poses at even times, whole numbers of a small unit, and read back as the smooth movement it was.
-// Nothing is worked out when one is played: it is only read.
+// A movement kept as poses at even times, whole numbers of a small unit, and read back as the smooth movement it was
+// (scripts/motion/examples.mjs writes them). Nothing is worked out when one is played: a phone only reads.
 
 import type { Pose } from "../pose-model";
 import type { V3 } from "../rig";

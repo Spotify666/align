@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { analyze } from "@/engine/analyze";
-import { bfdScript, ffdScript } from "@/engine/fixtures";
 import { exampleShot, type Attempt, type ExampleShot } from "@/engine/fixtures/examples";
 import { generate } from "@/engine/fixtures/generate";
 import { J, type TargetShot } from "@/engine/types";
@@ -22,8 +21,8 @@ function accepted(shot: ExampleShot, asked: TargetShot, view: (typeof VIEWS)[num
   let n = 0;
   for (let seed = 1; seed <= SEEDS; seed++) {
     const obs = generate({
-      id: "m", label: "m", seed, fps, durationS: 2, statureM: 1.75, handedness: seed % 2 ? "right" : "left", view, played,
-      script: { ...(shot === "back_foot_defence" ? bfdScript() : ffdScript()), ball }, ...MARKED[marked],
+      id: "m", label: "m", seed, fps, durationS: 2, statureM: 1.75, handedness: seed % 2 ? "right" : "left", view,
+      script: { played, ball }, ...MARKED[marked],
     });
     if (analyze({ ...obs, target: asked }, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" }).analysis_status === "valid") n++;
   }
@@ -55,7 +54,7 @@ describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
   it("a front-foot defence is still one when leaning over the ball closes the shoulders up in the picture", () => {
     const { played, ball } = exampleShot("front_foot_defence");
     for (const handedness of ["right", "left"] as const) {
-      const obs = generate({ id: "m", label: "m", seed: 3, fps: 30, durationS: 2, statureM: 1.75, handedness, view: "side_on", played, script: { ...ffdScript(), ball }, withBat: false, withBall: false });
+      const obs = generate({ id: "m", label: "m", seed: 3, fps: 30, durationS: 2, statureM: 1.75, handedness, view: "side_on", script: { played, ball }, withBat: false, withBall: false });
       const [near, far] = handedness === "right" ? [J.left_shoulder, J.right_shoulder] : [J.right_shoulder, J.left_shoulder];
       const body = obs.body.map((b, i) => b.map((p, j) => (j === far && p && b[near] && obs.t[i]! > 750 ? ([b[near][0] + (p[0] - b[near][0]) * 0.35, p[1], p[2]] as const) : p)));
       const p = analyze({ ...obs, body }, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" });
@@ -68,7 +67,7 @@ describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
     const { played, ball } = exampleShot("front_foot_defence");
     const legs = ["knee", "ankle", "heel", "foot"] as const;
     for (const handedness of ["right", "left"] as const) for (const fps of [30, 60]) {
-      const obs = generate({ id: "m", label: "m", seed: 3, fps, durationS: 2, statureM: 1.75, handedness, view: "side_on", played, script: { ...ffdScript(), ball }, withBat: false, withBall: false });
+      const obs = generate({ id: "m", label: "m", seed: 3, fps, durationS: 2, statureM: 1.75, handedness, view: "side_on", script: { played, ball }, withBat: false, withBall: false });
       const read = (body: typeof obs.body) => {
         const p = analyze({ ...obs, body }, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" });
         const of = (id: string) => p.metrics.find((m) => m.id === id)?.value;

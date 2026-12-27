@@ -1,7 +1,7 @@
-// A real batter's own movement, the owner's, with only what coaching or a check asks for put right: the front-foot
-// defence as traced, the other shots built from it (examples.json). Nothing here is scripted by numbers, so a knee, a
-// chin or a hand never goes where nobody's does. The engine's answers are held to it (tests/real-movement.test.ts).
-// DEMO DATA: never shown as a recording, and read by no analysis.
+// The shots Aline shows as examples (the sample reports, "Try this", the landing's own reading): a real batter's own
+// movement, the owner's, with only what coaching or a check asks for put right (scripts/motion/examples.ts makes
+// examples.json from it). Nothing here is scripted by numbers, so a knee, a chin or a hand never goes where nobody's
+// does. DEMO DATA: an example, never shown as a recording, and read by no analysis.
 
 import type { Pose } from "../pose-model";
 import { GRIP, add, distance, mid, mul, rotate, sub, twoBone, unit, type V3 } from "../rig";

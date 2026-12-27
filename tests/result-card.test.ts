@@ -5,6 +5,8 @@ import { plainSummary } from "@/engine/summary";
 import { CARD, layCard, wrapped, type TypeRole } from "@/components/report/result-card";
 import { AGE_VIEWS, readingFor } from "@/lib/age-view";
 import { answerAsText, named } from "@/lib/answer-words";
+import { analyze } from "@/engine/analyze";
+import { FIXTURE_SPECS, fixture } from "@/engine/fixtures";
 import { SAMPLE_ORDER, sampleAnalysis } from "@/lib/demo";
 import { forDisplay } from "@/lib/display-text";
 
@@ -15,8 +17,12 @@ import { forDisplay } from "@/lib/display-text";
 const SIZE: Record<TypeRole, number> = { verdict: 84, said: 40, fix: 40, word: 34, small: 30 };
 const measure = (s: string, as: TypeRole) => s.length * SIZE[as] * 0.54;
 
-const results = SAMPLE_ORDER.flatMap((key) => {
-  const { obs, payload } = sampleAnalysis(key)!;
+// Every sample, and the engine's own test cases for the answers no sample gives.
+const answers = [
+  ...SAMPLE_ORDER.map((key) => ({ key, ...sampleAnalysis(key)! })),
+  ...FIXTURE_SPECS.map(({ key }) => ({ key: `${key} (test case)`, obs: fixture(key), payload: analyze(fixture(key), { analysisId: key, createdAt: "2026-01-01T00:00:00.000Z" }) })),
+];
+const results = answers.flatMap(({ key, obs, payload }) => {
   const p = forDisplay(payload);
   if (p.analysis_status !== "valid" && !positionGraded(p)) return [];
   return AGE_VIEWS.map((v) => ({ name: `${key}, ${v.label}`, sum: plainSummary(p, { mediaKind: obs.media.kind, level: readingFor(v.id, null) }) }));

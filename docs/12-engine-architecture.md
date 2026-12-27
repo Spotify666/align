@@ -339,6 +339,20 @@ How it was filmed, tried on the same defence: upright either way, hand-held, far
 60 fps, a short step (told to take a bigger one): all right. A small, heavily compressed film and a head tipped well back: can't tell.
 Not checked: real clips.
 
+## Films of the lifelike batter (2026-12-27)
+
+Six of the films drawn again with the new figure (docs/15) and uploaded to the real app: 3 right, 3 can't tell, none wrong. Confirmed: a
+left-hander's front-foot defence from the side. Not named as defences: the drive from the side and from the end. Can't tell: a front-foot
+defence from the side and from the end, a back-foot one from the side. In the side-on one contact was placed about 0.2 s before the ball, with
+the head still going forward: with nothing marked, Contact is found from the body alone, the weak spot named above. Nothing was changed
+for it: it needs labelled real clips. The other 22 films were not drawn again.
+
+## The population's hands (kept as they are)
+
+The generated population marks a wrist on the bat's handle; a tracker marks it a hand's length behind. Given a real
+hold (2026-11-20) front-foot acceptance on it fell from at least 95% to 92% and one generated defence was called another shot. That is a
+question about real footage, for labelled clips: the benchmark was not changed to suit.
+
 ## Next
 
 1. Label 20–30 real clips from at least 3 athletes (`scripts/eval/dataset/README.md`). Nothing

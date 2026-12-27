@@ -6,7 +6,7 @@
 // can also go picture by picture, read how sure each moment is, and lay an earlier shot over this
 // one. The drawing is shot-stage.ts; the playing is use-shot-player.ts.
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { plainReading } from "@/engine/plain";
 import { buildResult, type AnalysisResult } from "@/engine/result";
 import { fixOf, fixSentence } from "@/engine/summary";
@@ -24,6 +24,7 @@ import { PhaseTimeline } from "./phase-timeline";
 import { CompareNote, SceneInWords } from "./scene-words";
 import { drawnNote } from "./shot-picture";
 import { drawShot, turnedCamera } from "./shot-stage";
+import { DrawnAs } from "./use-age-view";
 import { useShotPlayer, type DrawFrame } from "./use-shot-player";
 
 /** An earlier confirmed shot from the same camera position, to compare with this one. */
@@ -99,12 +100,13 @@ export const EvidenceViewer = forwardRef<EvidenceViewerHandle, Props>(function E
   const [paint, setPaint] = useState<Paint | null | undefined>(undefined);
   const pictured = !!videoUrl || Object.keys(keyframes ?? {}).length > 0;
   const needsFigure = !videoUrl || mode !== "shot";
+  const who = useContext(DrawnAs);
   useEffect(() => {
     if (!needsFigure) return;
     let live = true;
-    void batterPainter().then((x) => live && setPaint(() => x));
+    void batterPainter(who).then((x) => live && setPaint(() => x));
     return () => void (live = false);
-  }, [needsFigure]);
+  }, [needsFigure, who]);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLElement>(null);

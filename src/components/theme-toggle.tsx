@@ -1,21 +1,14 @@
 "use client";
 
-import { useId, useSyncExternalStore } from "react";
+import { useId } from "react";
 import { DAYLIGHT_BAR } from "@/lib/theme";
+import { themeChanged, useTheme, type Theme } from "./use-theme";
 
 // Two honest choices: the dark field Aline is drawn on, and a daylight theme for reading outdoors.
 // (There was a third, "System": it never followed the phone, it was always the dark one.)
-type Mode = "dark" | "light";
-const MODES: ReadonlyArray<[Mode, string]> = [["dark", "Dark"], ["light", "Daylight"]];
-const EVENT = "align-theme";
+const MODES: ReadonlyArray<[Theme, string]> = [["dark", "Dark"], ["light", "Daylight"]];
 
-const read = (): Mode => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
-const subscribe = (cb: () => void) => {
-  window.addEventListener(EVENT, cb);
-  return () => window.removeEventListener(EVENT, cb);
-};
-
-function apply(m: Mode) {
+function apply(m: Theme) {
   document.documentElement.setAttribute("data-theme", m);
   // The browser's own bar round the page: black, as the page says, unless daylight is chosen.
   document.getElementById("bar-colour")?.remove();
@@ -25,11 +18,11 @@ function apply(m: Mode) {
   } catch {
     /* storage unavailable: choice lasts for this page only */
   }
-  window.dispatchEvent(new Event(EVENT));
+  themeChanged();
 }
 
 export function ThemeToggle() {
-  const mode = useSyncExternalStore(subscribe, read, () => "dark" as Mode);
+  const mode = useTheme();
   const name = useId();
   return (
     <fieldset className="inline-flex rounded-full border border-line-strong p-1 text-sm">

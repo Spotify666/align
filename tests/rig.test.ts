@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  GRIP, WRIST, angleDeg, armToGrip, cross, distance, dot, gripPoint, onSphere, onTwoSpheres, sub, twoBone, unit, type V3,
+  GRIP, angleDeg, cross, distance, dot, gripPoint, onSphere, onTwoSpheres, sub, twoBone, unit, type V3,
 } from "@/engine/rig";
 import { rng } from "@/engine/math";
 
@@ -15,12 +15,11 @@ const rand = (k = 1): V3 => [(R() * 2 - 1) * k, (R() * 2 - 1) * k, (R() * 2 - 1)
 describe("the rig", () => {
   it("is read by no part of the analysis", () => {
     const dir = join(__dirname, "../src/engine");
-    for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && !["rig.ts", "pose-model.ts"].includes(x))) {
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && !["rig.ts", "pose-model.ts", "hold.ts"].includes(x))) {
       const text = readFileSync(join(dir, f), "utf8");
-      expect(text, f).not.toMatch(/from "(\.\/rig|@\/engine\/rig|@\/lib\/motion[^"]*)"/);
+      expect(text, f).not.toMatch(/from "(\.\/rig|\.\/hold|@\/engine\/rig|@\/lib\/motion[^"]*)"/);
     }
-    // The generator (fixtures) uses the rig for its demonstrations' arms (`grip: "rigid"`); it is demo
-    // data, not analysis, and the analysis files above never reach the rig.
+    // The generator (fixtures) plays movements kept as poses, made with the rig: demo data, not analysis.
   });
 
   it("two bones keep their lengths for any target, reached or not", () => {
@@ -52,30 +51,6 @@ describe("the rig", () => {
       expect(dot(r.normal, first), `step ${i}`).toBeGreaterThan(0);
       prev = r.normal;
     }
-  });
-
-  it("an arm holds its grip: the hand its own length from the wrist, the wrist within its range, never a fixed angle", () => {
-    const bends = new Set<number>();
-    for (let i = 0; i < 300; i++) {
-      const shoulder: V3 = [0, 0.8, 0];
-      const grip: V3 = [0.15 + R() * 0.2, 0.45 + R() * 0.3, R() * 0.2 - 0.1];
-      const wristHint: V3 = [grip[0] - 0.05 + R() * 0.03, grip[1] + R() * 0.06, grip[2]];
-      const a = armToGrip({ shoulder, upper: 0.186, fore: 0.146, grip, wristHint, elbowHint: [0.05, 0.62, 0.05], hintWeight: R(), preferred: [0, -1, 0.2] });
-      expect(distance(shoulder, a.elbow)).toBeCloseTo(0.186, 9);
-      expect(distance(a.elbow, a.wrist)).toBeCloseTo(0.146, 9);
-      if (Math.hypot(...a.short) < 1e-9) expect(distance(a.wrist, grip)).toBeCloseTo(GRIP.hand, 9);
-      expect(a.bendDeg).toBeLessThan(WRIST.maxBendDeg);
-      bends.add(Math.round(a.bendDeg));
-    }
-    // The bend comes from the evidence: many different bends, not one.
-    expect(bends.size).toBeGreaterThan(10);
-  });
-
-  it("an arm that can't reach says by how much, and keeps every length", () => {
-    const a = armToGrip({ shoulder: [0, 0.8, 0], upper: 0.186, fore: 0.146, grip: [0.9, 0.8, 0], wristHint: null, elbowHint: null, hintWeight: 0, preferred: [0, -1, 0] });
-    expect(Math.hypot(...a.short)).toBeGreaterThan(0.4);
-    expect(distance([0, 0.8, 0], a.elbow)).toBeCloseTo(0.186, 9);
-    expect(distance(a.elbow, a.wrist)).toBeCloseTo(0.146, 9);
   });
 
   it("the top hand's grip is above the bottom hand's on the handle", () => {

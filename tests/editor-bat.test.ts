@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { HAND_SIZE, poseStrain } from "@/engine/hold";
 import { ARM_GIVE, MOMENTS, dragHandle, heldNaturally, placeBat, type Handle, type Pose, type V3 } from "@/engine/pose-model";
-import { GRIP, add, angleDeg, armStrain, cross, distance, dot, gripPoint, mul, sub, unit } from "@/engine/rig";
-import { starterPose, withStarterBat } from "@/lib/pose-models";
+import { add, angleDeg, cross, distance, dot, gripPoint, mul, rotate, sub, unit } from "@/engine/rig";
+import { starterPose, withStarterBat } from "@/lib/pose-starters";
 
-// The shot-model editor's bat (2026-11-20): its toe dragged right round in each view, and each hand
-// dragged out past the arm's reach, a step at a time as a finger drags. Held to: every bone one
-// length, both hands on their grips, the forearms never crossed (the top hand's wrist above the
-// bottom one's), no elbow flipping over or jumping, wrists and forearms never turned further than an
-// arm turns (2026-12-22), and the blade never through a leg (an edit that would do any of these is
-// refused: the last pose the batter can hold stays).
+// The shot-model editor's bat (2026-11-20): its toe dragged right round in each view, and each hand dragged out past
+// the arm's reach, a step at a time as a finger drags. Held to: every bone one length, both hands on their grips,
+// wrists and forearms never turned further than an arm turns (2026-12-22), and the blade never through a leg (an
+// edit that would do any of these is refused: the last pose the batter can hold stays). Within 30 degrees of where the
+// drag began no elbow jumps or flips over; a bat taken much further round has to be held another way, and there the
+// arms may change over.
 
 const SHOTS = ["front_foot_defence", "back_foot_defence"] as const;
 const PLANES: Record<string, (r: number) => V3> = {
@@ -17,21 +18,21 @@ const PLANES: Record<string, (r: number) => V3> = {
   "3D": (r) => unit([Math.sin(r) * 0.7, -Math.cos(r), Math.sin(r) * 0.7 * Math.cos(r * 2)])!,
 };
 
-function check(p: Pose, lengths: number[], prev: Record<string, V3 | null>, last: Pose | null = null): { flips: number } {
+const AXES: Record<string, V3> = { side: [0, 0, 1], front: [1, 0, 0], "3D": [Math.SQRT1_2, 0, Math.SQRT1_2] };
+
+function check(p: Pose, lengths: number[], prev: Record<string, V3 | null>, last: Pose | null = null, near = true): { flips: number } {
   const L = (["front", "back"] as const).flatMap((s) => [distance(p[`${s}_shoulder`], p[`${s}_elbow`]), distance(p[`${s}_elbow`], p[`${s}_wrist`])]);
   L.forEach((l, i) => expect(l).toBeCloseTo(lengths[i]!, 9));
   const dir = unit(sub(p.bat_toe!, p.bat_handle!))!;
   let flips = 0;
-  // How far the bat itself swung in this step: after a refused stretch it is taken up afresh.
-  const swung = last ? angleDeg(sub(last.bat_toe!, last.bat_handle!), dir) : 0;
   for (const s of ["front", "back"] as const) {
-    if (last && swung < 30) for (const k of ["elbow", "wrist"] as const) expect(distance(p[`${s}_${k}`], last[`${s}_${k}`]), `${s} ${k} jumped`).toBeLessThan(0.06);
+    if (last && near) for (const k of ["elbow", "wrist"] as const) expect(distance(p[`${s}_${k}`], last[`${s}_${k}`]), `${s} ${k} jumped`).toBeLessThan(0.06);
     const g = gripPoint(p.bat_handle!, dir, s);
-    expect(distance(p[`${s}_wrist`], g)).toBeCloseTo(GRIP.hand, 6);
-    expect(armStrain({ shoulder: p[`${s}_shoulder`], elbow: p[`${s}_elbow`], wrist: p[`${s}_wrist`], grip: g, dir, side: s })).toBeLessThanOrEqual(ARM_GIVE);
+    expect(distance(p[`${s}_wrist`], g)).toBeCloseTo(HAND_SIZE, 6);
+    expect(poseStrain(p)![s]).toBeLessThanOrEqual(ARM_GIVE);
     const bend = angleDeg(sub(p[`${s}_elbow`], p[`${s}_shoulder`]), sub(p[`${s}_wrist`], p[`${s}_elbow`]));
     const n = bend > 15 && bend < 165 ? unit(cross(sub(p[`${s}_wrist`], p[`${s}_shoulder`]), sub(p[`${s}_elbow`], p[`${s}_shoulder`]))) : null;
-    if (n && prev[s] && swung < 30 && dot(n, prev[s]!) < 0) flips++;
+    if (n && prev[s] && near && dot(n, prev[s]!) < 0) flips++;
     prev[s] = n;
   }
   expect(heldNaturally(p)).toBe(true);
@@ -46,13 +47,23 @@ describe("the editor's bat", () => {
         it(`${shot}, ${m.id}: the toe dragged right round from ${plane} keeps the hands on the bat as a batter's are`, () => {
           let p = withStarterBat(starterPose(shot, m.id), shot, m.id);
           expect(heldNaturally(p)).toBe(true);
+          const began = p; // as the page drags: from where the finger went down, following on from what it shows
           const lengths = lengthsOf(p);
           const prev: Record<string, V3 | null> = { front: null, back: null };
           let flips = 0;
           for (let a = 0; a <= 360; a += 3) {
             const last = p;
-            p = dragHandle(p, "bat_toe", add(p.bat_handle!, mul(at((a * Math.PI) / 180), 0.43)));
-            flips += check(p, lengths, prev, last).flips;
+            p = dragHandle(began, "bat_toe", add(began.bat_handle!, mul(at((a * Math.PI) / 180), 0.43)), last);
+            check(p, lengths, prev, last, false);
+          }
+          for (const way of [1, -1]) {
+            p = began;
+            for (const s of ["front", "back"]) prev[s] = null;
+            for (let a = 2; a <= 30; a += 2) {
+              const last = p;
+              p = dragHandle(began, "bat_toe", add(began.bat_handle!, rotate(sub(began.bat_toe!, began.bat_handle!), AXES[plane]!, (a * way * Math.PI) / 180)), last);
+              flips += check(p, lengths, prev, last).flips;
+            }
           }
           expect(flips).toBe(0);
         });
@@ -64,10 +75,11 @@ describe("the editor's bat", () => {
           let p = withStarterBat(starterPose(shot, "contact"), shot, "contact");
           const lengths = lengthsOf(p);
           const prev: Record<string, V3 | null> = { front: null, back: null };
+          const began = p;
           const start = p[hand];
           let flips = 0;
           for (let k = 1; k <= 40; k++) {
-            p = dragHandle(p, hand as Handle, add(start, mul(way, 0.02 * k)));
+            p = dragHandle(began, hand as Handle, add(start, mul(way, 0.02 * k)), p);
             flips += check(p, lengths, prev).flips;
           }
           expect(flips).toBe(0);

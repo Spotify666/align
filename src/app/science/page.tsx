@@ -5,16 +5,16 @@ import { Fold } from "@/components/common/fold";
 import { OpenOnHash } from "@/components/common/open-on-hash";
 import { BFD_SOURCES } from "@/components/guide/back-foot-guide";
 import { LineFigure } from "@/components/science/line-figure";
-import { analyze } from "@/engine/analyze";
 import { availability, SETUPS } from "@/engine/availability";
 import { BFD_METRICS, BFD_METRIC_VERSION } from "@/engine/backfoot-defs";
 import { PROTOTYPES, SHOT_DISPLAY } from "@/engine/classify";
 import { DRILL_LIBRARY_VERSION } from "@/engine/coaching";
-import { FIXTURE_SPECS, fixture } from "@/engine/fixtures";
+import { FIXTURE_SPECS } from "@/engine/fixtures";
 import { MODEL_ROUTES } from "@/engine/llm/eval";
 import { PROVISIONAL_MEASURES } from "@/engine/provisional";
 import { CLASSIFIER_VERSION, ENGINE_VERSION, INDEX_WEIGHTS_VERSION, METRICS, METRIC_VERSION, POSE_MODEL, REGISTRY_HASH, THRESHOLDS, type MetricDefinition } from "@/engine/registry";
 import { friendlyRange } from "@/engine/summary";
+import { sampleInSpace } from "@/lib/demo";
 import { heroData } from "@/lib/hero-geometry";
 import { GROUP, MEANS } from "@/lib/measure-words";
 import { SHOT_NAME } from "@/lib/shot-words";
@@ -44,8 +44,7 @@ const REFERENCES: Array<[string, string]> = [
 ];
 
 export default function SciencePage() {
-  const track = fixture("session3d");
-  const result = analyze(track, { analysisId: "science", createdAt: "2026-01-01T00:00:00.000Z" });
+  const { obs: track, payload: result } = sampleInSpace();
   const contact = result.events.find((e) => e.type === "contact")?.frame ?? Math.round(track.body.length / 2);
   const line = result.line ? heroData(track, contact, result.line.bands) : null;
   const compare = ["front_foot_defence", "back_foot_defence", "front_foot_drive", "pull"] as const;
@@ -178,14 +177,13 @@ export default function SciencePage() {
             </div>
             <ul className="mt-5 divide-y divide-line border-y border-line">
               {FIXTURE_SPECS.map((f) => (
-                <li key={f.key}>
-                  <Link href={`/sample/${f.key}`} prefetch={false} className="block py-3 hover:bg-tint">
-                    <span className="block font-medium">{f.title}</span>
-                    <span className="block text-sm text-fg-subtle">{f.expectation}</span>
-                  </Link>
+                <li key={f.key} className="py-3">
+                  <span className="block font-medium">{f.title}</span>
+                  <span className="block text-sm text-fg-subtle">{f.expectation}</span>
                 </li>
               ))}
             </ul>
+            <Link href="/sample" className="btn btn-ghost mt-5">See sample results</Link>
           </Fold>
 
           <Fold as="h3" id="llm" title="The written report" hint="It explains the evidence, and never measures">

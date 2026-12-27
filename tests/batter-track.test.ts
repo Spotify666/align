@@ -2,7 +2,8 @@
 // the tracker had it, from every camera position and for both hands), to the generator's truth in
 // depth, and to what smoothing for the eye may and may not do.
 import { describe, expect, it } from "vitest";
-import { FIXTURE_SPECS, bfdScript, ffdScript } from "@/engine/fixtures";
+import { FIXTURE_SPECS } from "@/engine/fixtures";
+import { exampleShot } from "@/engine/fixtures/examples";
 import { generate } from "@/engine/fixtures/generate";
 import { GRIP, distance, gripPoint, sub, type V3 } from "@/engine/rig";
 import { semanticToJoint, type SemanticJoint } from "@/engine/scene";
@@ -12,14 +13,14 @@ import { toScreen } from "@/lib/motion/view";
 import { BONES } from "@/engine/pose-model";
 
 const base = { statureM: 1.75, durationS: 2, fps: 60, seed: 5, include3d: true } as const;
-const clip = (o: Partial<Parameters<typeof generate>[0]>): CaptureObservation => generate({ ...base, id: "t", label: "t", handedness: "right", script: ffdScript({ hold: true }), ...o } as Parameters<typeof generate>[0]);
+const clip = (o: Partial<Parameters<typeof generate>[0]>): CaptureObservation => generate({ ...base, id: "t", label: "t", handedness: "right", script: exampleShot("front_foot_defence"), ...o } as Parameters<typeof generate>[0]);
 const FILMED = [
   ["side-on", {}],
   ["side-on, left-handed", { handedness: "left" }],
   ["from the bowler's end", { view: "front_on" }],
   ["from the bowler's end, left-handed", { view: "front_on", handedness: "left" }],
   ["from behind", { view: "behind" }],
-  ["back foot, side-on", { script: bfdScript({ backStep: 0.2 }) }],
+  ["back foot, side-on", { script: exampleShot("back_foot_defence") }],
 ] as Array<[string, Partial<Parameters<typeof generate>[0]>]>;
 const PARTS: SemanticJoint[] = ["head", "front_shoulder", "back_shoulder", "front_hip", "back_hip", "front_knee", "back_knee", "front_ankle", "back_ankle", "front_foot", "back_heel"];
 const v3 = (f: (k: 0 | 1 | 2) => number): V3 => [f(0), f(1), f(2)];
@@ -44,9 +45,11 @@ describe("the batter as a whole person", () => {
         }
       });
       expect(off.length).toBeGreaterThan(500);
-      // Within the tracker's own trembling: under 1% of the batter's height, and never far.
-      expect(median(off)).toBeLessThan(0.01);
-      expect(Math.max(...off)).toBeLessThan(0.08);
+      // He has a person's own bones, not the tracker's points joined up, and stands on the ground, which a lens at
+      // the end of the pitch doesn't show (lib/batter-stand.ts): from the side within 2% of his height, from an end 3%.
+      const along = "view" in o;
+      expect(median(off)).toBeLessThan(along ? 0.03 : 0.02);
+      expect(Math.max(...off)).toBeLessThan(along ? 0.11 : 0.08);
     }
   });
 
@@ -63,7 +66,7 @@ describe("the batter as a whole person", () => {
     const mine = v3((k) => (p.front_hip[k] + p.back_hip[k]) / 2);
     for (const part of PARTS) {
       const q = truth(part);
-      expect(distance(sub(p[part], mine), [(q[0] - hips[0]) / 1.75, (q[1] - hips[1]) / 1.75, (q[2] - hips[2]) / 1.75])).toBeLessThan(0.06);
+      expect(distance(sub(p[part], mine), [(q[0] - hips[0]) / 1.75, (q[1] - hips[1]) / 1.75, (q[2] - hips[2]) / 1.75]), part).toBeLessThan(o.view === "behind" ? 0.07 : 0.06); // behind, the near foot is the back one, and the lens makes the most of it
     }
     // The front foot is nearer the bowler, whichever hand and wherever the camera stood.
     expect(p.front_foot[0]).toBeGreaterThan(p.back_foot[0]);

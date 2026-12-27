@@ -4,8 +4,8 @@
 // It exists to exercise every engine path, not to stand in for real athletes.
 
 import { clamp, gaussian, rng } from "../math";
-import { GRIP, armToGrip } from "../rig";
 import type { Pose } from "../pose-model";
+import { GRIP } from "../rig";
 import type { SemanticJoint } from "../scene";
 import { JOINTS, type CameraPoint, type CaptureObservation, type ImgPoint, type Joint, type TrackSource, type WorldPoint } from "../types";
 
@@ -22,41 +22,8 @@ const unit = (a: V3): V3 => {
   return [a[0] / n, a[1] / n, a[2] / n];
 };
 
-/**
- * Shape-preserving cubic (PCHIP, Fritsch–Butland): eases into and out of every key and never
- * overshoots it, so a held position stays held and a movement starts and stops the way a
- * person's does. Demonstration scripts use it (`smooth: "pchip"`).
- */
-function pchip(keys: Key<number>, t: number): number {
-  if (t <= keys[0]![0]) return keys[0]![1];
-  const last = keys[keys.length - 1]!;
-  if (t >= last[0]) return last[1];
-  let i = 0;
-  while (keys[i + 1]![0] < t) i++;
-  const h = (k: number) => keys[k + 1]![0] - keys[k]![0];
-  const d = (k: number) => (keys[k + 1]![1] - keys[k]![1]) / h(k);
-  // Tangent at key k: zero at the ends and at turning points, else a weighted harmonic mean.
-  const m = (k: number) => {
-    if (k <= 0 || k >= keys.length - 1) return 0;
-    const d0 = d(k - 1);
-    const d1 = d(k);
-    if (d0 * d1 <= 0) return 0;
-    const w1 = 2 * h(k) + h(k - 1);
-    const w2 = h(k) + 2 * h(k - 1);
-    return (w1 + w2) / (w1 / d0 + w2 / d1);
-  };
-  const [t0, p0] = keys[i]!;
-  const p1 = keys[i + 1]![1];
-  const hh = h(i);
-  const s = (t - t0) / hh;
-  const s2 = s * s;
-  const s3 = s2 * s;
-  return (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * hh * m(i) + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * hh * m(i + 1);
-}
-
-/** Non-uniform Catmull–Rom (cubic Hermite with finite-difference tangents); PCHIP when `smooth`. */
-function interp(keys: Key<number>, t: number, smooth = false): number {
-  if (smooth) return pchip(keys, t);
+/** Non-uniform Catmull–Rom (cubic Hermite with finite-difference tangents). */
+function interp(keys: Key<number>, t: number): number {
   if (t <= keys[0]![0]) return keys[0]![1];
   const last = keys[keys.length - 1]!;
   if (t >= last[0]) return last[1];
@@ -79,8 +46,8 @@ function interp(keys: Key<number>, t: number, smooth = false): number {
   return (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * m0 + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * m1;
 }
 
-function interpV(keys: Key<V3>, t: number, smooth = false): V3 {
-  return [0, 1, 2].map((k) => interp(keys.map(([tt, v]) => [tt, v[k]!] as [number, number]), t, smooth)) as unknown as V3;
+function interpV(keys: Key<V3>, t: number): V3 {
+  return [0, 1, 2].map((k) => interp(keys.map(([tt, v]) => [tt, v[k]!] as [number, number]), t)) as unknown as V3;
 }
 
 /** Two-bone IK: joint position between root and end, bending toward `pole`. */
@@ -105,7 +72,8 @@ export interface BallScript {
   visible: boolean;
 }
 
-export interface ShotScript {
+/** Where a scripted body goes, key by key: the engine's own validation movements. Nothing shown to anyone is drawn from one. */
+export interface ScriptedShot {
   frontAnkle: Key<V3>;
   backAnkle: Key<V3>;
   hipC: Key<V3>;
@@ -114,42 +82,25 @@ export interface ShotScript {
   shoulderYaw: Key<number>; // degrees, chest opening
   hipYaw: Key<number>;
   headFwd: Key<number>; // metres, extra head offset toward bowler
-  /** Hands keyframes; the contact keyframe is overridden to put the sweet spot on the ball. */
+  /**
+   * Hands keyframes; the contact keyframe is overridden to put the sweet spot on the ball. The wrist marks sit on
+   * the handle line and each elbow is fitted afterwards, so an arm folds or stretches wherever the hands are out of its reach.
+   */
   hands: Key<V3>;
   batDir: Key<V3>;
   backKneeDrop?: Key<number>;
-  /** Back heel lifting off the ground as the weight goes forward (metres), the foot pivoting on its toes. Demonstrations only. */
+  /** Back heel lifting off the ground as the weight goes forward (metres), the foot pivoting on its toes. */
   backHeelLift?: Key<number>;
-  /**
-   * Which way each elbow bends (a direction it is pulled toward; metres, as positions), for
-   * the top-hand (front) and bottom-hand (back) arm. Demonstrations only; otherwise both bend
-   * down and out.
-   */
-  frontElbowPole?: Key<V3>;
-  backElbowPole?: Key<V3>;
-  /** "pchip": shape-preserving interpolation between keys (demonstrations); otherwise Catmull–Rom. */
-  smooth?: "pchip";
-  /**
-   * "rigid": the hands hold one rigid bat as a batter does (2026-11-20). Two grip points on the
-   * handle (the top hand's at the handle mark, the bottom hand's the rig's spacing below it), each
-   * wrist a hand's length behind its grip, and each arm of fixed length reaching it with an elbow
-   * that keeps its bend direction from frame to frame (src/engine/rig.ts, the rig every figure
-   * uses). Without it (older scripts) the wrist marks sit on the handle line and each elbow is fitted
-   * afterwards, so an arm folds or stretches wherever the scripted hands are out of its reach.
-   */
-  grip?: "rigid";
   ball: BallScript;
 }
-
 /** A person's own movement (examples.ts): every joint by role and the bat at a time, in body heights on the pitch's axes. */
 export interface PlayedShot {
   played: (t: number) => Pose;
   ball: BallScript;
 }
+export type ShotScript = ScriptedShot | PlayedShot;
 
 export interface GenerateOptions {
-  /** Plays this movement instead of the script's own; the script gives only the ball. */
-  played?: PlayedShot["played"];
   id: string;
   label: string;
   seed: number;
@@ -187,8 +138,6 @@ export interface GenerateOptions {
 const CAMERA = { depth: 7.2, centreF: 2.9, height: 1.0, viewWidthM: 8.4 };
 const ASPECT = 16 / 9;
 const BAT_LEN = 0.86;
-/** How far a shoulder may come forward on the chest toward a grip just out of reach (m): about a third of a shoulder girdle's travel. */
-const PROTRACT = 0.05;
 const SWEET = 0.7;
 const G = 9.81;
 
@@ -287,14 +236,95 @@ function ballAt(b: BallScript, t: number, contactT: number, contactP: V3): V3 | 
   return [p0[0] + v[0] * tt, Math.max(0.036, p0[1] + v[1] * tt - 0.5 * G * tt * tt), p0[2] + v[2] * tt];
 }
 
+/** Every joint and the bat at a time (metres from the batter's stumps): the top hand's grip on the handle, and which way the bat points. */
+type Movement = (t: number) => { world: Record<Joint, V3>; hd: V3; bd: V3 };
+
 /** Whose joint each one is as generated, a right-hander's: the front side is their left. */
 const PLAYED = Object.fromEntries(JOINTS.map((j) => [j, j === "nose" ? "head" : j.replace("left_", "front_").replace("right_", "back_")])) as Record<Joint, SemanticJoint>;
-/** Every joint and the bat of a played movement (metres): the top hand's grip on the handle, and which way the bat points. */
-function playedAt(played: PlayedShot["played"], t: number, H: number): { world: Record<Joint, V3>; hd: V3; bd: V3 } {
-  const p = played(t);
-  const [h, toe] = [[...p.bat_handle!] as V3, [...p.bat_toe!] as V3];
-  const bd = unit(sub(toe, h));
-  return { world: Object.fromEntries(JOINTS.map((j) => [j, mul([...p[PLAYED[j]]] as V3, H)])) as Record<Joint, V3>, hd: mul(sub(h, mul(bd, GRIP.top)), H), bd };
+function playedMovement(s: PlayedShot, H: number): Movement {
+  return (t) => {
+    const p = s.played(t);
+    const [h, toe] = [[...p.bat_handle!] as V3, [...p.bat_toe!] as V3];
+    const bd = unit(sub(toe, h));
+    return { world: Object.fromEntries(JOINTS.map((j) => [j, mul([...p[PLAYED[j]]] as V3, H)])) as Record<Joint, V3>, hd: mul(sub(h, mul(bd, GRIP.top)), H), bd };
+  };
+}
+
+function scriptedMovement(s: ScriptedShot, H: number, { contactT, rawContactT, contactP }: { contactT: number; rawContactT: number; contactP: V3 }): Movement {
+  // Re-time the designated contact keyframe (nearest to ball arrival) to the snapped
+  // contact time, and move the hands so the bat's sweet spot meets the ball there.
+  const retime = <T,>(keys: Key<T>, value?: (v: T) => T): Key<T> => {
+    let best = -1;
+    for (let k = 0; k < keys.length; k++) {
+      if (Math.abs(keys[k]![0] - rawContactT) < 0.1 && (best < 0 || Math.abs(keys[k]![0] - rawContactT) < Math.abs(keys[best]![0] - rawContactT))) best = k;
+    }
+    if (best < 0) return [...keys, [contactT, value ? value(keys[keys.length - 1]![1]) : keys[keys.length - 1]![1]] as [number, T]].sort((a, b) => a[0] - b[0]);
+    return keys.map(([t, v], k) => (k === best ? [contactT, value ? value(v) : v] : [t, v]));
+  };
+  const batDir = retime(s.batDir);
+  const dirAtContact = unit(interpV(batDir, contactT));
+  const handsAtContact = sub(contactP, mul(dirAtContact, BAT_LEN * SWEET));
+  const hands = retime(s.hands, () => handsAtContact);
+  const seg = { thigh: 0.245 * H, shank: 0.246 * H, trunk: 0.288 * H, upperArm: 0.186 * H, forearm: 0.146 * H, shoulderW: 0.23 * H, hipW: 0.17 * H };
+
+  return (t) => {
+    const fa = interpV(s.frontAnkle, t);
+    const lift = s.backHeelLift ? interp(s.backHeelLift, t) : 0;
+    // Pivoting on the toes: the ankle rises most of the heel's lift and comes forward a little.
+    const ba0 = interpV(s.backAnkle, t);
+    const ba: V3 = lift ? [ba0[0] + lift * 0.3, ba0[1] + lift * 0.75, ba0[2]] : ba0;
+    const hip = interpV(s.hipC, t);
+    const lean = (interp(s.lean, t) * Math.PI) / 180;
+    const side = (interp(s.sideLean, t) * Math.PI) / 180;
+    const yaw = (interp(s.shoulderYaw, t) * Math.PI) / 180;
+    const hyaw = (interp(s.hipYaw, t) * Math.PI) / 180;
+    const trunkDir = unit([Math.sin(lean), Math.cos(lean) * Math.cos(side), Math.sin(side)]);
+    const shC = add(hip, mul(trunkDir, seg.trunk));
+    const shAxis: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    const hipAxis: V3 = [Math.cos(hyaw), 0, -Math.sin(hyaw)];
+    const fSh = add(shC, mul(shAxis, seg.shoulderW / 2));
+    const bSh = sub(shC, mul(shAxis, seg.shoulderW / 2));
+    const fHip = add(hip, mul(hipAxis, seg.hipW / 2));
+    const bHip = sub(hip, mul(hipAxis, seg.hipW / 2));
+    const headC = add(add(shC, mul(trunkDir, 0.17 * H)), [interp(s.headFwd, t), 0, 0]);
+    const nose = add(headC, [0.09, -0.02, 0.02]);
+
+    const kneeDrop = s.backKneeDrop ? interp(s.backKneeDrop, t) : 0;
+    const fKnee = ik(fHip, fa, seg.thigh, seg.shank, [1, 0, -0.1]);
+    let bKnee = ik(bHip, ba, seg.thigh, seg.shank, [1, 0, 0.3]);
+    if (kneeDrop) bKnee = [bKnee[0] + kneeDrop * 0.4, Math.max(0.05, bKnee[1] - kneeDrop), bKnee[2]];
+
+    const hd = interpV(hands, t);
+    const bd = unit(interpV(batDir, t));
+    const fWrist = hd;
+    const bWrist = add(hd, mul(bd, 0.09));
+    const fElbow = ik(fSh, fWrist, seg.upperArm, seg.forearm, [0.2, -1, 0.6]);
+    const bElbow = ik(bSh, bWrist, seg.upperArm, seg.forearm, [-0.3, -1, 0.5]);
+
+    const heel = (a: V3): V3 => [a[0] - 0.05, Math.max(0.02, a[1] - 0.05), a[2]];
+    const foot = (a: V3, dir: V3): V3 => [a[0] + dir[0] * 0.15, Math.max(0.02, a[1] - 0.06), a[2] + dir[2] * 0.15];
+
+    const world: Record<Joint, V3> = {
+      nose,
+      left_shoulder: fSh,
+      right_shoulder: bSh,
+      left_elbow: fElbow,
+      right_elbow: bElbow,
+      left_wrist: fWrist,
+      right_wrist: bWrist,
+      left_hip: fHip,
+      right_hip: bHip,
+      left_knee: fKnee,
+      right_knee: bKnee,
+      left_ankle: fa,
+      right_ankle: ba,
+      left_heel: heel(fa),
+      right_heel: lift ? [ba[0] - 0.05, ba[1] - 0.05 + lift * 0.25, ba[2]] : heel(ba),
+      left_foot: foot(fa, [0.9, 0, 0.4]),
+      right_foot: lift ? [ba[0] + 0.03, 0.02, ba[2] + 0.147] : foot(ba, [0.2, 0, 0.98]),
+    };
+    return { world, hd, bd };
+  };
 }
 
 export function generate(opts: GenerateOptions): CaptureObservation {
@@ -313,32 +343,6 @@ export function generate(opts: GenerateOptions): CaptureObservation {
   const rawContactT = tb + (s.ball.bounceF - s.ball.contactF) / postSpeed;
   const contactT = Math.round(rawContactT * fps) / fps;
   const contactP: V3 = [s.ball.contactF, s.ball.contactU, s.ball.lateral * 0.5];
-
-  // Re-time the designated contact keyframe (nearest to ball arrival) to the snapped
-  // contact time, and move the hands so the bat's sweet spot meets the ball there.
-  const retime = <T,>(keys: Key<T>, value?: (v: T) => T): Key<T> => {
-    let best = -1;
-    for (let k = 0; k < keys.length; k++) {
-      if (Math.abs(keys[k]![0] - rawContactT) < 0.1 && (best < 0 || Math.abs(keys[k]![0] - rawContactT) < Math.abs(keys[best]![0] - rawContactT))) best = k;
-    }
-    if (best < 0) return [...keys, [contactT, value ? value(keys[keys.length - 1]![1]) : keys[keys.length - 1]![1]] as [number, T]].sort((a, b) => a[0] - b[0]);
-    return keys.map(([t, v], k) => (k === best ? [contactT, value ? value(v) : v] : [t, v]));
-  };
-  const sm = s.smooth === "pchip";
-  const batDir = retime(s.batDir);
-  const dirAtContact = unit(interpV(batDir, contactT, sm));
-  const handsAtContact = sub(contactP, mul(dirAtContact, BAT_LEN * SWEET));
-  const retimed = retime(s.hands, () => handsAtContact);
-  // Demonstrations: keys after contact keep their offset from the contact key (the hands give
-  // a little and hold), wherever the bat actually met the ball.
-  const ci = retimed.findIndex(([t]) => t === contactT);
-  const was = ci >= 0 ? s.hands[ci]?.[1] : undefined;
-  const hands: Key<V3> =
-    sm && was && ci < s.hands.length
-      ? retimed.map(([t, v], k) => (k > ci ? [t, add(v, sub(handsAtContact, was))] : [t, v]))
-      : retimed;
-
-  const seg = { thigh: 0.245 * H, shank: 0.246 * H, trunk: 0.288 * H, upperArm: 0.186 * H, forearm: 0.146 * H, shoulderW: 0.23 * H, hipW: 0.17 * H };
 
   const times = opts.photoAtContact ? [contactT] : Array.from({ length: n }, (_, i) => i / fps);
   const body: ImgPoint[][] = [];
@@ -359,94 +363,12 @@ export function generate(opts: GenerateOptions): CaptureObservation {
     return [p[0] + (gaussian(R) * sd) / aspect, p[1] + gaussian(R) * sd, c];
   };
 
-  // The rigid grip's state from frame to frame: each elbow's bend plane, kept on its side.
-  const armNormals: { front: V3 | null; back: V3 | null } = { front: null, back: null };
+  const moment = "played" in s ? playedMovement(s, H) : scriptedMovement(s, H, { contactT, rawContactT, contactP });
   // The ball meets the middle of the blade, wherever a played bat turned out to be.
-  const met = opts.played ? playedAt(opts.played, contactT, H) : null;
+  const met = "played" in s ? moment(contactT) : null;
   const metAt: V3 = met ? add(met.hd, mul(met.bd, BAT_LEN * SWEET)) : contactP;
   for (const t of times) {
-    const fa = interpV(s.frontAnkle, t, sm);
-    const lift = s.backHeelLift ? interp(s.backHeelLift, t, sm) : 0;
-    // Pivoting on the toes: the ankle rises most of the heel's lift and comes forward a little.
-    const ba0 = interpV(s.backAnkle, t, sm);
-    const ba: V3 = lift ? [ba0[0] + lift * 0.3, ba0[1] + lift * 0.75, ba0[2]] : ba0;
-    const hip = interpV(s.hipC, t, sm);
-    const lean = (interp(s.lean, t, sm) * Math.PI) / 180;
-    const side = (interp(s.sideLean, t, sm) * Math.PI) / 180;
-    const yaw = (interp(s.shoulderYaw, t, sm) * Math.PI) / 180;
-    const hyaw = (interp(s.hipYaw, t, sm) * Math.PI) / 180;
-    const trunkDir = unit([Math.sin(lean), Math.cos(lean) * Math.cos(side), Math.sin(side)]);
-    const shC = add(hip, mul(trunkDir, seg.trunk));
-    const shAxis: V3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
-    const hipAxis: V3 = [Math.cos(hyaw), 0, -Math.sin(hyaw)];
-    let fSh = add(shC, mul(shAxis, seg.shoulderW / 2));
-    let bSh = sub(shC, mul(shAxis, seg.shoulderW / 2));
-    const fHip = add(hip, mul(hipAxis, seg.hipW / 2));
-    const bHip = sub(hip, mul(hipAxis, seg.hipW / 2));
-    const headC = add(add(shC, mul(trunkDir, 0.17 * H)), [interp(s.headFwd, t, sm), 0, 0]);
-    const nose = add(headC, [0.09, -0.02, 0.02]);
-
-    const kneeDrop = s.backKneeDrop ? interp(s.backKneeDrop, t, sm) : 0;
-    const fKnee = ik(fHip, fa, seg.thigh, seg.shank, [1, 0, -0.1]);
-    let bKnee = ik(bHip, ba, seg.thigh, seg.shank, [1, 0, 0.3]);
-    if (kneeDrop) bKnee = [bKnee[0] + kneeDrop * 0.4, Math.max(0.05, bKnee[1] - kneeDrop), bKnee[2]];
-
-    let hd = interpV(hands, t, sm);
-    let bd = unit(interpV(batDir, t, sm));
-    const fPole: V3 = s.frontElbowPole ? interpV(s.frontElbowPole, t, sm) : [0.2, -1, 0.6];
-    const bPole: V3 = s.backElbowPole ? interpV(s.backElbowPole, t, sm) : [-0.3, -1, 0.5];
-    let fWrist: V3, bWrist: V3, fElbow: V3, bElbow: V3;
-    if (s.grip === "rigid") {
-      // Both hands on one rigid bat: the rig's arm solve, in body heights, its elbows kept on their side.
-      const k = 1 / H;
-      const arm = (sh: V3, grip: V3, pole: V3, prev: V3 | null) =>
-        armToGrip({ shoulder: mul(sh, k), upper: seg.upperArm * k, fore: seg.forearm * k, grip: mul(grip, k), wristHint: null, elbowHint: null, hintWeight: 0, preferred: pole, prevNormal: prev });
-      // A grip just beyond the arm's reach brings the shoulder forward on the chest (the shoulder
-      // girdle protracts) by at most PROTRACT; the hands never let go and no bone stretches.
-      const reachFrom = (sh: V3, grip: V3): V3 => {
-        const toGrip = sub(grip, sh);
-        const over = norm(toGrip) - (seg.upperArm + seg.forearm + GRIP.hand * H) * 0.999;
-        return over > 0 ? add(sh, mul(unit(toGrip), Math.min(over, PROTRACT))) : sh;
-      };
-      const rearGrip = add(hd, mul(bd, (GRIP.top + GRIP.bottom) * H));
-      [fSh, bSh] = [reachFrom(fSh, hd), reachFrom(bSh, rearGrip)];
-      const lead = arm(fSh, hd, fPole, armNormals.front);
-      const rear = arm(bSh, rearGrip, bPole, armNormals.back);
-      armNormals.front = [...lead.normal];
-      armNormals.back = [...rear.normal];
-      [fWrist, fElbow, bWrist, bElbow] = [mul([...lead.wrist], H), mul([...lead.elbow], H), mul([...rear.wrist], H), mul([...rear.elbow], H)];
-    } else {
-      fWrist = hd;
-      bWrist = add(hd, mul(bd, 0.09));
-      fElbow = ik(fSh, fWrist, seg.upperArm, seg.forearm, fPole);
-      bElbow = ik(bSh, bWrist, seg.upperArm, seg.forearm, bPole);
-    }
-
-    const heel = (a: V3): V3 => [a[0] - 0.05, Math.max(0.02, a[1] - 0.05), a[2]];
-    const foot = (a: V3, dir: V3): V3 => [a[0] + dir[0] * 0.15, Math.max(0.02, a[1] - 0.06), a[2] + dir[2] * 0.15];
-
-    let world: Record<Joint, V3> = {
-      nose,
-      left_shoulder: fSh,
-      right_shoulder: bSh,
-      left_elbow: fElbow,
-      right_elbow: bElbow,
-      left_wrist: fWrist,
-      right_wrist: bWrist,
-      left_hip: fHip,
-      right_hip: bHip,
-      left_knee: fKnee,
-      right_knee: bKnee,
-      left_ankle: fa,
-      right_ankle: ba,
-      left_heel: heel(fa),
-      right_heel: lift ? [ba[0] - 0.05, ba[1] - 0.05 + lift * 0.25, ba[2]] : heel(ba),
-      left_foot: foot(fa, [0.9, 0, 0.4]),
-      right_foot: lift ? [ba[0] + 0.03, 0.02, ba[2] + 0.147] : foot(ba, [0.2, 0, 0.98]),
-    };
-
-    if (opts.played) ({ world, hd, bd } = playedAt(opts.played, t, H));
-
+    const { world, hd, bd } = moment(t);
     opts.onFrame?.(t, world, { handle: hd, toe: add(hd, mul(bd, BAT_LEN)) }, ballAt(s.ball, t, contactT, metAt), contactT);
     const occluded = (j: Joint) =>
       !!opts.occlusion && t >= opts.occlusion.fromT && t <= opts.occlusion.toT && opts.occlusion.joints.includes(j);

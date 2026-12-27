@@ -82,12 +82,14 @@ export interface CardOf {
   filmed?: string;
   obs: CaptureObservation;
   age: AgeView;
+  /** Whose body the batter is drawn with. */
+  who: AgeView;
   verdict: string;
   lines: AnswerLine[];
 }
 
 /** The finished picture, as a PNG. Throws when this device can't make one. */
-export async function resultCard({ p, filmed, obs, age, verdict, lines }: CardOf): Promise<Blob> {
+export async function resultCard({ p, filmed, obs, age, who, verdict, lines }: CardOf): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = CARD.w;
   canvas.height = CARD.h;
@@ -97,7 +99,7 @@ export async function resultCard({ p, filmed, obs, age, verdict, lines }: CardOf
   const face = { display: `${style.getPropertyValue("--font-archivo") || "Archivo"}, sans-serif`, text: `${style.getPropertyValue("--font-geist") || "Geist"}, sans-serif` };
   const font = (as: TypeRole) => `${TYPE[as].weight} ${TYPE[as].size}px ${face[TYPE[as].face]}`;
   // A font the page hasn't used at this weight yet must be there before anything is measured.
-  const [paint] = await Promise.all([batterPainter(), ...(Object.keys(TYPE) as TypeRole[]).map((as) => document.fonts.load(font(as)).catch(() => []))]);
+  const [paint] = await Promise.all([batterPainter(who), ...(Object.keys(TYPE) as TypeRole[]).map((as) => document.fonts.load(font(as)).catch(() => []))]);
 
   const set = (as: TypeRole) => {
     ctx.font = font(as);

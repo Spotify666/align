@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { pathToRegexp as compile } from "next/dist/compiled/path-to-regexp";
 const pathToRegexp = compile as (source: string) => RegExp;
 import config from "../next.config";
+import { BATTER_FILES } from "@/lib/batter-files";
 
 // The image service has had its share of security holes, and Aline draws its own pictures.
 it("Next's image service is off, and nothing needs it", () => {
@@ -23,6 +24,9 @@ describe("long cache headers", () => {
     const files = [...readFileSync("scripts/vendor-mediapipe.mjs", "utf8").matchAll(/\/([\w.-]+\.(?:task|tflite))"/g)].map((m) => m[1]);
     expect(files.length).toBeGreaterThan(0);
     for (const f of files) expect(matches(`/models/${f}`), f).toBe(true);
+    // The batter's files carry what they hold in their names; his stills don't.
+    for (const f of Object.values(BATTER_FILES)) expect(matches(`/art/batter/${f}`), f).toBe(true);
+    expect(matches("/art/batter/contact-dark.webp")).toBe(false);
     for (const page of ["/models", "/models/edit", "/models/motion", "/", "/home", "/report/x"]) expect(matches(page), page).toBe(false);
   });
 });

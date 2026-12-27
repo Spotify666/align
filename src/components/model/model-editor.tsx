@@ -4,22 +4,22 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   HANDLE_LABEL, MOMENTS, SEGMENT_LABEL, STRICTNESS,
   dragHandle, ground, handlePoint, handlesOf, measuresOf, modelToText, pelvisOf, planesOf, segments, valueInWords, withSegments, withoutBat,
   type Handle, type MomentId, type Pose, type PoseModel, type Segments, type V3,
 } from "@/engine/pose-model";
-import { chooseModel, chosenModelId, saveModel, starterPose, withStarterBat } from "@/lib/pose-models";
+import { chooseModel, chosenModelId, saveModel } from "@/lib/pose-models";
+import { starterPose, withStarterBat } from "@/lib/pose-starters";
 import { DeleteModel } from "./delete-model";
-import { figureFile, type TracedFigure, type TracedMoment } from "@/lib/traced-figure";
 import { SHOT_NAME } from "@/lib/shot-words";
 import { loadProfile } from "@/lib/store";
 import { Fold } from "../common/fold";
 import { Hold } from "../common/hold";
 import { Pills } from "../common/pills";
 import { Chevron, Download } from "../icons";
-import { PoseCanvas, VIEWS, drawingPlane, type View } from "./pose-canvas";
+import { PoseCanvas, VIEWS, type View } from "./pose-canvas";
 
 const PLACED_MOMENTS: ReadonlyArray<{ id: MomentId; label: string }> = [
   { id: "contact", label: "Contact" },
@@ -38,11 +38,6 @@ const VIEW_NAMES: ReadonlyArray<{ id: ViewKey; label: string }> = [
   { id: "front", label: "Front" },
   { id: "round", label: "3D" },
 ];
-const FIGURES = [
-  { id: "mannequin", label: "Mannequin" },
-  { id: "traced", label: "Traced batter" },
-] as const;
-
 /** A length in the person's units: centimetres when their height is known, else a share of it. */
 function useUnits(heightCm: number | null) {
   return useMemo(() => {
@@ -65,8 +60,6 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
   const [viewKey, setViewKey] = useState<ViewKey>(angles.includes("side") ? "side" : "front");
   const [view, setView] = useState<View>(VIEWS[angles.includes("side") ? "side" : "front"]);
   const [selected, setSelected] = useState<Handle | null>("pelvis");
-  // What the joints sit on: a 3D mannequin (the owner's pick, 2026-11-17), or the traced batter's line art.
-  const [figure, setFigure] = useState<"mannequin" | "traced">("mannequin");
   const [saved, setSaved] = useState(true);
   const [asText, setAsText] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -75,32 +68,6 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
   const [undoable, setUndoable] = useState(0);
   const before = useRef<PoseModel["moments"] | null>(null);
   const units = useUnits(model.heightCm);
-  // The traced batter for each view this model is placed in (a right-hander's clips only), fetched once.
-  const [figures, setFigures] = useState<Partial<Record<"side" | "front", TracedFigure>>>({});
-  useEffect(() => {
-    let live = true;
-    for (const plane of planesOf(initial.angles)) {
-      const source = figureFile(initial.shot, plane, initial.battingSide);
-      if (!source) continue;
-      fetch(source.file)
-        .then((r) => (r.ok ? (r.json() as Promise<TracedFigure>) : null))
-        .then((f) => f && live && setFigures((was) => ({ ...was, [plane]: f })))
-        .catch(() => {});
-    }
-    return () => {
-      live = false;
-    };
-  }, [initial.angles, initial.shot, initial.battingSide]);
-  // The tracing at this moment from each side, and the one this view shows (the nearer side).
-  const drawings = useMemo(
-    () => Object.fromEntries((["side", "front"] as const).flatMap((p) => (figures[p]?.moments[moment] ? [[p, figures[p]!.moments[moment]!]] : []))) as Partial<Record<"side" | "front", TracedMoment>>,
-    [figures, moment],
-  );
-  const startPose = useMemo(() => starterPose(initial.shot, moment), [initial.shot, moment]);
-  const shown = drawingPlane(view);
-  const drawing = drawings[shown] ?? null;
-  const borrowed = drawing ? figureFile(model.shot, shown, model.battingSide)?.from !== model.shot : false;
-
   const pose = model.moments[moment] ?? model.moments.contact;
   const has = !!model.moments[moment];
   const hasBat = !!model.moments.contact.bat_toe;
@@ -137,7 +104,7 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
   const onDrag = (h: Handle, target: V3) => {
     if (!before.current) before.current = model.moments;
     const from = before.current[moment] ?? before.current.contact;
-    setModel((m) => ({ ...m, moments: { ...m.moments, [moment]: dragHandle(from, h, target) } }));
+    setModel((m) => ({ ...m, moments: { ...m.moments, [moment]: dragHandle(from, h, target, m.moments[moment]) } }));
     setSaved(false);
   };
   const onDragEnd = () => {
@@ -188,20 +155,6 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
   const fileName = `${model.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "shot-model"}.json`;
 
   const momentName = MOMENTS.find((m) => m.id === moment)!.label;
-  /** What the drawing is, said in words: only where it isn't plain from the picture. */
-  const drawn =
-    figure === "mannequin"
-      ? null
-      : drawing
-        ? borrowed
-          ? "Traced from a real back-foot defence: no front-foot one has been filmed from here yet."
-          : `Traced from a real batter's clip, filmed from ${shown === "side" ? "the side" : "the bowler's end"}.`
-        : model.battingSide === "left"
-          ? "Joints only: no left-hander has been filmed yet, and a right-hander is never turned round."
-          : has
-            ? "Joints only: this moment hasn't been traced from here yet."
-            : null;
-
   return (
     <div className="mx-auto max-w-6xl px-4 pb-14 pt-2 sm:px-6 sm:pt-6">
       <Link href="/models" className="-ml-1 inline-flex min-h-11 items-center gap-1 pr-2 text-fg-muted hover:text-fg">
@@ -230,16 +183,13 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
                 onDragEnd={onDragEnd}
                 onOrbit={model.angles === "both" ? (v) => { setView(v); setViewKey("round"); } : undefined}
                 ghost={moment === "contact" ? null : model.moments.contact}
-                drawings={drawings}
-                figure={figure}
-                start={startPose}
                 label={`${momentName}: the figure. Drag a joint to place it.`}
               />
             ) : (
               <div className="space-y-4 p-5">
                 <p>Not in your model yet. Only contact has to be.</p>
                 <div className="flex flex-wrap gap-3">
-                  <button type="button" className="btn btn-primary" onClick={() => setPose(start(starterPose(model.shot, moment), moment))}>Add it from a real batter</button>
+                  <button type="button" className="btn btn-primary" onClick={() => setPose(start(starterPose(model.shot, moment), moment))}>Add it from the example</button>
                   <button type="button" className="btn btn-ghost" onClick={() => setPose(model.moments.contact)}>Add it from your contact</button>
                 </div>
               </div>
@@ -271,14 +221,13 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
                     Bones keep their length. {moment !== "contact" && has ? "The dotted figure is your contact pose." : ""}
                   </p>
                   {hasBat && <p>The bat stays in both hands. Move a hand and the bat goes with it; drag its toe to set its angle. It is checked only on clips where the bat was followed.</p>}
-                  {model.shot === "front_foot_defence" && <p>The starting pose was filmed by one camera from the side, so how far each joint sits across the pitch is an estimate.</p>}
+                  <p>It starts from a real batter&apos;s movement. One camera filmed it, so how far each joint sits across the pitch is an estimate.</p>
                 </>
               }
             >
               {hasBat ? "Drag a joint, or the end of the bat" : "Drag a joint to place it"}
             </Hold>
           </p>
-          {drawn && <p className="text-sm text-fg-subtle">{drawn}</p>}
         </section>
 
         <div className="min-w-0">
@@ -307,9 +256,8 @@ export function ModelEditor({ initial }: { initial: PoseModel }) {
           </div>
 
           <div className="mt-8 border-t border-line">
-            <Fold as="h2" title="Figure and bat" hint={`${figure === "mannequin" ? "Built from your joints" : "A traced batter"}, ${hasBat ? "with a bat" : "no bat"}`}>
+            <Fold as="h2" title="Batter and bat" hint={hasBat ? "Holding a bat" : "No bat"}>
               <div className="space-y-6">
-                <Pills label="Drawn as" options={FIGURES} value={figure} onChange={setFigure} />
                 <label className="flex min-h-12 cursor-pointer items-center gap-3">
                   <input type="checkbox" className="h-6 w-6 shrink-0 accent-brand" checked={hasBat} onChange={toggleBat} />
                   <span className="font-medium">Holding a bat</span>

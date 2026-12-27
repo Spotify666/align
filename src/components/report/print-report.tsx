@@ -21,12 +21,12 @@ import { WholeWords } from "../common/whole-words";
 import { Chevron, Download } from "../icons";
 import { momentsOf, type Moment } from "./moments";
 import { ShotStill, TRY_THIS, YouAndRight } from "./shot-picture";
-import { useAgeView } from "./use-age-view";
+import { DrawnAs, useAgeView } from "./use-age-view";
 
 /** Made from the same stored result as the screen, in the daylight theme, readable in black and white. */
 export function PrintReport({ payload: stored, obs, keyframes, title, filmed, backHref, unchosen, session }: { payload: AnalysisPayload; obs: CaptureObservation; keyframes: Record<number, string>; title?: string; filmed?: string; backHref: string; unchosen?: boolean; session?: StoredAnalysis["session"] }) {
   const p = useMemo(() => forDisplay(stored), [stored]);
-  const { age, level } = useAgeView({ session, sample: !!stored.demo });
+  const { age, level, who } = useAgeView({ session, sample: !!stored.demo });
   const paper = useMemo(() => reportOnPaper(p, { age, level, mediaKind: obs.media.kind, unchosen, filmed }), [p, age, level, obs.media.kind, unchosen, filmed]);
   const track = useMemo(() => batterTrack(obs), [obs]);
   const mark = useMemo(() => fixMark(p, obs), [p, obs]);
@@ -40,7 +40,14 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
   // Each picture as it was drawn, for the PDF.
   const drawn = useRef(new Map<string, string>());
   const keep = useCallback((name: string, jpeg: string) => void drawn.current.set(name, jpeg), []);
-  const [state, setState] = useState<"idle" | "making" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "making" | "printing" | "failed">("idle");
+  const page = useRef<HTMLElement>(null);
+  const undrawn = () => !!page.current?.querySelector("canvas:not([data-drawn])");
+  /** Pressed as soon as the page shows, the pictures may still be on their way: paper without them would be half a report. */
+  const allDrawn = async () => {
+    const until = performance.now() + 20000;
+    while (undrawn() && performance.now() < until) await new Promise((r) => setTimeout(r, 50));
+  };
 
   // Paper is light: the daylight theme while this page is open (set before the pictures draw).
   useLayoutEffect(() => {
@@ -57,6 +64,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
     setState("making");
     const pictures = (names: string[], note?: string): PaperPicture[] => names.flatMap((name, i) => (drawn.current.has(name) ? [{ src: drawn.current.get(name)!, name, note: i === names.length - 1 ? note : undefined }] : []));
     try {
+      await allDrawn();
       saveFile(await reportPdf(paper, { title, moments: pictures(moments.map((m) => m.name)), pair: paired ? pictures(["You", "Try this"], TRY_THIS) : [], sample: p.demo }));
       setState("idle");
     } catch {
@@ -64,18 +72,29 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
     }
   };
 
+  const print = async () => {
+    // Asked for at once when it can be: a phone may refuse a print screen that comes long after the tap.
+    if (undrawn()) {
+      setState("printing");
+      await allDrawn();
+      setState("idle");
+    }
+    window.print();
+  };
+
   return (
-    <main id="main" className="print-report mx-auto max-w-3xl bg-bg px-4 py-4 text-fg sm:px-8 sm:py-8">
+    <DrawnAs value={who}>
+    <main ref={page} id="main" className="print-report mx-auto max-w-3xl bg-bg px-4 py-4 text-fg sm:px-8 sm:py-8">
       <div className="no-print mb-6">
         <Link href={backHref} className="-ml-1 inline-flex min-h-12 items-center gap-1 pr-3 text-fg-muted hover:text-fg">
           <Chevron size={18} className="rotate-180" /> Back to the report
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-primary btn-lg" disabled={state === "making"} onClick={download}>
+          <button type="button" className="btn btn-primary btn-lg" disabled={state === "making" || state === "printing"} onClick={download}>
             <Download size={18} /> {state === "making" ? "Making it…" : "Download PDF"}
           </button>
-          <button type="button" className="btn btn-ghost btn-lg" onClick={() => window.print()}>
-            Print
+          <button type="button" className="btn btn-ghost btn-lg" disabled={state === "making" || state === "printing"} onClick={print}>
+            {state === "printing" ? "Getting ready…" : "Print"}
           </button>
         </div>
         {state === "failed" && <p role="alert" className="mt-3 text-sm text-bad">The file couldn&apos;t be made on this device. Try Print, and choose “Save as PDF” there.</p>}
@@ -180,6 +199,7 @@ export function PrintReport({ payload: stored, obs, keyframes, title, filmed, ba
         <p className="pt-2 text-xs">{paper.version}</p>
       </footer>
     </main>
+    </DrawnAs>
   );
 }
 

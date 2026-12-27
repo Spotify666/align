@@ -15,18 +15,20 @@ export function LineFigure({ data }: { data: HeroData }) {
   const m = instrument(data, data.contact, W, H);
   // The names stand in one column, clear of the arms and the bat.
   const names = Math.max(...m.parts.flatMap((p) => p.range), ...m.arms.flatMap((a) => a.points.map((p) => p[0]))) + 18;
+  // Each beside its own part, and never on each other where two parts are nearly level.
+  const rows = m.parts.reduce<number[]>((ys, p) => [...ys, Math.max(p.at[1] + 7, (ys.at(-1) ?? -Infinity) + 26)], []);
   const pts = (xs: Array<[number, number]>) => xs.map((p) => p.map((v) => Math.round(v * 10) / 10).join(",")).join(" ");
   return (
     <figure>
-      <svg viewBox={`78 108 ${W - 68} ${H - 120}`} className="w-full" role="img" aria-label={`The line at contact. ${m.parts.map((p) => `${p.name} ${SAID[p.state]}`).join(". ")}.`}>
+      <svg viewBox={`78 108 ${Math.max(W - 68, names + 92)} ${H - 120}`} className="w-full" role="img" aria-label={`The line at contact. ${m.parts.map((p) => `${p.name} ${SAID[p.state]}`).join(". ")}.`}>
         {pitchLines(undefined, W, H).map(([x1, y1, x2, y2], i) => (
           <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--line-strong)" />
         ))}
         <line x1={m.plumb.x} y1={m.groundY} x2={m.plumb.x} y2={m.plumb.top} stroke="var(--line-strong)" strokeDasharray="3 5" />
-        {m.parts.map((p) => (
+        {m.parts.map((p, i) => (
           <g key={p.part}>
             <path d={`M${p.range[0]} ${p.at[1] - 6}v12M${p.range[1]} ${p.at[1] - 6}v12M${p.range[0]} ${p.at[1]}H${p.range[1]}`} fill="none" stroke="var(--fg-subtle)" strokeWidth="1.75" />
-            <text x={names} y={p.at[1] + 7} fontSize="21" fontWeight="500" fill="var(--fg-muted)">{p.name}</text>
+            <text x={names} y={rows[i]} fontSize="21" fontWeight="500" fill="var(--fg-muted)">{p.name}</text>
           </g>
         ))}
         {[[m.backFoot, "var(--fg-subtle)"] as const, [m.frontFoot, "var(--fg)"] as const].map(([foot, ink]) => (

@@ -1,0 +1,63 @@
+# 15 · The batter: one figure on every screen
+
+2026-12-27. Replaces the first motion system, the page on hands and the bat, the kit figure built from simple
+shapes, and the line-art tracings (all in the history before this date). The owner, of those: "We are in 2026 and yet it
+feels like outdated 2000 models of illustration", "It all looks feminine inclined men with wrong features", "Why
+are they in his pockets and why no hair?", "Hands are distorted. They don't look aligned based on body movement".
+
+## What he is
+
+A real human body in cricket kit, drawn in 3D: a grown player, a teenager or a child, by the age group of whoever he is
+drawn for. The body, skin and clothes start from MakeHuman's own library (CC0); the helmet, grille, pads, gloves, guard
+and bat are Aline's. Three files of about 550 KB, fetched only when a screen is about to draw him.
+
+| Piece | Where |
+|---|---|
+| Making the three bodies | `scripts/batter/build.py` (`mh.py`, `people.py`, `kit.py`, `gloves.py`, `paint.py`, `shade.py`) → `public/art/batter/*.bin`, named in `src/lib/batter-files.ts` |
+| Drawing him | `src/components/model/batter-scene.ts`; on a page `batter-view.tsx`; in a report's pictures `components/report/batter-painter.ts` |
+| Putting the body in a pose | `src/lib/batter-rig.ts` (which way every bone lies), `batter-build.ts` (his own bone lengths, always), `batter-stand.ts` (where a filmed batter really stood), `batter-track.ts` (a clip's tracks as his movement) |
+| How two hands hold a bat | `src/engine/hold.ts`: hands fixed on the handle, forearms carrying them, elbows where that puts them, nothing past what a wrist or forearm can do |
+| The maths they share | `src/engine/rig.ts` |
+| The owner's filmed front-foot defence | `scripts/motion/filmed/` (joints only, no picture), fitted by `src/lib/motion/fit.ts` into `src/lib/motion/filmed.json` |
+| The examples ("Try this", the samples): front-foot and back-foot defence, drive | `node scripts/motion/examples.mjs` → `src/engine/fixtures/examples.json`: the owner's own movement, with where the feet, hips and hands go authored |
+| Landing and Home | `components/common/batter-shot.tsx`: a still first (`scripts/batter/stills.mjs`), then him, stopping on three moments. A device that draws too slowly keeps the stills |
+| Shots in motion | `/models/motion`, `components/model/motion-inspector.tsx` |
+
+None of it is read by the analysis (`tests/hold.test.ts`, `tests/rig.test.ts`).
+
+## Held to, by tests
+
+- Every bone and the bat keep one length on every frame; no wrist, forearm, elbow or knee past what one can do.
+- Both hands on the handle all the way through; a foot that is down stays where it is; no jumps; the ball meets the
+  middle of the blade clear of the pad (`tests/examples.test.ts`).
+- The home batter's bat lies where the clip's own outline has it (`tests/hold.test.ts`).
+- In a report he stands where the picture had the batter (`tests/batter-track.test.ts`): from the side a joint is
+  typically 1 to 6 cm from the true one, from behind as much as 10 to 15 cm.
+
+## What he costs a page
+
+`TIMING=1 npm run check:pages` (phone width, processor slowed four times, 2026-12-27). The page's first words don't wait for
+him; he is prepared after them.
+
+| Page | Largest words shown | Blocking | Downloaded |
+|---|---|---|---|
+| Landing | 0.14 s | 0.5 s | 432 → 1,101 KB |
+| Home | 0.12 s | 0.7 s | 631 → 1,226 KB |
+| A sample report | 0.18 s | 0.2 s | 855 KB |
+
+The blocking time was 0.04 to 0.11 s on the landing and 0.4 to 0.47 s on Home without him. The test machine has no graphics
+chip, so its processor does that work too: a trace put most of it in waiting for the drawing. His textures and shape are handed over with a first
+drawing nobody sees, so the page goes on meanwhile (`drawn`, `batter-scene.ts`): before that, a report's first picture of him held it for 1.6 s, now 0.05 s. A phone has the chip; how long
+one takes was not measured. A phone that saves data or has little memory keeps the still, and one that draws too slowly goes back to it.
+
+## Limits, said plainly
+
+- One camera sees where a hand is, not how near: depth, and which way the bat's face turns, are worked out, not seen.
+- The back-foot defence and the drive are the owner's movement with the feet, hips and hands moved to where the shot
+  is coached. They are illustrations, not recordings, and no coach has reviewed them.
+- Drawn for a left-hander he is built from their own sides by role, never a mirrored picture; there is no
+  left-handed clip to check it against.
+- In the shot editor, a bat dragged more than about 30 degrees round may make the elbows change over at once.
+- The tools that traced the clip are no longer kept (they needed the clip and its outlines); what they made is in
+  `scripts/motion/filmed/`, and they are in the history.
+- Not verified: a real phone's speed or touch.
