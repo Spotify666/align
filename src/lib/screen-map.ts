@@ -38,10 +38,10 @@ export const SCREENS: Screen[] = [
   // ---------- See what it is ----------
   {
     id: "landing", name: "Landing", route: "/", href: "/",
-    says: "What Aline does in one line, over a real batter traced from a clip.",
+    says: "What Aline does in one line, over a batter playing a real, filmed defence.",
     options: [
       ["Check your shot", "The one main action."],
-      ["Backlift to Follow", "Stops the batter at that moment."],
+      ["Backlift to Contact", "Stops the batter at that moment."],
     ],
   },
   {

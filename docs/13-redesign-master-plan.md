@@ -30,6 +30,7 @@ Three things to know before reading:
 | 7 Dual angle | **Rebuilt 2026-12-26** ("Two phones, rebuilt"); first shipped 2026-11-14 (pass-through, decision 11): pairing two phones with a code and a check number, clock sync, a shared countdown, the second phone's result sent to the first (never video), the same-ball check before combining, rejoining after a drop. Not verified: two real phones over the live connection |
 | 8 Hardening | **Shipped 2026-11-14** (see "Batch 8 as built"). Not verified: real phones (pairing, camera line-up, Save as PDF), a screen reader's speech |
 | 9 Calmer, for every age, on every device | **2026-12-25** (see "Every age, and less of everything" at the end): what a report draws and lists follows the age group; every page cut again; a result to send as a picture; 1,000 people at once tried; three browser engines tried |
+| 10 One lifelike batter | **2026-12-27** (docs/15): every drawn figure replaced by one, on every screen |
 
 ## 1. Diagnosis
 

@@ -46,7 +46,13 @@ change that answers a new ask, so the next session starts from the same page.
     a shot still "Saved to your account" after the account was deleted; west of Greenwich, "check again by" a day early.
   - Deleting an account ignored a file it couldn't remove. Now the account goes only once every file has.
   `npm run check:account` walks it all, on every push. Not verified: the live project itself, a real inbox, the admin's library pages.
-- Next: the illustrations.
+- **The illustrations** ("We are in 2026 and yet it feels like outdated 2000 models of illustration", "It all looks feminine
+  inclined men… Why is hour glass body chosen", "Why are they in his pockets and why no hair?", "Hands are distorted"):
+  every drawn batter is replaced by one figure, a real athletic body in kit with hair, both gloves closed on the handle
+  and the arms following them (docs/15). It plays the owner's own filmed defence on the landing and Home, and the
+  batter's own shot in reports, "Try this", print, the shared picture and the shot editor; a teenager and a child have their
+  own body. The three older figures and their files are gone. The analysis is untouched. Notes below this one that name docs/16, "the
+  mannequin" or the tracing are about those older figures.
 
 ## 2026-12-25 · Less noise, for every age, 1,000 at once, every device; "deploy on production"
 

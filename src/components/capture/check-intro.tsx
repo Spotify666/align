@@ -26,7 +26,7 @@ function FramingPicture() {
   const k = (h * 0.86) / H;
   const corner = (cx: number, cy: number, dx: number, dy: number) => `M${cx + dx * arm} ${cy}H${cx}V${cy + dy * arm}`;
   return (
-    <div role="img" aria-label="A batter filmed from the side: the whole body inside the picture, head to feet." className="relative mx-auto h-[13.5rem] sm:h-64" style={{ aspectRatio: `${w} / ${h}`, maxWidth: "100%" }}>
+    <div role="img" aria-label="A batter filmed from the side: the whole body inside the picture, head to feet." className="relative mx-auto w-[min(18rem,100%)] sm:w-[21.5rem]" style={{ aspectRatio: `${w} / ${h}` }}>
       <div className="batter-still absolute inset-x-0 top-[5%] mx-auto h-[86%]" style={{ aspectRatio: `${W} / ${H}` }} />
       <svg viewBox={`0 0 ${w} ${h}`} className="absolute inset-0 h-full w-full" aria-hidden focusable="false">
         <path d={`M30 ${(h * 0.05 + groundY * k).toFixed(1)}H${w - 30}`} stroke="var(--line-strong)" />

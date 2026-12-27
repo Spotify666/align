@@ -8,7 +8,7 @@ const { SAMPLE_SPECS } = await jiti.import(`${root}src/lib/demo.ts`);
 const { generate } = await jiti.import(`${root}src/engine/fixtures/generate.ts`);
 const { analyze } = await jiti.import(`${root}src/engine/analyze.ts`);
 const { encodeTracks } = await jiti.import(`${root}src/engine/tracks-codec.ts`);
-const { newModel } = await jiti.import(`${root}src/lib/pose-models.ts`);
+const { newModel } = await jiti.import(`${root}src/lib/pose-starters.ts`);
 
 /** A shot as this device would have saved it: any of the samples by its key. `options` are the generator's own (view, seed…). */
 export async function generatedShot({ key = "valid_ffd", options = {}, id = crypto.randomUUID(), at = new Date().toISOString(), title = "", target, session = null, ...rest }) {

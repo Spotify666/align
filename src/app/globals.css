@@ -709,6 +709,11 @@
     max-width: calc(max(100svh - 24.25rem, 8rem) * var(--ar));
   }
 }
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .landing .batter-figure > div {
+    max-width: calc(max(100svh - 31rem, 8rem) * var(--ar));
+  }
+}
 @media (min-width: 40rem) and (max-height: 32rem) {
   .landing .batter-figure > div {
     max-width: calc(max(100svh - 11.5rem, 9rem) * var(--ar));

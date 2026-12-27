@@ -25,6 +25,8 @@ const noSubscribe = () => () => {};
 
 const SPEED = 0.5; // half speed: the movement is quick
 const PLAYS = 3;
+/** A device that takes longer than this over a picture (ms, the middle of the first nine) shows stills instead of a stutter. */
+const STUTTER = 110;
 /** Shorter names for the three moments, to sit under their points on a phone. */
 const SHORT: Record<string, string> = { "Top of the backlift": "Backlift" };
 const { moments, from, to } = FILMED;
@@ -78,8 +80,16 @@ export function BatterShot() {
     let visible = false;
     let start = 0;
     let played = plays;
+    let before = 0;
+    const took: number[] = [];
     const loop = (now: number) => {
       if (!start) start = now;
+      if (before && took.length < 9 && took.push(now - before) === 9 && [...took].sort((a, b) => a - b)[4]! > STUTTER) {
+        setPlays(PLAYS);
+        setTime(contact);
+        return;
+      }
+      before = now;
       // The clip's own clock, slowed: a moment lights up when it comes, whatever the speed.
       const t = from + ((now - start) / 1000) * SPEED;
       if (t >= to + 0.4) {
@@ -99,6 +109,7 @@ export function BatterShot() {
       cancelAnimationFrame(raf);
       if (visible && !document.hidden) {
         start = 0;
+        before = 0;
         raf = requestAnimationFrame(loop);
       }
     };

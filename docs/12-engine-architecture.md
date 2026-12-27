@@ -339,6 +339,12 @@ How it was filmed, tried on the same defence: upright either way, hand-held, far
 60 fps, a short step (told to take a bigger one): all right. A small, heavily compressed film and a head tipped well back: can't tell.
 Not checked: real clips.
 
+## The population's hands (kept as they are)
+
+The generated population marks a wrist on the bat's handle; a tracker marks it a hand's length behind. Given a real
+hold (2026-11-20) front-foot acceptance on it fell from at least 95% to 92% and one generated defence was called another shot. That is a
+question about real footage, for labelled clips: the benchmark was not changed to suit.
+
 ## Next
 
 1. Label 20–30 real clips from at least 3 athletes (`scripts/eval/dataset/README.md`). Nothing

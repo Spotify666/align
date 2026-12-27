@@ -12,7 +12,7 @@ const setupHands: V3 = [0.98, 0.92, 0.26];
 const setupBat: V3 = [-0.22, -0.97, 0];
 /**
  * A front-foot defence as the engine's validation population and metamorphic suite were built on, unchanged: its wrist
- * marks sit on the handle and an arm folds or stretches to meet them (docs/16; changing it would change the benchmark
+ * marks sit on the handle and an arm folds or stretches to meet them (docs/12; changing it would change the benchmark
  * the thresholds were judged against). Never shown to anyone: what is shown is a person's own movement (examples.ts).
  */
 export function ffdScript(v: Partial<{ stride: number; headFwd: number; lean: number; contactAhead: number; hipDrop: number; sideLean: number; settle: number }> = {}): ScriptedShot {

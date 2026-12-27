@@ -128,6 +128,14 @@ const read = () => {
   };
 };
 
+/** Waits until nothing on the page is still changing colour or size: on a busy machine a change made for 150 ms takes longer. */
+const atRest = (page) =>
+  page.evaluate(async () => {
+    const until = performance.now() + 8000;
+    do await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    while (performance.now() < until && document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity));
+  });
+
 /** Opens every closed row. Some draw what they hold, more closed rows among it, only once opened. */
 const open = async (page) => {
   for (let i = 0; i < 5; i++) {
@@ -141,12 +149,13 @@ const open = async (page) => {
   }
   // Measured at rest: a row still opening is not yet its size.
   await page.waitForTimeout(250);
+  await atRest(page);
 };
 
 /** Goes through all a page has: its closed rows, the menu (from Home), and a report's sections one by one, a sample's for each age. */
 const walk = async (page, at, look, say) => {
   // Pressed as a finger would. What lies over it is said, and the walk goes on.
-  const press = (it, name) => it.click({ timeout: 4000 }).catch(() => (say(`"${name}" can't be pressed`), it.evaluate((e) => e.click())));
+  const press = (it, name) => it.click({ timeout: 10000 }).catch(() => (say(`"${name}" can't be pressed`), it.evaluate((e) => e.click())));
   await open(page);
   await look("");
   if (at === "/home") {
@@ -217,6 +226,7 @@ try {
     await page.waitForTimeout(timing ? 1200 : 600);
     if (!response || response.status() >= 400) problems.push(`${path}: answered ${response?.status() ?? "nothing"}`);
     if (theme === "light") await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+    await atRest(page);
     if (load) {
       const m = await page.evaluate(() => ({ lcp: Math.round(window.__lcp), tbt: Math.round(window.__tbt), cls: +window.__cls.toFixed(3) }));
       rows.push(`${path} | ${m.lcp} ms | ${m.tbt} ms | ${m.cls} | ${Math.round(load.bytes / 1024)} KB`);

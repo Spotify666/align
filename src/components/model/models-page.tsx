@@ -152,7 +152,7 @@ export function ModelsPage() {
             <li>It stays on this device. As text, you can keep it or send it.</li>
           </ul>
         </Fold>
-        <Link href="/models/motion" className="flex min-h-[4.25rem] items-center border-b border-line font-semibold hover:bg-tint">See whole shots in motion</Link>
+        <Link href="/models/motion" className="mt-px flex min-h-[4.25rem] items-center border-b border-line font-semibold hover:bg-tint">See whole shots in motion</Link>
       </div>
     </Screen>
   );
