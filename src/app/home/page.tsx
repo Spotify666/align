@@ -24,7 +24,7 @@ export default function AppHome() {
 
       <section aria-labelledby="line-h" className="mt-14 lg:grid lg:grid-cols-2 lg:gap-12">
         <MotionFigure>
-          <h2 id="line-h" className="display text-3xl sm:text-4xl">The line Aline reads</h2>
+          <h2 id="line-h" className="display text-3xl sm:text-4xl">What Aline looks at</h2>
           <p className="mt-2 text-lg leading-snug text-fg-muted">Head, front shoulder, front knee and toe, in one line until contact.</p>
         </MotionFigure>
       </section>

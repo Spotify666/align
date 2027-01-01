@@ -114,7 +114,7 @@ function Usual({ n, usual, shot }: { n: number; usual: Baseline; shot: TargetSho
       <p className="text-lg">
         {left > 0
           ? `${count(n, "shot")} confirmed. ${left === 1 ? "One more sets" : `${left} more set`} your own usual.`
-          : `${count(n, "shot")} confirmed. Each new ${SHOT_NAME[shot].toLowerCase()} is set beside your own usual.`}
+          : `${count(n, "shot")} confirmed. Each new ${SHOT_NAME[shot].toLowerCase()} is compared with how you usually play it.`}
       </p>
       {left > 0 ? (
         <div className="mt-3 grid h-2 gap-1" style={{ gridTemplateColumns: `repeat(${USUAL_NEEDS}, 1fr)` }} role="progressbar" aria-label="Shots toward your own usual" aria-valuenow={n} aria-valuemin={0} aria-valuemax={USUAL_NEEDS}>

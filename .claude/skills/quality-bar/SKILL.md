@@ -49,6 +49,8 @@ small.
   (`tests/display-text.test.ts` fails on one); the analysis's own stored sentences keep theirs
   (byte-identical to the locked build) and lose them on the way to the screen (`forDisplay`,
   `src/lib/display-text.ts`).
+- **Words people say** (the owner, 2027-01-01: "Make sure the terms are not AI feel"). No slogans, no clever
+  pairs ("this, never that"; "No ball, no claim"), no stiff nouns. Say it aloud to a player first.
 - **Honest states**: loading, empty, failed and "can't tell" are designed, and say what to do.
 - **Comments say why**, in the file's own voice. No commented-out code, no TODOs left behind.
 

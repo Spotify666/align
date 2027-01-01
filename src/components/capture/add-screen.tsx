@@ -210,7 +210,7 @@ export function AddScreen({
           </p>
           {!pair && (
             <p className="text-center text-sm">
-              <Link href="/sample/valid_ffd" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">No video yet? See a sample answer</Link>
+              <Link href="/sample/valid_ffd" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">No video yet? See an example</Link>
             </p>
           )}
         </div>

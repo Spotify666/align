@@ -34,8 +34,8 @@ const PRINCIPLES: Array<[string, string]> = [
   ["The line", "Head, front shoulder, front knee and front foot in one line, held until contact. Every measure says where its range comes from."],
   ["For the age it is for", "Under 13: the batter, one ring, an arrow, one drill. 13 to 18: the line too. Adults: every number, a tap away. The result never changes."],
   ["Short, then deeper", "At most five plain lines first. The rest waits in closed rows, and no row is needed to know what to do next."],
-  ["Yours stays yours", "The video is read on the device and never uploaded. What you share is a drawing or numbers, and sharing with a coach can be undone."],
-  ["As you are", "Left-handers are named by their own sides, never drawn as mirrored right-handers. A picture says what it is."],
+  ["Yours stays yours", "The video is read on the device and isn't uploaded. What you share is a drawing or numbers, and sharing with a coach can be undone."],
+  ["As you are", "Left-handers are named by their own sides, and aren't drawn as mirrored right-handers. A picture says what it is."],
 ];
 
 const PIPELINE: Array<[string, string]> = [
@@ -43,7 +43,7 @@ const PIPELINE: Array<[string, string]> = [
   ["Body found", "Seventeen points, frame by frame, on the device; bat and ball where they are marked."],
   ["Moments", "Backlift, foot down, contact. Contact decides the rest."],
   ["Which shot", "Each defence checked against its definition, from any camera position."],
-  ["Measures", "Only what this recording can support; the rest is 'not measured', never zero."],
+  ["Measures", "Only what this recording can support; the rest says 'not measured'."],
   ["Plan", "The one thing to fix, a cue, and a drill ladder."],
 ];
 
@@ -137,7 +137,7 @@ export default function DesignDocument() {
               ))}
             </div>
             <ul className="d-list d-muted" style={{ marginTop: "4mm" }}>
-              <li>A dark field, warm white text and one orange. Orange is the line, the moment in view and the main action; never a surface.</li>
+              <li>A dark field, warm white text and one orange. Orange is the line, the moment in view and the main action. It isn&apos;t used for backgrounds.</li>
               <li>A daylight theme for sunshine and for paper.</li>
               <li>Archivo for headlines, Geist for text. Sentence case, pill buttons, plain numbers, rows between thin rules instead of boxes.</li>
               <li>No gradients, shadows, blur or glass. Every control 44 px or more. A state always has a word or a mark, not colour alone.</li>

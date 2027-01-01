@@ -43,7 +43,7 @@ export function HowRight({ shots }: { shots: StoredAnalysis[] }) {
           </div>
         ))}
       </dl>
-      <p className="mt-5 max-w-xl text-fg-muted">These shots as one file, to help make Aline better. Body points and your answers, no video and no name.</p>
+      <p className="mt-5 max-w-xl text-fg-muted">Save these shots as one file to help improve Aline. Your video and your name aren&apos;t in it.</p>
       <div className="mt-4 flex flex-wrap gap-3">
         {!file && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void make()}>{busy ? "Making it…" : "Make the file"}</button>}
         {canSend && <button type="button" className="btn btn-ghost" onClick={async () => { if ((await shareFile(file!)) === "failed") setSaid("It couldn't be handed over. Save the file and send it yourself."); }}>Send the file</button>}

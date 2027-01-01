@@ -8,13 +8,15 @@ change that answers a new ask, so the next session starts from the same page.
 Asked after Aline was scored 5.5 of 10 beside other apps (the app itself 8, analysis proven on real players 4, reach 2).
 Flows alone can't make it 9: the low scores need real clips and real players. What was done is for both:
 
-- **"Did Aline name the right shot?"** under the batter's own answer: yes, or which shot it really was. Your shots then says how
+- **"Did Aline get the shot right?"** under the batter's own answer: yes, or which shot it really was. Your shots then says how
   often Aline is right, by their answers. A shot they say was another one no longer counts toward their usual, and no advice
   is given for it. Kept on the device; the result never changes.
 - **Those shots as one file** (Your shots, "How often is Aline right?", "Make the file"): body points and answers, no video, name or day.
   `scripts/eval/test-shots.probe.ts` runs it through today's engine, so a change can be held to real batters' answers.
 - **Two videos that can't be put together** lost the second one's answer. Now each keeps its own, with a button to it.
-- "No video yet? See a sample answer" on Check your shot: on the live log, few people get from there to a first check.
+- "No video yet? See an example" on Check your shot: on the live log, few people get from there to a first check.
+- **"Make sure the terms are not AI feel"**: every screen's words read through, about 45 lines put the way people talk (Science, Privacy,
+  Progress and the row names most). "This, never that" is gone from the app, and a test keeps it out (`tests/display-text.test.ts`).
 
 Still needed from the owner: 20 to 30 real shots, answered and sent as that file, from 3 batters or more, with some that aren't defences.
 It shows whether the name is right; whether the moments are needs the clips themselves (`scripts/eval/dataset/README.md`).

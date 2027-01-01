@@ -15,7 +15,7 @@ export default function SamplesIndex() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
       <h1 className="display text-title sm:text-5xl">Sample results</h1>
-      <p className="mt-3 text-lg text-fg-muted">Every answer Aline can give, on made-up batters.</p>
+      <p className="mt-3 text-lg text-fg-muted">Examples of each answer, on made-up batters.</p>
       {SAMPLES.map((group) => (
         <section key={group.title} className="mt-10" aria-label={group.title}>
           <h2 className="display text-2xl sm:text-3xl">{group.title}</h2>

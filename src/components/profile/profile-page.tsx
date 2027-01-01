@@ -25,7 +25,7 @@ const CONSENTS: Array<{ kind: string; label: string; help: string }> = [
   { kind: "cloud_storage", label: "Save reports to my account", help: "The report, its still pictures and the tracked points. Never the video." },
   { kind: "coach_sharing", label: "Share with my coaches", help: "Coaches you linked see your saved reports, add their view and set drills." },
   { kind: "guardian", label: "A parent or guardian agreed", help: "Needed to share with a coach while you are under 18. Untick it and coaches stop seeing your reports at once." },
-  { kind: "model_training", label: "Help improve Aline", help: "Tracked points without your name, never video. Off unless you turn it on." },
+  { kind: "model_training", label: "Help improve Aline", help: "We get body points without your name, not your video. Off unless you turn it on." },
 ];
 const PLAYS = [
   { id: "beginner", label: "Just starting" },

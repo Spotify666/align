@@ -1485,13 +1485,13 @@ export function CaptureFlow() {
                     {noPerson(gate.checks)
                       ? "We couldn't see a batter in any frame. Film the whole batter, head to feet."
                       : (gate.checks.find((c) => c.status === "fail")?.correction ?? "The recording doesn't show enough of the batter.")}{" "}
-                    {twoStep === 2 ? "The first video is kept, with its own answer." : "Nothing has been processed or saved."}
+                    {twoStep === 2 ? "The first video&apos;s result is saved." : "Nothing was saved."}
                   </p>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                   {scan && scan.windows.length > 1 && <button className="btn btn-primary btn-lg" onClick={() => openChange("shot")}>Pick the shot myself</button>}
                   <button className={`btn btn-lg ${scan && scan.windows.length > 1 ? "btn-ghost" : "btn-primary"}`} onClick={() => { resetClip(); setPhase("add"); }}>Use another video</button>
-                  {twoStep === 2 && pair && <Link className="btn btn-ghost btn-lg" href={`/report/${pair.id}`}>See the first answer</Link>}
+                  {twoStep === 2 && pair && <Link className="btn btn-ghost btn-lg" href={`/report/${pair.id}`}>See the first result</Link>}
                 </div>
                 <div className="border-t border-line">
                   <Fold title="What was checked" hint={checked(noPerson(gate.checks) ? unseenChecks(gate.checks) : gate.checks)}>
@@ -1530,7 +1530,7 @@ export function CaptureFlow() {
                 </div>
                 {error.own && (
                   <div>
-                    <p className="font-semibold">{error.own.length > 1 ? "Each video still has its own answer" : "This video still has its own answer"}</p>
+                    <p className="font-semibold">{error.own.length > 1 ? "You can still see both results" : "You can still see this video&apos;s result"}</p>
                     <div className="mt-3 flex flex-wrap gap-3">
                       {error.own.map((o, i) => (
                         <Link key={o.id} className="btn btn-ghost btn-lg" href={`/report/${o.id}`}>

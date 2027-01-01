@@ -172,7 +172,7 @@ export function ReportView({
     ...(child && !canWatch(p, videoUrl, keyframes) ? [] : [{
       id: "evidence" as const,
       name: child ? "See your shot" : "Evidence",
-      hint: child ? (p.plan ? "With the one thing to fix" : `Your ${photo ? "photo" : "clip"}, with what Aline saw`) : confirmed ? "The clip, with what Aline saw" : photo ? "The photo, with what Aline saw" : "What Aline saw, and why it can't say more",
+      hint: child ? (p.plan ? "With the one thing to fix" : `Your ${photo ? "photo" : "clip"}, with what Aline saw`) : confirmed ? "The clip, with what Aline saw" : photo ? "The photo, with what Aline saw" : "What Aline saw, and why it isn't sure",
       body: () => (
         <EvidenceSection
           p={p}

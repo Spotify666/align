@@ -8,7 +8,7 @@ import type { LocalProfile, StoredAnalysis } from "@/lib/store";
 import { deniedBy, packTestShots, PLAYED, readTestShots, saidShot, scoreOf, tally, type Played } from "@/lib/test-shots";
 import { confirmed } from "@/lib/usual";
 
-// "Did Aline name the right shot?": what each answer counts as, what it does to the batter's own
+// "Did Aline get the shot right?": what each answer counts as, what it does to the batter's own
 // pages, and that the file made from the answers says nothing about who or when.
 
 const at = "2026-12-30T10:00:00.000Z";

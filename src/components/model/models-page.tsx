@@ -144,11 +144,11 @@ export function ModelsPage() {
 
       {/* Comes with the models above it, so nothing on the page moves when they are read. */}
       <div className={`mt-11 border-t border-line ${models ? "" : "invisible"}`}>
-        <Fold as="h2" title="How a model is used" hint="What it checks, and what it never decides">
+        <Fold as="h2" title="How a model is used" hint="What it checks, and what it doesn't">
           <ul className="space-y-3 text-fg-muted">
             <li>Aline still decides which shot was played. Your model is set against it only once the shot is confirmed.</li>
             <li>A clip is compared on what one camera can read: where the head, shoulder, knee and hands sit over the feet, how the knees bend, how the body leans.</li>
-            <li>It is used only for the side it was made for, never turned round for the other one.</li>
+            <li>It only works for the side it was made for, right or left.</li>
             <li>It stays on this device. As text, you can keep it or send it.</li>
           </ul>
         </Fold>

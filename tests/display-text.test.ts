@@ -8,6 +8,17 @@ import { forDisplay, plainWords, undash } from "@/lib/display-text";
 // analysis's own sentences lose theirs on the way to the screen.
 
 describe("em dashes", () => {
+  // The owner, 2027-01-01: "Make sure the terms are not AI feel". The slogan that gave it away: "this, never that".
+  it("nor does the slogan \"this, never that\"", () => {
+    const files: string[] = [];
+    const walk = (d: string) => readdirSync(d).forEach((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : /\.tsx?$/.test(n) && files.push(join(d, n))));
+    ["src/app", "src/components", "src/lib"].forEach(walk);
+    const found = files.flatMap((f) =>
+      readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => /[,;] never /.test(l.replace(/(^|\s)\/\/.*$/, ""))).map((l) => `${f}: ${l.trim().slice(0, 120)}`),
+    );
+    expect(found).toEqual([]);
+  });
+
   it("are written nowhere in the app's own copy (code comments aside)", () => {
     const files: string[] = [];
     const walk = (d: string) => readdirSync(d).forEach((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : /\.tsx?$/.test(n) && files.push(join(d, n))));

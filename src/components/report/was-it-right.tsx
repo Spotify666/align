@@ -36,7 +36,7 @@ export function WasItRight({ shot, onAnswer }: { shot: StoredAnalysis; onAnswer:
     <div className="space-y-5">
       {said !== null && (
         <div className="max-w-xs">
-          <Pills label="Did Aline name the right shot?" options={YES_NO} value={no ? "no" : null} onChange={(a) => (a === "yes" ? void answer(said) : setNo(true))} />
+          <Pills label="Did Aline get the shot right?" options={YES_NO} value={no ? "no" : null} onChange={(a) => (a === "yes" ? void answer(said) : setNo(true))} />
         </div>
       )}
       {no && <Pills label="Which shot was it?" options={PLAYED.filter((o) => o.id !== said)} value={shot.played ?? null} onChange={(p) => void answer(p)} columns={3} />}

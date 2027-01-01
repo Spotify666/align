@@ -28,10 +28,10 @@ export const metadata: Metadata = { title: "How it's measured" };
 const ORDER: Array<[string, string]> = [
   ["Is the recording good enough?", "Size, frame rate, light, shake, and the whole batter in the picture. If not, it stops here and says what to change."],
   ["Can the body be followed?", "Seventeen points, picture by picture, on your device. The bat and ball are followed once you mark them."],
-  ["What ball was it?", "Where it bounced and how high it came, if the ball was marked. No ball, no claim."],
-  ["Which shot was it?", "Compared with every shot Aline knows. \"None of these\" is an answer too."],
-  ["Is it a defence Aline grades?", "A strict test. Without the bat and ball, the body has to show the defence's whole definition, and the report says they weren't seen."],
-  ["Only then, how was it played?", "Each measure against its range, then the one thing to fix and a drill for it."],
+  ["What ball was it?", "Where it bounced and how high it came, if you marked the ball. If you didn't, it's left out."],
+  ["Which shot was it?", "Your shot is compared with every shot Aline knows. If none of them fit, it says so."],
+  ["Is it a defence Aline grades?", "This is a strict check. If the bat and ball weren't marked, your body alone has to show every part of the defence, and the report tells you that."],
+  ["How was it played?", "Each measure against its range, then the one thing to fix and a drill for it."],
 ];
 
 const REFERENCES: Array<[string, string]> = [
@@ -53,12 +53,12 @@ export default function SciencePage() {
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 sm:pt-12">
       <OpenOnHash />
       <h1 className="display text-[min(2.4rem,15vw)] sm:text-5xl">How it&apos;s measured</h1>
-      <p className="mt-3 text-lg text-fg-muted">Aline measures first and explains after. It is new: its ranges come from coaching and haven&apos;t been tested on enough real players yet.</p>
+      <p className="mt-3 text-lg text-fg-muted">Aline is new. Its ranges come from coaching and haven&apos;t been tested on enough real players yet.</p>
 
       {line && <div className="mt-8"><LineFigure data={line} /></div>}
 
       <section id="order" aria-labelledby="order-h" className="mt-12 scroll-mt-24">
-        <h2 id="order-h" className="display text-2xl sm:text-3xl">In this order, every time</h2>
+        <h2 id="order-h" className="display text-2xl sm:text-3xl">Step by step</h2>
         <ol className="mt-3 divide-y divide-line border-y border-line">
           {ORDER.map(([title, says], i) => (
             <li key={title} className="flex gap-4 py-4">
@@ -73,7 +73,7 @@ export default function SciencePage() {
       </section>
 
       <section aria-labelledby="full-h" className="mt-12">
-        <h2 id="full-h" className="display text-2xl sm:text-3xl">The rules in full</h2>
+        <h2 id="full-h" className="display text-2xl sm:text-3xl">All the details</h2>
         <div className="mt-3 border-t border-line">
           <Fold as="h3" id="metrics" title="Front-foot defence" hint={`${METRICS.length} measures and their ranges`}>
             <Measures of={METRICS} />
@@ -113,7 +113,7 @@ export default function SciencePage() {
             })}
           </Fold>
 
-          <Fold as="h3" id="ontology" title="How shots are told apart" hint="Two graded; the others are recognised">
+          <Fold as="h3" id="ontology" title="How shots are told apart" hint="Aline checks two, and can name some others">
             <p className="text-fg-muted">Each shot has a typical band for each feature, written by coaches. A recording is scored on how well it fits. The scores compare shots with each other; they are not the odds of being right.</p>
             <Table name="Shot features compared" head={["Feature", ...compare.map((c) => SHOT_DISPLAY[c])]} wide>
               {Object.keys(PROTOTYPES.front_foot_defence).map((f) => (
@@ -129,21 +129,21 @@ export default function SciencePage() {
             <p className="mt-3 text-sm text-fg-subtle">In shares of standing height, degrees, or height a second.</p>
           </Fold>
 
-          <Fold as="h3" id="photos" title="Photos" hint="The position, never the shot">
+          <Fold as="h3" id="photos" title="Photos" hint="They show your position, not which shot it was">
             <div className="space-y-3 text-fg-muted">
               <p>A photo is taken to be the moment of contact. From the side, seven things are checked: stride, front knee, back leg, head over the front knee, lean, weight over the front foot, and hands ahead of the knee. At an angle, four of them.</p>
-              <p>It can&apos;t show timing, the bat&apos;s path or the ball, and a drive can look the same at contact. So a photo never confirms the shot and never gets a score.</p>
+              <p>It can&apos;t show timing, the bat&apos;s path or the ball, and a drive can look the same at contact. So a photo can&apos;t confirm the shot, and it doesn&apos;t get a score.</p>
             </div>
           </Fold>
 
-          <Fold as="h3" id="index" title="The technique index" hint="A summary, read last">
+          <Fold as="h3" id="index" title="The technique index" hint="One number for the whole shot">
             <div className="space-y-3 text-fg-muted">
               <p>Shown only for a confirmed defence with at least {THRESHOLDS["index.min_domains"].value} of 6 areas measured. Each measure scores 1 inside its range and less the further outside it is; the index is their weighted average out of 100.</p>
               <p>Outside the range a measure scores exp(−½·(d/0.5)²), where d is the distance out in half-widths of the range. The band shown comes from scoring again at one uncertainty either way.</p>
             </div>
           </Fold>
 
-          <Fold as="h3" id="thresholds" title="Every limit" hint={`${Object.keys(THRESHOLDS).length} numbers, each with its reason`}>
+          <Fold as="h3" id="thresholds" title="Every limit" hint={`${Object.keys(THRESHOLDS).length} numbers, and why each was picked`}>
             <p className="text-fg-muted">Every number the analysis compares against is kept in one place. Change any of them and the fingerprint under Versions changes.</p>
             <Table name="Limits" head={["Limit", "Value", "Why"]} wide>
               {Object.entries(THRESHOLDS).map(([k, t]) => (
@@ -156,7 +156,7 @@ export default function SciencePage() {
             </Table>
           </Fold>
 
-          <Fold as="h3" id="provisional" title="Not used yet" hint="Written down so it can be reviewed">
+          <Fold as="h3" id="provisional" title="Not used yet" hint="An idea a coach still has to check">
             {PROVISIONAL_MEASURES.map((m) => (
               <section key={m.id} className="space-y-3 text-fg-muted">
                 <h4 className="font-semibold text-fg">{m.name}: off</h4>
@@ -186,7 +186,7 @@ export default function SciencePage() {
             <Link href="/sample" className="btn btn-ghost mt-5">See sample results</Link>
           </Fold>
 
-          <Fold as="h3" id="llm" title="The written report" hint="It explains the evidence, and never measures">
+          <Fold as="h3" id="llm" title="The written report" hint="Puts the results into words">
             <p className="text-fg-muted">The words come from a fixed template or, where one is switched on, a language model given only the finished result. Every number it writes must match the evidence it points to. A report that contradicts the result, makes up a measure or sounds medical is thrown away, and the template is used.</p>
             <ul className="mt-4 divide-y divide-line border-y border-line">
               {MODEL_ROUTES.map((r) => (
@@ -237,7 +237,7 @@ function Measures({ of }: { of: MetricDefinition[] }) {
                     Aim for {friendlyRange({ ...m, value: null, inRange: null, range: { ...m.range, kind: "provisional_coaching", source: "", cohort: "" } })} <span className="num text-sm text-fg-subtle">({m.range.lo} to {m.range.hi} {m.unit || "ratio"})</span>
                   </p>
                 ) : (
-                  <p className="mt-1">No range: set beside your own usual.</p>
+                  <p className="mt-1">No range: compared with how you usually play it.</p>
                 )}
                 {m.rangeSideways && <p className="num text-sm text-fg-subtle">From either end: {m.rangeSideways.lo} to {m.rangeSideways.hi}</p>}
                 {m.basis && <p className="mt-1 text-sm text-fg-subtle">{m.basis}</p>}
