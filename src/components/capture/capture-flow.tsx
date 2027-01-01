@@ -12,7 +12,7 @@ import { analyze } from "@/engine/analyze";
 import { analyzeUnchosen, askedAs, sharedShot, type Checked } from "@/engine/identify";
 import { assessCapture } from "@/engine/quality";
 import { encodeTracks, quantise } from "@/engine/tracks-codec";
-import { type CameraPoint, type CaptureObservation, type CaptureQuality, type FrameQuality, type ImgPoint, type TargetShot, type Tier } from "@/engine/types";
+import { type AnalysisPayload, type CameraPoint, type CaptureObservation, type CaptureQuality, type FrameQuality, type ImgPoint, type TargetShot, type Tier } from "@/engine/types";
 import { readVideoTrack } from "@/lib/capture/mp4";
 import { FrameQualitySampler } from "@/lib/capture/frame-quality";
 import {
@@ -101,6 +101,8 @@ import { track as logVisit } from "@/lib/visit";
 // One screen to add a clip; everything after that runs on its own. Each automatic
 // decision (which shot, which person, where the camera was) is shown as it is made,
 // with a "Change" link — the athlete corrects only what is wrong.
+/** A video with a result of its own, and where it was filmed from, when that is known. */
+type Own = { id: string; family: AngleFamily | null };
 type Phase = "add" | "working" | "shot" | "batter" | "view" | "blocked" | "mark" | "error";
 type StageKey = "read" | "shot" | "batter" | "camera" | "check" | "track" | "report";
 type StageState = "waiting" | "active" | "done";
@@ -181,7 +183,7 @@ export function CaptureFlow() {
   const [photoAspect, setPhotoAspect] = useState<number | null>(null);
   const [stages, setStages] = useState<Partial<Record<StageKey, StageState>>>({});
   const [notes, setNotes] = useState<Partial<Record<StageKey, string>>>({});
-  const [error, setError] = useState<{ title: string; body: string; again?: () => void } | null>(null);
+  const [error, setError] = useState<{ title: string; body: string; again?: () => void; own?: Own[] } | null>(null);
   const [remark, setRemark] = useState<{ id: string; title: string; createdAt: string; recordedAt: string } | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
@@ -361,13 +363,13 @@ export function CaptureFlow() {
   /** The second angle filmed from the wrong place: not used, and what to choose instead. */
   const wrongAngle = (want: "front_on" | "side_on", got: string): [string, string] => [
     want === "front_on" ? "Not the front angle" : "Not the side angle",
-    `This video is filmed ${got === "side_on" ? "from the side" : got === "front_on" ? "from the front" : got === "behind" ? "from behind" : "at an angle"}, so it isn't used. Choose a video of the same ball filmed from the ${want === "front_on" ? "front (the bowler's end)" : "side"}.`,
+    `This video is filmed ${got === "side_on" ? "from the side" : got === "front_on" ? "from the front" : got === "behind" ? "from behind" : "at an angle"}, so it can't be put with the other. Choose a video of the same ball filmed from the ${want === "front_on" ? "front (the bowler's end)" : "side"}.`,
   ];
-  /** `again`: the device gave up, not the recording, so the same one can be tried once more. */
-  const fail = (title: string, body: string, again?: () => void) => {
+  /** `again`: the device gave up, not the recording, so the same one can be tried once more. `own`: the videos that have a result of their own all the same. */
+  const fail = (title: string, body: string, again?: () => void, own?: Own[]) => {
     logVisit("failed", title);
     run.current++;
-    setError({ title, body, again });
+    setError({ title, body, again, own });
     setPhase("error");
   };
   const stage = (k: StageKey, st: StageState, note?: string) => {
@@ -1082,6 +1084,24 @@ export function CaptureFlow() {
   }
 
   // ---------- Analyse, store locally, open the report ----------
+  /**
+   * The second video against the first: the same ball when the sound clearly lines up with the shot, or when the
+   * batter's movement does (the hands rise, come down and stop at the same moments in both). Neither: why not.
+   */
+  async function notOneBall(payload: AnalysisPayload, obs: CaptureObservation): Promise<[string, string] | null> {
+    const first = firstRef.current;
+    const shotB = shotTime(payload, obs);
+    stage("report", "active", "Checking it's the same ball, from your movement and the sound");
+    // Without the moment of the shot in one of them there is nothing to line the two up by:
+    // say that, not "different ball" (pair-decide.ts says the same for two phones).
+    if (first?.shot == null || shotB == null)
+      return ["Can't check it's the same ball", "Aline couldn't find the moment of the shot in one of the two videos, so it can't line them up. Film the whole shot in both, from before the bowler's run-up ends until after the follow-through."];
+    const [ea, eb] = await Promise.all([soundEnvelope(first.media), soundEnvelope(fileRef.current)]);
+    const two = sameBallTwoVideos({ a: ea, b: eb }, { a: first.move ?? null, b: handsHeight(obs) }, first.shot, shotB);
+    if (two.verdict === "same") return null;
+    return ["Not the same ball", "Aline couldn't match these two videos as one ball: your movement doesn't line up between them at the moment of the shot, and neither does the sound. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end)."];
+  }
+
   async function finish(finalMarks: Marks, tr: TrackingResult | null = tracking, photoKeyframes?: Record<number, Blob>) {
     if (!tr) return;
     stage("report", "active", "Checking each part of the shot");
@@ -1125,34 +1145,24 @@ export function CaptureFlow() {
         setMediaTimes(attempt.times);
         setTracking(attempt.tr);
       }
+      // Why this video can't be one of a pair: it is still kept, with its own result.
+      let refused: [title: string, body: string] | null = null;
       // Two videos chosen together: the first must be side-on or front-on, read by Aline itself.
       const firstOfTwo = !!twoRef.current?.second && !pairRef.current && !remark && tr.kind === "video";
       if (firstOfTwo && (j.viewChosen || !j.viewTwo || (finalMarks.view !== "side_on" && finalMarks.view !== "front_on")))
-        return fail("Camera angle not detected", `Aline couldn't tell whether ${fileRef.current?.name ?? "the first video"} is filmed from the side or the front, so the two videos aren't used. Choose two videos of the same ball: one filmed from the side, one from the front (the bowler's end), each with the whole body in view.`);
+        refused = ["Camera angle not detected", `Aline couldn't tell whether ${fileRef.current?.name ?? "the first video"} is filmed from the side or the front, so the two can't be put together. Choose two videos of the same ball: one filmed from the side, one from the front (the bowler's end), each with the whole body in view.`];
       // The second angle of a ball is used only when Aline itself read its camera position, and
       // it is the missing one (front-on for a side-on first clip, side-on for a front-on one).
       const want = pairRef.current && !remark && tr.kind === "video" ? otherAngleView(pairRef.current.family) : null;
       if (want) {
         const seenView = finalMarks.view;
-        if (j.viewChosen || !j.viewTwo) return fail("Camera angle not detected", `Aline couldn't tell the camera angle of this video, so it isn't used. Choose a video of the same ball filmed straight from the ${want === "front_on" ? "front (the bowler's end)" : "side"}, with your whole body in view.`);
-        if (seenView !== want) return fail(...wrongAngle(want, seenView));
-        const first = firstRef.current;
-        const shotB = shotTime(payload, attempt.obs);
-        // Chosen together or added from a report: the same ball when the sound clearly lines up with the
-        // shot, or when the batter's movement does (the hands rise, come down and stop at the
-        // same moments in both). Neither: not the same ball.
-        stage("report", "active", "Checking it's the same ball, from your movement and the sound");
-        const [ea, eb] = await Promise.all([soundEnvelope(first?.media), soundEnvelope(fileRef.current)]);
-        // Without the moment of the shot in one of them there is nothing to line the two up by:
-        // say that, not "different ball" (pair-decide.ts says the same for two phones).
-        if (first?.shot == null || shotB == null)
-          return fail("Can't check it's the same ball", "Aline couldn't find the moment of the shot in one of the two videos, so it can't line them up. Film the whole shot in both, from before the bowler's run-up ends until after the follow-through.");
-        const two = sameBallTwoVideos({ a: ea, b: eb }, { a: first.move ?? null, b: handsHeight(attempt.obs) }, first.shot, shotB);
-        if (two.verdict !== "same")
-          return fail("Not the same ball", "Aline couldn't match these two videos as one ball: your movement doesn't line up between them at the moment of the shot, and neither does the sound. Film one ball with two phones at the same time, one from the side and one from the front (the bowler's end).");
+        if (j.viewChosen || !j.viewTwo)
+          refused = ["Camera angle not detected", `Aline couldn't tell the camera angle of this video, so it can't be put with the other. Choose a video of the same ball filmed straight from the ${want === "front_on" ? "front (the bowler's end)" : "side"}, with your whole body in view.`];
+        else if (seenView !== want) refused = wrongAngle(want, seenView);
+        else refused = await notOneBall(payload, attempt.obs);
       }
       // Two videos of a shot the batter didn't name were each read on their own: the angle that is sure names it for both.
-      const shared = want && unchosen && firstRef.current?.checked ? sharedShot(firstRef.current.checked.payload, payload) : null;
+      const shared = want && !refused && unchosen && firstRef.current?.checked ? sharedShot(firstRef.current.checked.payload, payload) : null;
       if (shared && payload.requested_shot !== shared) {
         const obs = askedAs(attempt.obs, shared);
         payload = analyze(obs, { analysisId: id, createdAt });
@@ -1179,6 +1189,11 @@ export function CaptureFlow() {
       if (clipUrl && tr.kind === "video") {
         sessionMedia.set(id, { url: clipUrl, mediaTimes: mediaTimesRef.current });
         sessionCapture.set(id, { tracking: tr, view: finalMarks.view === "front_on" || finalMarks.view === "behind" ? finalMarks.view : "side_on", bowlerSide: finalMarks.bowlerSide, title: kept.title, createdAt, recordedAt, target, unchosen });
+      }
+      if (refused) {
+        timeEnd("report");
+        timeEnd("total");
+        return fail(...refused, undefined, [...(want ? [{ id: pairRef.current!.id, family: pairRef.current!.family }] : []), { id, family: angleFamily(payload) }]);
       }
       stage("report", "done", firstOfTwo && twoRef.current?.second ? "Saved. Now the second video" : "Opening it now");
       timeEnd("report");
@@ -1470,12 +1485,13 @@ export function CaptureFlow() {
                     {noPerson(gate.checks)
                       ? "We couldn't see a batter in any frame. Film the whole batter, head to feet."
                       : (gate.checks.find((c) => c.status === "fail")?.correction ?? "The recording doesn't show enough of the batter.")}{" "}
-                    Nothing has been processed or saved.
+                    {twoStep === 2 ? "The first video&apos;s result is saved." : "Nothing was saved."}
                   </p>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                   {scan && scan.windows.length > 1 && <button className="btn btn-primary btn-lg" onClick={() => openChange("shot")}>Pick the shot myself</button>}
                   <button className={`btn btn-lg ${scan && scan.windows.length > 1 ? "btn-ghost" : "btn-primary"}`} onClick={() => { resetClip(); setPhase("add"); }}>Use another video</button>
+                  {twoStep === 2 && pair && <Link className="btn btn-ghost btn-lg" href={`/report/${pair.id}`}>See the first result</Link>}
                 </div>
                 <div className="border-t border-line">
                   <Fold title="What was checked" hint={checked(noPerson(gate.checks) ? unseenChecks(gate.checks) : gate.checks)}>
@@ -1510,8 +1526,20 @@ export function CaptureFlow() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                   {error.again && <button className="btn btn-primary btn-lg" onClick={error.again}>Try again</button>}
                   <button className={`btn btn-lg ${error.again ? "btn-ghost" : "btn-primary"}`} onClick={() => { resetClip(); setPhase("add"); }}>Try another file</button>
-                  {pair ? <Link className="btn btn-ghost btn-lg" href={`/report/${pair.id}`}>Back to the report</Link> : <Link className="btn btn-ghost btn-lg" href="/guide">How to film</Link>}
+                  {error.own ? null : pair ? <Link className="btn btn-ghost btn-lg" href={`/report/${pair.id}`}>Back to the report</Link> : <Link className="btn btn-ghost btn-lg" href="/guide">How to film</Link>}
                 </div>
+                {error.own && (
+                  <div>
+                    <p className="font-semibold">{error.own.length > 1 ? "You can still see both results" : "You can still see this video&apos;s result"}</p>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      {error.own.map((o, i) => (
+                        <Link key={o.id} className="btn btn-ghost btn-lg" href={`/report/${o.id}`}>
+                          {error.own!.length === 1 ? "See it" : o.family === error.own![1 - i]!.family || !o.family ? `Video ${i + 1}` : o.family === "side" ? "From the side" : "From the front"}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </>
             )}
         </div>

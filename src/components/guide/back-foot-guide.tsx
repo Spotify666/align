@@ -64,7 +64,7 @@ export function BackFootGuide() {
           <p className="mt-4 text-sm text-fg-subtle">Coaching ranges, still being tested. No published lab measurements of this shot were found.</p>
         </Fold>
         <Fold title="How Aline knows it" hint="Four things must all be seen">
-          <p className="text-fg-muted">You didn&apos;t stride forward, you went back, you stayed tall, and the bat defended. A front-foot defence, a pull or a cut is named for what it is, and never scored as a back-foot defence.</p>
+          <p className="text-fg-muted">You didn&apos;t stride forward, you went back, you stayed tall, and the bat defended. A front-foot defence, a pull or a cut is called what it is, and isn&apos;t scored as a back-foot defence.</p>
         </Fold>
         <Fold title="Where this comes from" hint={`${BFD_SOURCES.length} coaching sources`}>
           <ul>

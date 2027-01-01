@@ -62,7 +62,7 @@ export const SCREENS: Screen[] = [
     options: [
       ["Check your shot", "Opens the check screen."],
       ["Your last shot", "Its one fix, and the report a tap away."],
-      ["The line Aline reads", "A real defence, played slowly, with the line on it."],
+      ["What Aline looks at", "A real defence, played slowly, with the line on it."],
     ],
     captured: GENERATED,
   },
@@ -72,6 +72,7 @@ export const SCREENS: Screen[] = [
     options: [
       ["Record a shot", "Opens the phone's camera."],
       ["Upload a video", "One already on the phone or computer."],
+      ["No video yet? See an example", "What comes back, before filming anything."],
       ["Other ways", "Photos, a camera guide, or two angles of one ball."],
     ],
   },
@@ -80,7 +81,7 @@ export const SCREENS: Screen[] = [
     says: "Asked once, at the first shot: which hand, and the age if they like. No sign-up.",
     options: [
       ["Right-handed, Left-handed", "Tells Aline which foot is the front one."],
-      ["Age", "Optional. It sets the pictures and the words, never the result."],
+      ["Age", "Optional. It changes the pictures and the words, not the result."],
     ],
   },
   {
@@ -90,7 +91,7 @@ export const SCREENS: Screen[] = [
   },
   {
     id: "lineup", name: "Line up the camera", route: "/check, Other ways", href: "/check",
-    says: "A frame for the batter, a line for the feet and a level, before recording. A guide, never a gate.",
+    says: "A frame for the batter, a line for the feet and a level, before recording. Only a guide. You can skip it.",
     options: [["Record now", "Opens the phone's own camera, which records better than a web page can."]],
     captured: "The green picture is the browser's test camera, standing in for a phone's.",
   },
@@ -106,6 +107,7 @@ export const SCREENS: Screen[] = [
     options: [
       ["Good, Fix, Remember", "What went well, the one thing to change, a cue to say to yourself."],
       ["Check your shot, See the drill", "The next ball, or the practice for this one."],
+      ["Did Aline get the shot right?", "On your own shots: yes, or which shot it really was."],
       ["Share, PDF", "A picture to send, or the report on paper."],
     ],
     captured: GENERATED,
@@ -211,7 +213,7 @@ export const SCREENS: Screen[] = [
   },
   {
     id: "sample-drive", name: "Another shot", route: "/report/…", href: "/sample/drive",
-    says: "A shot Aline doesn't grade yet is named where it can be, and never passed as a defence.",
+    says: "A shot Aline doesn't grade yet is named where it can be. It isn't called a defence.",
     options: [["Check your shot", "Film a defence to get a full answer."]],
   },
   {
@@ -273,6 +275,7 @@ export const SCREENS: Screen[] = [
     options: [
       ["Find a shot, All results", "Search and filter."],
       ["A shot", "Opens its report."],
+      ["How often is Aline right?", "By your own answers, and those shots as a file to send."],
     ],
     captured: GENERATED,
   },
@@ -286,7 +289,7 @@ export const SCREENS: Screen[] = [
     id: "profile", name: "Profile", route: "/profile", href: "/profile",
     says: "How you bat, your age and how much detail you want. All of it can be left alone.",
     options: [
-      ["How much detail?", "Beginner, Amateur or Professional changes the words, never the measuring."],
+      ["How much detail?", "Beginner, Amateur or Professional changes the words. The measuring stays the same."],
       ["Your data", "Download it or delete it."],
     ],
   },
@@ -442,7 +445,7 @@ export const FLOWS: Flow[] = [
   },
   {
     id: "answers", name: "When it isn't a clear defence", who: "The batter",
-    goal: "An honest answer and what to do next, never a confident wrong one.",
+    goal: "It says so when it isn't sure, and what to do next.",
     steps: ["sample-ffd_as_bfd", "sample-drive", "sample-occluded", "sample-photo", "sample-capture_failed"],
   },
   {

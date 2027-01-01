@@ -24,6 +24,7 @@ import type { CompareReference } from "./evidence-viewer";
 import { CloudSave } from "../cloud/cloud-save";
 import { DeleteReport } from "./delete-report";
 import { ShotNotes } from "./shot-notes";
+import { WasItRight } from "./was-it-right";
 import { holdUpdates } from "@/lib/fresh";
 
 type State =
@@ -254,6 +255,17 @@ export function LocalReport({ id }: { id: string }) {
             ? `Tap the ${unseen} in a few pictures, about 30 seconds, for the checks that need ${unseen === "ball and bat" ? "them" : "it"}.`
             : `Aline couldn't follow the ${unseen}. Tapping ${unseen === "ball and bat" ? "them" : "it"} in a few pictures, about 30 seconds, can confirm the shot.`
           : null
+      }
+      asked={
+        state.remote || p.mode === "posture_screen" ? null : (
+          <WasItRight
+            shot={state.stored}
+            onAnswer={async (played) => {
+              await updateAnalysis(id, { played });
+              setState((s) => (s.kind === "ready" && s.stored.id === id ? { ...s, stored: { ...s.stored, played } } : s));
+            }}
+          />
+        )
       }
       coach={state.stored.cloud && !state.shared ? <CoachFeedback analysisId={id} /> : null}
       notes={

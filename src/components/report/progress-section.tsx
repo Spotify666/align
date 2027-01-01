@@ -19,7 +19,7 @@ export function ProgressSection({ baseline, metrics, numbers }: { baseline: Base
   if (!baseline.length)
     return (
       <div className="space-y-5">
-        <p className="max-w-xl text-lg">Check {NEEDED} of this shot and every new one is set beside your own usual.</p>
+        <p className="max-w-xl text-lg">Check {NEEDED} of this shot and every new one is compared with how you usually play it.</p>
         {all}
       </div>
     );

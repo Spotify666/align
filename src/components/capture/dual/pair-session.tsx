@@ -40,7 +40,7 @@ export function PairSession() {
       <h1 className="display mt-2 text-title sm:text-5xl">Two phones, one ball</h1>
       {kept === undefined ? null : kept ? <Paired key={kept.code} first={kept} /> : <Choose />}
       {/* Comes with the step above it, so nothing on the page moves when that is read. */}
-      <p className={`mt-10 text-sm text-fg-muted ${kept === undefined ? "invisible" : ""}`}>Only numbers pass between the phones, never the video or its sound. Nothing is stored on the way.</p>
+      <p className={`mt-10 text-sm text-fg-muted ${kept === undefined ? "invisible" : ""}`}>The phones only send each other numbers. Your video and its sound stay where they are, and we don&apos;t keep any of it.</p>
     </div>
   );
 }

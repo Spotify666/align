@@ -88,7 +88,7 @@ export function TechnicalSection({
       <Part title="The report in words" hint="For reading out, or sending to a coach">
         <WrittenReport p={p} stored={stored} narrative={narrative} />
       </Part>
-      <Part title="Limits and versions" hint="What this can't say, and what made it">
+      <Part title="Limits and versions" hint="What Aline can't tell you, and the app version">
         <div className="max-w-2xl space-y-8">
           <Limitations payload={p} />
           <Versions payload={p} result={result} />

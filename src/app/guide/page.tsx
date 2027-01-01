@@ -87,7 +87,7 @@ export default function GuidePage() {
             </div>
           </div>
         </Fold>
-        <Fold as="h2" id="upload" title="What Aline does with it" hint="All on your phone, by itself">
+        <Fold as="h2" id="upload" title="What Aline does with it" hint="It all happens on your phone">
           <dl className="space-y-3">
             {STEPS.map(([t, d]) => (
               <div key={t}>

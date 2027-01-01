@@ -282,7 +282,7 @@ function ShareShot({ analysisId, signature, payload, sharedId, onChange }: { ana
       </div>
     );
   return (
-    <Fold title="Let other batters compare" hint="Its numbers and a name you choose, never the video">
+    <Fold title="Let other batters compare" hint="Shares its numbers and a name you choose, not the video">
       <form
         className="flex max-w-md flex-col gap-3 sm:flex-row sm:items-end"
         onSubmit={async (e) => {

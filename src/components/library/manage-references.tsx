@@ -184,7 +184,7 @@ function NewReferenceForm({ shots, onSaved }: { shots: Array<{ a: StoredAnalysis
       </Field>
       <Pills label="Who they are" options={KINDS} value={kind} onChange={setKind} />
       <Pills label="Batting hand" options={HANDS} value={hand} onChange={setHand} />
-      <Field label="The shot" id="ref-shot" note="Check their clip in Aline on this device first. Its numbers are shared, never the video.">
+      <Field label="The shot" id="ref-shot" note="Check their clip in Aline on this device first. Its numbers are shared, not the video.">
         <select id="ref-shot" className="field w-full" value={shotId} onChange={(e) => setShotId(e.target.value)}>
           <option value="">Choose a confirmed front-foot defence</option>
           {shots.map(({ a, sig }) => (

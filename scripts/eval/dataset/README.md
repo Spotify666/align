@@ -59,6 +59,12 @@ Also reported, not gated yet: how often the verdict survives Contact moving to e
 own stated uncertainty (`verdictHolds`). On the three exported real tracks in the repo it does
 not always (docs/12).
 
+## A quicker start: the batter's own answers
+
+On Your shots, "How often is Aline right?" makes one file of every shot the batter answered for: tracked points and which shot it
+was, no video. `TEST_SHOTS=<file> npx vitest run --config scripts/eval/vitest.config.ts scripts/eval/test-shots.probe.ts` says how often the
+name is right on them today. It can't time a moment or stand in for the gate above.
+
 ## Label meanings
 
 - Times are **media time of the source file in ms**, never analysed-frame numbers.

@@ -52,7 +52,7 @@ export default function DesignSystemPage() {
           <Hold
             more={
               <>
-                <p>Orange is the line, the moment being looked at, and the one main action. It is never a surface and never means good.</p>
+                <p>Orange is the line, the moment being looked at, and the one main action. It isn&apos;t used for backgrounds, or to mean good.</p>
                 <p>A state always has a word as well as a colour. Everything here is drawn by the app&apos;s own parts, from generated examples.</p>
               </>
             }
@@ -111,7 +111,7 @@ export default function DesignSystemPage() {
         </div>
       </Block>
 
-      <Block title="A check" rule="The bar is the range, the point is the batter. One that wasn't read says so, never zero.">
+      <Block title="A check" rule="The bar is the range, the point is the batter. One that wasn't read says so instead of showing zero.">
         <TrackKey usual={false} />
         <MeasureList>
           {shown.map((m) => (
