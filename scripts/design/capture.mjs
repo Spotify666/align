@@ -66,7 +66,9 @@ async function phone({ ageBand = "adult", kept = [], models = [], who = null, se
     async save(id) {
       made.add(id);
       if (only && !only.includes(id)) return;
-      await page.waitForTimeout(500);
+      // The batter is drawn a moment after the page (longer where a processor does a graphics chip's work).
+      const drawing = await page.evaluate(() => [...document.querySelectorAll("canvas")].some((c) => { const r = c.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }));
+      await page.waitForTimeout(drawing ? 5000 : 500);
       await page.screenshot({ path: join(OUT, `${id}.jpg`), type: "jpeg", quality: 72 });
     },
   };
@@ -331,7 +333,8 @@ const parts = {
 };
 
 // A few at a time: one of them runs the pose model.
-const left = Object.entries(parts);
+const some = process.env.PARTS?.split(","); // some of the walks, by name
+const left = Object.entries(parts).filter(([name]) => !some || some.includes(name));
 await Promise.all(
   Array.from({ length: 3 }, async () => {
     while (left.length) {
@@ -351,6 +354,7 @@ const wanted = new Set(SCREENS.map((s) => s.id));
 const kept = readdirSync(OUT).map((f) => f.replace(/\.jpg$/, ""));
 const missing = [...wanted].filter((id) => !made.has(id));
 const unused = kept.filter((id) => !wanted.has(id));
+if (some) process.exit(process.exitCode ?? 0);
 if (missing.length) console.log("Not captured here, but on the map:", missing.join(", "));
 if (unused.length) console.log("A picture of a screen no longer on the map (delete it):", unused.join(", "));
 if (missing.length) process.exitCode = 1;
