@@ -48,6 +48,8 @@ interface Props {
   narrative?: Report;
   /** Where the report was opened from. */
   back: { href: string; label: string };
+  /** Was Aline right? Asked of the batter under their own answer. */
+  asked?: ReactNode;
   /** What a coach said about it: the first row, there only when there is something to read. */
   coach?: ReactNode;
   /** The batter's own name and notes for it: the last row. */
@@ -93,7 +95,7 @@ const noSubscribe = () => () => {};
 type SectionId = "model" | "evidence" | "training" | "comparison" | "progress" | "technical";
 
 export function ReportView({
-  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, filmed, analysisId, onAnalyseAs, unchosen, printHref, canShare, answerHref, modelCheck, modelRow,
+  payload: stored, obs, videoUrl, mediaTimes, keyframes, baseline, reference, narrative, back, asked, coach, notes, actions, notice, markHref, angleLink, otherAngle, session, onView, title, filmed, analysisId, onAnalyseAs, unchosen, printHref, canShare, answerHref, modelCheck, modelRow,
 }: Props) {
   // The stored result's own sentences, in a reader's words (lib/display-text.ts).
   const p = useMemo(() => forDisplay(stored), [stored]);
@@ -303,6 +305,8 @@ export function ReportView({
             <Camera size={18} aria-hidden /> {angleLink.label}
           </Link>
         )}
+        {/* Where the next step is to check it as the other defence, that result is the one to ask about. */}
+        {asked && !switchTo && <div className="mt-8">{asked}</div>}
       </section>
 
       {p.demo && <div className="mt-9 max-w-md">{whoFor}</div>}

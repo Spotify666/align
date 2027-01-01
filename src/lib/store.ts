@@ -2,6 +2,7 @@
 // On-device store (IndexedDB). Analyses work fully offline and signed-out; cloud
 // sync is an explicit, consented action. Raw video is never written here.
 
+import type { Played } from "./test-shots";
 import type { AnalysisLevel } from "@/engine/summary";
 import type { AnalysisPayload, TargetShot } from "@/engine/types";
 import type { AgeView } from "./age-view";
@@ -24,6 +25,8 @@ export interface StoredAnalysis {
   sharedProfileId?: string | null;
   /** The same ball filmed from the other angle (side / front), when the batter added it. */
   otherAngle?: string | null;
+  /** Which shot the batter says it really was (lib/test-shots.ts). Kept on this device; the result never changes with it. */
+  played?: Played;
   /** What the batter set for this check. `intended`: the shot they said it was; null when they left it to Aline; absent on analyses saved before the choice was optional. */
   session?: {
     level: AnalysisLevel | null;
@@ -169,6 +172,7 @@ export function checkedAgain(was: StoredAnalysis | undefined, next: StoredAnalys
     tags: was.tags,
     representative: was.representative,
     otherAngle: was.otherAngle,
+    ...(was.played ? { played: was.played } : {}),
     session: was.session ? { ...was.session, intended: next.session?.intended } : next.session,
     ...(next.id === was.id ? { sharedProfileId: was.sharedProfileId } : {}),
   };
@@ -180,7 +184,7 @@ function askToKeep() {
 }
 
 /** Read and written in one go: two changes a moment apart (a note left by tapping the tick under it) both stay. */
-export async function updateAnalysis(id: string, patch: Partial<Pick<StoredAnalysis, "title" | "notes" | "tags" | "representative" | "cloud" | "sharedProfileId" | "otherAngle" | "session">>) {
+export async function updateAnalysis(id: string, patch: Partial<Pick<StoredAnalysis, "title" | "notes" | "tags" | "representative" | "cloud" | "sharedProfileId" | "otherAngle" | "session" | "played">>) {
   const here = unkept.get(id);
   if (here) return void (here.stored = { ...here.stored, ...patch });
   await tx(["analyses"], "readwrite", (t) => {

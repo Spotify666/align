@@ -7,13 +7,15 @@ import { th } from "@/engine/registry";
 import type { TargetShot } from "@/engine/types";
 import { shotOf } from "./shot-words";
 import type { StoredAnalysis } from "./store";
+import { deniedBy } from "./test-shots";
 
 /** Confirmed shots of one kind before a usual says anything. */
 export const USUAL_NEEDS = th("baseline.min_deliveries");
 const AT_MOST = 10;
 
+/** Confirmed, and not said by the batter to have been another shot. */
 export const confirmed = (all: readonly StoredAnalysis[], shot: TargetShot) =>
-  all.filter((a) => a.payload.analysis_status === "valid" && shotOf(a) === shot).sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+  all.filter((a) => a.payload.analysis_status === "valid" && shotOf(a) === shot && !deniedBy(a)).sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
 
 /** `shots`: confirmed ones of one kind, newest first. */
 export function usualFrom(shots: readonly StoredAnalysis[]): Baseline {

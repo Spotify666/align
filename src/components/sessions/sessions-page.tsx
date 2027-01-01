@@ -15,6 +15,7 @@ import { listAnalyses, loadProfile, type StoredAnalysis } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
 import { Chevron } from "../icons";
 import { STATUS_META, statusLabel } from "../report/status";
+import { HowRight } from "./how-right";
 import { ShotThumb } from "./shot-thumb";
 
 type CloudRow = { id: string; recorded_at: string; title: string | null; status: AnalysisStatus; requested_shot: TargetShot | null };
@@ -154,6 +155,9 @@ export function SessionsPage() {
               </ul>
             </section>
           ))}
+          <div className="mt-8">
+            <HowRight shots={shots} />
+          </div>
           {clears && (
             <p className="mt-6 text-sm text-fg-muted">
               Safari clears these after 7 days without a visit. Save a report to your account{clears === "phone" ? ", or use Aline from your Home Screen," : ""} to keep it.

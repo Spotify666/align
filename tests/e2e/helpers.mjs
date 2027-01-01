@@ -49,10 +49,12 @@ export const putShots = (page, rows) =>
   }, rows);
 
 const DAY = 86400000;
+/** Which shot they said some of them were: two Aline had right, one it had wrong. */
+const ANSWERED = { 2: "front_foot_defence", 3: "front_foot_defence", 5: "cut" };
 /** What a person has kept after ten weeks: ten shots, one of them another shot. */
 export const tenShots = () =>
   Promise.all(Array.from({ length: 10 }, (_, i) =>
-    generatedShot({ key: i === 4 ? "drive" : "valid_ffd", options: { seed: 20 + i }, id: `00000000-0000-4000-8000-0000000000${10 + i}`, at: new Date(Date.UTC(2026, 9, 1) + i * 7 * DAY).toISOString(), title: i % 3 ? "" : `Nets ${i + 1}` })));
+    generatedShot({ key: i === 4 ? "drive" : "valid_ffd", options: { seed: 20 + i }, id: `00000000-0000-4000-8000-0000000000${10 + i}`, at: new Date(Date.UTC(2026, 9, 1) + i * 7 * DAY).toISOString(), title: i % 3 ? "" : `Nets ${i + 1}`, ...(ANSWERED[i] ? { played: ANSWERED[i] } : {}) })));
 /** A shot model of their own, as it starts. */
 export const aModel = () => newModel({ name: "My defence", shot: "front_foot_defence", battingSide: "right", angles: "both", heightCm: 172 });
 /** Puts a person's shots, models and answers about the batter on the device, as if they had been made there. */

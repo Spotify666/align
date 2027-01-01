@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Privacy" };
 const KEPT: Array<{ title: string; hint: string; says: string[] }> = [
   { title: "Your video", hint: "Never leaves your device", says: ["It is read in your browser. Aline has no way to send a video anywhere: a saved report carries numbers and a few small stills, not the clip."] },
   { title: "The report", hint: "On your device, and in your account only if you save it there", says: ["The answer, the measures and the words.", "With it: where your joints, the bat and the ball were, picture by picture, and a few small stills that show what the answer rests on."] },
+  { title: "Your answers on whether Aline was right", hint: "On your device only", says: ["Which shot you say it really was. It leaves only in a file you make and send yourself: body points and your answers, without a video, a picture, a name or a day."] },
   { title: "Your profile", hint: "On your device, with the basics in your account if you sign in", says: ["Which way you bat, height, age and level, and any body measurements you give.", "Body measurements stay on this device."] },
   { title: "Shot models", hint: "On your device only", says: ["Your own picture of a correct shot leaves only as text you take out yourself."] },
   { title: "Your coach's notes", hint: "You and that coach, nobody else", says: ["Their view of a shot you shared, what to work on, and any drill they set.", "Every change is written in a history you can both read. A coach can never change Aline's result."] },

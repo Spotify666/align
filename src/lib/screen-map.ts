@@ -72,6 +72,7 @@ export const SCREENS: Screen[] = [
     options: [
       ["Record a shot", "Opens the phone's camera."],
       ["Upload a video", "One already on the phone or computer."],
+      ["No video yet? See a sample answer", "What comes back, before filming anything."],
       ["Other ways", "Photos, a camera guide, or two angles of one ball."],
     ],
   },
@@ -106,6 +107,7 @@ export const SCREENS: Screen[] = [
     options: [
       ["Good, Fix, Remember", "What went well, the one thing to change, a cue to say to yourself."],
       ["Check your shot, See the drill", "The next ball, or the practice for this one."],
+      ["Did Aline name the right shot?", "On your own shots: yes, or which shot it really was."],
       ["Share, PDF", "A picture to send, or the report on paper."],
     ],
     captured: GENERATED,
@@ -273,6 +275,7 @@ export const SCREENS: Screen[] = [
     options: [
       ["Find a shot, All results", "Search and filter."],
       ["A shot", "Opens its report."],
+      ["How often is Aline right?", "By your own answers, and those shots as a file to send."],
     ],
     captured: GENERATED,
   },

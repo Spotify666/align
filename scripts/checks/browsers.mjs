@@ -326,6 +326,19 @@ async function check(engine) {
     await until(() => document.querySelectorAll('a[href^="/report/"]').length === 1 && /Nets with Sam/.test(document.querySelector("main").innerText), "searching doesn't find the shot by its new name");
     await tap("Nets with Sam", "a");
     await until(() => !!document.querySelector("#verdict"), "the found shot doesn't open");
+    // Was Aline right? Said to have been another shot, it stays said, and counts on Your shots.
+    await tap("No", "fieldset label");
+    await tap("Cut", "fieldset label");
+    await until(() => document.querySelector("main").innerText.includes("You said it was a cut."), "the batter's own answer isn't taken");
+    await open("/sessions");
+    await until(listed, "the shots aren't listed after an answer", 8000, 9);
+    ok((await text()).includes("You said it was a cut."), "the list still gives advice for a shot they say they didn't play");
+    await tap("How often is Aline right?", "summary");
+    await tap("Make the file", "button");
+    await until(() => [...document.querySelectorAll("button")].some((e) => e.innerText.trim() === "Save the file"), "the file of test shots isn't made");
+    await fits("how often Aline is right");
+    await tap("Nets with Sam", "a");
+    await until(() => document.querySelector("main").innerText.includes("You said it was a cut."), "the answer is gone when the shot is opened again");
     await tap("Delete", "button");
     await tap("Delete", '[role="group"] button');
     await until((n) => location.pathname === "/sessions" && document.querySelectorAll('a[href^="/report/"]').length === n, "a deleted shot is still listed", 8000, 8);

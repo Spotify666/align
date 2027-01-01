@@ -5,6 +5,7 @@ import { plainSummary, readingLevel } from "@/engine/summary";
 import type { TargetShot } from "@/engine/types";
 import { plainWords } from "./display-text";
 import type { LocalProfile, StoredAnalysis } from "./store";
+import { deniedBy, playedWords } from "./test-shots";
 
 export const SHOT_NAME: Record<TargetShot, string> = { front_foot_defence: "Front-foot defence", back_foot_defence: "Back-foot defence" };
 export const shotOf = (a: Pick<StoredAnalysis, "payload">): TargetShot => a.payload.requested_shot ?? "front_foot_defence";
@@ -37,6 +38,8 @@ const summaryOf = (a: StoredAnalysis, profile: LocalProfile) => {
 
 /** What to fix, or the answer when there is nothing to fix. */
 export function shotWords(a: StoredAnalysis, profile: LocalProfile): string {
+  // Advice for a shot they say they didn't play would be no use to them.
+  if (deniedBy(a)) return `You said it was ${playedWords(a.played!)}.`;
   const sum = summaryOf(a, profile);
   const fix = sum.lines.find((l) => l.kind === "fix")?.text;
   if (fix) return plainWords(fix);
