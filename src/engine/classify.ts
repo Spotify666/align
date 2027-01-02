@@ -213,6 +213,10 @@ const FAMILIES: Array<{ label: string; members: ShotClass[] }> = [
   { label: "a back-foot shot", members: ["back_foot_defence", "pull", "hook", "cut"] },
 ];
 
+/** Whether a family of shots leaves no room for a defence of either kind. */
+export const rulesOutDefence = (family: string | null): boolean =>
+  FAMILIES.some((f) => f.label === family && !f.members.includes("front_foot_defence") && !f.members.includes("back_foot_defence"));
+
 /**
  * Probability of the leading alternative to the shot being analysed (a front-foot defence
  * unless said otherwise): the most likely other shot, or family of related shots, whichever

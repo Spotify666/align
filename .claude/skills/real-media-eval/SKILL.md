@@ -31,6 +31,9 @@ Kept outside the repo (scratchpad or `/home/user/ext`). Sources used so far — 
   Can't be told: g02c01 g02c05 g02c07 g03c01 g08c01 g08c03 g08c06 g10c03 g11c02 g20c01 g20c04. Other shots: the rest used (g03c03 a sweep, g10c06 a pull). g13 has a coach throwing in
   front of the camera. Found the faults of engine 0.9.6.
 
+- The rest of both sets (2027-01-02; private testing, never committed): UCF101 g01 g04 g05 g06 g07 g12 g15 g16 g17 g18 g19 g23 g24, no clear defence among them (can't be told: g06c01 g06c07 g15c02
+  g16c02 g16c03 g16c04 g18c03 g19c03 g19c04 and g23); and from the match set `defense_0015` to `defense_0116`, every fourth or so. `defense_0092` found the fault of engine 0.9.7.
+
 Headless Chromium can't decode H.264: transcode to VP9 in MP4
 (`ffmpeg -i in.mp4 -c:v libvpx-vp9 -b:v 1500k -deadline realtime -cpu-used 8 -an out.mp4`).
 

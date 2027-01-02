@@ -24,8 +24,8 @@ export function Choices() {
         label="The batter shown"
         labelHidden
         options={[
-          { id: "right", label: "Right-handed" },
-          { id: "left", label: "Left-handed" },
+          { id: "right", label: "Right", name: "Right-handed" },
+          { id: "left", label: "Left", name: "Left-handed" },
         ]}
         value={hand}
         onChange={setHand}

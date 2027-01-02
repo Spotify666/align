@@ -23,7 +23,7 @@ import { pictureAt, Reel, reelUrl, TIMES } from "@/lib/motion/reel";
 import { toScreen } from "@/lib/motion/view";
 import { askHand, loadProfile, onShownHand, shownHand, type Hand } from "@/lib/store";
 
-const HANDS = [{ id: "right", label: "Right-handed" }, { id: "left", label: "Left-handed" }] as const;
+const HANDS = [{ id: "right", label: "Right", name: "Right-handed" }, { id: "left", label: "Left", name: "Left-handed" }] as const;
 
 const noSubscribe = () => () => {};
 
@@ -186,9 +186,9 @@ export function BatterShot() {
   const again = here ? held !== null || played : offered && !asked;
 
   return (
-    <figure ref={wrap} className="batter-figure">
-      {/* Which hand he bats with, both choices in sight and the one showing marked. Over the empty space above his head. */}
-      <div className="batter-hand relative z-10">
+    <figure ref={wrap} className="batter-figure relative">
+      {/* Which hand he bats with, both choices in sight and the one showing marked. In the empty corner behind him, taking no room of its own. */}
+      <div className="batter-hand absolute top-0 left-0 z-10">
         <Pills
           joined
           label="The batter shown"

@@ -708,15 +708,6 @@
 :root[data-hand="left"][data-theme="light"] .batter-stance {
   background-image: url("/art/batter/stance-left-light.webp");
 }
-/* The two hands to choose from lie over the empty space above his head. */
-.batter-hand {
-  margin: 1rem auto -1.75rem;
-}
-@media (min-width: 64rem) {
-  .batter-hand {
-    margin-bottom: -4rem;
-  }
-}
 .batter-line {
   transition: opacity 160ms;
 }
@@ -754,17 +745,17 @@
    phone, held either way. */
 @media (max-width: 63.99rem) {
   .landing .batter-stance {
-    max-width: calc(max(100svh - 26.5rem, 8rem) * var(--ar));
+    max-width: calc(max(100svh - 24.5rem, 8rem) * var(--ar));
   }
 }
 @media (min-width: 40rem) and (max-width: 63.99rem) {
   .landing .batter-stance {
-    max-width: calc(max(100svh - 33.25rem, 8rem) * var(--ar));
+    max-width: calc(max(100svh - 31.25rem, 8rem) * var(--ar));
   }
 }
 @media (min-width: 40rem) and (max-height: 32rem) {
   .landing .batter-stance {
-    max-width: calc(max(100svh - 14rem, 9rem) * var(--ar));
+    max-width: calc(max(100svh - 12rem, 9rem) * var(--ar));
   }
 }
 /* The printed report (Save as PDF): A4, nothing but the report, sections kept whole. */
@@ -930,24 +921,28 @@ dialog:focus,
   outline-offset: 2px;
 }
 
-/* A few choices in one slim switch; the highlight glides to the one chosen (components/common/pills.tsx, `joined`). */
+/* A few choices in one small switch, drawn slimmer than the 44 px a thumb can press; the highlight glides to the one chosen (components/common/pills.tsx, `joined`). */
 .switch {
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   width: fit-content;
   max-width: 100%;
-  margin-inline: auto;
-  padding-inline: 4px;
+  padding-inline: 3px;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
   border-radius: 999px;
   background: var(--raised);
   border: 1px solid var(--line);
 }
 .switch-thumb {
   position: absolute;
-  inset: 4px auto 4px 4px;
-  width: calc((100% - 8px) / var(--n));
-  border-radius: inherit;
+  inset: 10px auto 10px 3px;
+  width: calc((100% - 6px) / var(--n));
+  border-radius: 999px;
   background: var(--fg);
   transform: translateX(calc(100% * var(--on)));
 }
@@ -960,9 +955,10 @@ dialog:focus,
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0 1.125rem;
+  min-width: 48px;
+  padding: 0 0.7rem;
   white-space: nowrap;
-  font-size: min(0.875rem, 5vw);
+  font-size: min(0.8125rem, 5vw);
   font-weight: 550;
   color: var(--fg-muted);
   cursor: pointer;
@@ -980,18 +976,13 @@ dialog:focus,
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
-@media (max-width: 24rem) {
-  .switch-choice {
-    padding-inline: 0.75rem;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .switch[data-used] .switch-thumb {
     transition: none;
   }
 }
 @media (forced-colors: active) {
-  .switch {
+  .switch::before {
     border-color: ButtonText;
   }
   .switch-thumb {
