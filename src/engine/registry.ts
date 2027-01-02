@@ -8,7 +8,7 @@ import { FRONTAL_METRICS } from "./frontal";
 import { LINE_BANDS, LINE_SOURCE } from "./alignment";
 import { BFD_METRICS, BFD_METRIC_VERSION } from "./backfoot-defs";
 
-export const ENGINE_VERSION = "0.9.8";
+export const ENGINE_VERSION = "0.9.9";
 export const METRIC_VERSION = "ffd-0.6.0";
 export const CLASSIFIER_VERSION = "prototype-bands-0.5.0";
 export const POSE_MODEL = "mediapipe-pose_landmarker_full-float16-v1";
@@ -55,6 +55,7 @@ export const THRESHOLDS = {
   "ffd.accept.max_unknown": { value: 0.1, unit: "probability", rationale: "Out-of-distribution mass must be small." },
   "ffd.accept.min_evidence_coverage": { value: 0.75, unit: "fraction", rationale: "Most discriminative features must be observed." },
   "stroke.min_hand_speed": { value: 0.6, unit: "× stature/s", rationale: "Below this peak hand speed, and without a front-foot stride, no batting stroke was played (a still pose, someone standing in shot)." },
+  "stroke.min_hands_down": { value: 0.25, unit: "× stature/s", rationale: "Without the bat and ball, a defence is not confirmed when the hands were seen and neither came down: they come down to meet the ball. In every real or filmed defence confirmed so far a hand came down, against the hips, at 0.38 and more (over a tenth of a second); a coach stepping back and across while talking, the bat held still, read 0.15 and had been confirmed as a back-foot defence (2027-01-02)." },
   "ffd.min_head_drop": { value: 0.05, unit: "× stature", rationale: "A front-foot defence goes forward and down into the ball: the head drops, or the hips do as the front knee bends (either is enough: a beginner may stay upright or keep the leg straight). Real defences lowered the head 0.17–0.39 × height; a stance and backlift with no stroke, 0.03." },
   "ffd.min_hip_drop": { value: 0.03, unit: "× stature", rationale: "Hips: real defences 0.10–0.23 × height; a stance and backlift 0.02; back-foot shots about 0." },
   "stroke.max_zoom_for_rejection": { value: 1.8, unit: "× size change", rationale: "Broadcast clips that zoomed 2.3–2.4× during the stroke were classified correctly only 2 times in 3 (a defence read as a drive). Past this zoom no different shot is named; the result is uncertain instead." },

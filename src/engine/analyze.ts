@@ -257,6 +257,30 @@ const hasName = (cls: Classification, f: ReturnType<typeof extractFeatures>, bat
 /** Shots a defence can't be told from until the ball has been met. A pull or a sweep shows itself before it. */
 const couldBeDefence = (cls: Classification, named: boolean) => cls.top === "front_foot_drive" || (!named && !rulesOutDefence(cls.family));
 
+/**
+ * How fast the hands came down to meet the ball (× height/s, over a tenth of a second) in the second before a moment. Every
+ * defence has a downswing; someone showing where the feet go, the bat held still, has none. NaN when the hands weren't seen.
+ */
+export function handsDownSpeed(scene: ReturnType<typeof buildScene>, at: number): number {
+  if (!scene.dt) return NaN;
+  const step = Math.max(1, Math.round(0.1 / scene.dt));
+  let fastest = NaN;
+  // Against the hips: the body sinking into a stride carries the hands down with it.
+  const hips = (i: number) => ((scene.inPicture(i, "front_hip")?.[1] ?? NaN) + (scene.inPicture(i, "back_hip")?.[1] ?? NaN)) / 2;
+  // Each hand on its own: the tracker often misreads one, and one seen coming down is enough.
+  for (const wrist of ["front_wrist", "back_wrist"] as const) {
+    const u = smooth(Array.from({ length: scene.n }, (_, i) => (scene.inPicture(i, wrist)?.[1] ?? NaN) - hips(i)), Math.max(1, Math.round(0.03 / scene.dt)));
+    for (let i = Math.max(step, at - Math.round(1 / scene.dt)); i <= Math.min(scene.n - 1, at + 2 * step); i++) {
+      const v = (u[i - step]! - u[i]!) / (step * scene.dt * scene.stature);
+      if (Number.isFinite(v) && !(v <= fastest)) fastest = v;
+    }
+  }
+  return fastest;
+}
+/** Confirmed from the body alone, yet the hands were seen and never came down: no shot was played. */
+const noDownswing = (scene: ReturnType<typeof buildScene>, at: number | undefined, reason: string) =>
+  reason === "accepted_body" && at !== undefined && handsDownSpeed(scene, at) < th("stroke.min_hands_down");
+
 /** Did the batter play a stroke? Hands or front foot must move with some speed or reach. */
 function strokePlayed(scene: ReturnType<typeof buildScene>, stride: number | undefined): boolean {
   if (!scene.dt || scene.n < 5) return true;
@@ -725,6 +749,7 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
   const alignment: Alignment | null = contactEv ? measureAlignment(scene, contactEv.frame, obs.camera.view, obs.athlete.handedness, { contactKnown }) : null;
   let { status, reason } = statusOf(obs, cls, tracking, contactVisibility(scene, contactEv?.frame), contactObserved(scene, contactEv?.frame), { handsUp: features.handsStillUp ?? 0, downswing: contactEv?.method !== HEAD_ONLY });
   if (reason === "body_inconclusive" && byDefinition(obs, scene, cls)) [status, reason] = ["valid", "accepted_body"];
+  if (status === "valid" && noDownswing(scene, events.byType.contact?.frame, reason)) [status, reason] = ["uncertain_shot", "no_stroke"];
   // Without bat and ball, contact is placed at the set position: the defence meets the ball
   // from there, and the body shows it far better than the gloved hands do.
   if (contactEv && alignment?.referenceKind === "set" && alignment.reference !== contactEv.frame) {
@@ -1012,6 +1037,7 @@ function analyzeBackFoot(
     status = "uncertain_shot";
     reason = "ends_early";
   }
+  if (status === "valid" && noDownswing(scene, ref, reason)) [status, reason] = ["uncertain_shot", "no_stroke"];
   const bodyLed = status === "valid" && reason === "accepted_body";
   if (bodyLed) {
     const unseen = [!tracking.bat.ok && "bat", !tracking.ball.ok && "ball"].filter(Boolean).join(" and ");

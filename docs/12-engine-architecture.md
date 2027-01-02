@@ -433,6 +433,22 @@ set (24 defences, 27 others). 24 defences, 70 other shots, 13 that couldn't be t
 Why no defence was confirmed: the match camera is far away, zooms during the shot and cuts away within a second of it. 7 were refused as too small, 11 had the batter lost or the clip cut, 6 couldn't be told.
 **Not checked: real phone clips.**
 
+## Engine 0.9.9 (2027-01-02): a step with no shot had passed
+
+The owner opened the tested clips and questioned one. Looking again at the coach's film, two labels of ours were wrong:
+
+- `bfd_step` (29:36) was "a back-foot defence, confirmed". He steps back and across while talking, the bat held still, and plays no shot: **a false acceptance**, since 0.9.5.
+- `ffd_straight` (15:43) was "a front-foot defence, confirmed". The bat stops by the pad, then from the same step he goes on into a drive. It can't be told and is out of the count.
+
+So of the 60 real defences online, **one** has been confirmed (`defense_0014`), not three; and "no other shot passed" in the sections above was not true of that film.
+
+- **Cause**: nothing asked whether the bat was swung. Hands that never move look like hands that stopped at the ball. Generated front-foot defences with the hands held in place were confirmed 12 of 12 times.
+- **Now**: confirmed from the body alone, a hand must have been seen coming down against the hips in the second before the ball (`handsDownSpeed`, `analyze.ts`; `stroke.min_hands_down`, 0.25 of height a second).
+  Real and filmed defences read 0.38 and more, that clip 0.15. Otherwise: "Aline didn't see a shot being played".
+- Of the saved tracks of real and filmed shots and 400 generated ones, only that clip answers differently. `tests/real-movement.test.ts` holds it and fails on 0.9.8.
+
+Not changed: a clip with several swings is judged on the stroke found, so a drill that blocks and then drives reads as the block. **Not checked: real phone clips.**
+
 ## Films of the lifelike batter (2026-12-27)
 
 Six of the films drawn again with the new figure (docs/15) and uploaded to the real app: 3 right, 3 can't tell, none wrong. Confirmed: a

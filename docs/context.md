@@ -3,6 +3,18 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2027-01-02 · "The test results are shocking… it's a forward drive shot I guess"; "Why were you even telling me 71 cases pass"
+
+They opened the list of tested videos and were right.
+
+- **15:43 in the coach's film** was listed as a front-foot defence Aline got right. The lesson is "Playing straight": the bat stops by the pad, then from the same step he swings
+  through into a drive. The clip had been cut before that. It proves nothing and no longer counts.
+- **29:36** was listed as a back-foot defence Aline got right. The coach steps back, pointing as he talks, and **plays no shot. Aline was wrong**, and so was the label. Every made-up front-foot step
+  with no swing passed too. Fixed: with the bat and ball not seen, no downswing, no defence (engine 0.9.9, docs/12).
+- **"Pass" had meant "no wrong answer"**, so every refusal counted. Said plainly from now on: how many real defences were recognised. Online, **1 of 60**.
+
+What would change that number: phone clips, side-on, the batter at least half the picture's height.
+
 ## 2027-01-02 · "Fetch more online videos and test again"
 
 107 more clips (24 real defences, 70 other shots, 13 that can't be told), none tried before (engine 0.9.8, docs/12).

@@ -91,3 +91,6 @@ probe's dump; frame time = `media.sourceStartMs + t[i]`).
 - Declines say why in plain words (frame rate, batter too small, camera cuts away, no stroke).
 - Photos: never stuck; front-on photos graded on the line; low-res batter found once.
 - Compare results with the previous build case by case and report changes honestly.
+
+**Labels first** (2027-01-02): watch each clip, and what comes before and after it in the film, before calling it a defence. A clip where no shot is played is "no shot". Report how many real defences were
+*recognised* beside how many answers were wrong; a refusal is never a pass.
