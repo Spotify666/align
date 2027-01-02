@@ -708,6 +708,18 @@
 :root[data-hand="left"][data-theme="light"] .batter-stance {
   background-image: url("/art/batter/stance-left-light.webp");
 }
+/* The two hands to choose from lie over the empty space above his head. */
+.batter-hand {
+  margin: 0.625rem auto -1.75rem;
+}
+@media (min-width: 64rem) {
+  .batter-hand {
+    margin-bottom: -4rem;
+  }
+}
+.batter-hand .pill {
+  min-height: 44px;
+}
 .batter-line {
   transition: opacity 160ms;
 }
@@ -744,18 +756,18 @@
 /* The landing's batter takes the height that is left, so the button stays on the first screen of any
    phone, held either way. */
 @media (max-width: 63.99rem) {
-  .landing .batter-figure > div {
-    max-width: calc(max(100svh - 24.25rem, 8rem) * var(--ar));
+  .landing .batter-stance {
+    max-width: calc(max(100svh - 26.125rem, 8rem) * var(--ar));
   }
 }
 @media (min-width: 40rem) and (max-width: 63.99rem) {
-  .landing .batter-figure > div {
-    max-width: calc(max(100svh - 31rem, 8rem) * var(--ar));
+  .landing .batter-stance {
+    max-width: calc(max(100svh - 32.875rem, 8rem) * var(--ar));
   }
 }
 @media (min-width: 40rem) and (max-height: 32rem) {
-  .landing .batter-figure > div {
-    max-width: calc(max(100svh - 11.5rem, 9rem) * var(--ar));
+  .landing .batter-stance {
+    max-width: calc(max(100svh - 13.625rem, 9rem) * var(--ar));
   }
 }
 /* The printed report (Save as PDF): A4, nothing but the report, sections kept whole. */

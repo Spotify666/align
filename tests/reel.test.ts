@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FILMED, HOME_VIEWS } from "@/lib/motion/moving";
 import { toScreen } from "@/lib/motion/view";
-import { pictureAt, picturesIn, Reel, reelUrl, TIMES } from "@/lib/motion/reel";
+import { canStart, pictureAt, picturesIn, Reel, reelUrl, TIMES } from "@/lib/motion/reel";
 import made from "@/lib/motion/shot-pictures.json";
 
 const fileOf = (who: "adult" | "teen" | "child", hand: "right" | "left", theme: "dark" | "light") => {
@@ -26,6 +26,17 @@ describe("the filmed shot as pictures", () => {
     expect(TIMES[TIMES.length - 1]).toBeCloseTo(FILMED.moments[2]!.t, 3);
   });
 
+  it("has no gap long enough to see as a stutter", () => {
+    // On the clip's clock: played at half speed, 30 pictures a second or more, slow parts included, and 15 only while nothing moves enough to see.
+    for (let i = 1; i < TIMES.length; i++) expect(TIMES[i]! - TIMES[i - 1]!, `picture ${i}`).toBeLessThanOrEqual(1 / 30 + 1e-3);
+    const at = (t: number) => ["head", "front_wrist", "front_knee", "front_foot", "bat_toe"].map((j) => toScreen(HOME_VIEWS.right, FILMED.poseAt(t)[j as "head"]));
+    for (let i = 1; i < TIMES.length; i++) {
+      if (TIMES[i]! - TIMES[i - 1]! <= 1 / 60 + 1e-3) continue;
+      const [a, b] = [at(TIMES[i - 1]!), at(TIMES[i]!)];
+      for (const [k, [x, y]] of a.entries()) expect(Math.hypot(x - b[k]![0], y - b[k]![1]), `picture ${i}`).toBeLessThan(2);
+    }
+  });
+
   it("has every picture for every age, either hand, in both themes, and starts from the one the page opens with", async () => {
     for (const who of ["adult", "teen", "child"] as const)
       for (const [hand, theme] of [["right", "dark"], ["right", "light"], ["left", "dark"], ["left", "light"]] as const) {
@@ -37,6 +48,44 @@ describe("the filmed shot as pictures", () => {
       }
     for (const still of ["backlift", "foot-down", "contact"]) for (const named of ["dark", "light", "left-dark", "left-light"]) expect(existsSync(`public/art/batter/${still}-${named}.webp`)).toBe(true);
     expect(() => picturesIn(fileOf("adult", "right", "dark").slice(0, -10))).toThrow();
+  });
+});
+
+describe("the file as it arrives", () => {
+  const size = fileOf("adult", "right", "dark").byteLength;
+  const served = (bytes: ArrayBuffer, piece = 7001) => {
+    let at = 0;
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => (at < bytes.byteLength ? c.enqueue(new Uint8Array(bytes.slice(at, (at += piece)))) : c.close()) });
+    vi.stubGlobal("fetch", async () => new Response(body));
+    vi.stubGlobal("createImageBitmap", async (b: Blob) => ({ size: b.size, close() {} }));
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("gives the same pictures as the whole file", async () => {
+    const file = fileOf("adult", "right", "dark");
+    served(file);
+    const reel = await Reel.fetch("x", 2000);
+    await reel.whole;
+    for (const [i, p] of picturesIn(file).entries()) {
+      expect(await reel.load(i)).toBe(true);
+      expect((reel.get(i) as unknown as Blob).size).toBe(p.size);
+    }
+    expect(reel.has(TIMES.length)).toBe(false);
+    reel.dispose();
+  });
+
+  it("says so when it is cut short", async () => {
+    served(fileOf("adult", "right", "dark").slice(0, -10), 1e9);
+    const reel = await Reel.fetch("x", 2000);
+    await expect(reel.whole).rejects.toThrow("cut short");
+    expect(await reel.load(TIMES.length - 1)).toBe(false);
+  });
+
+  it("starts early only on a connection that will keep up", () => {
+    expect(canStart(size * 0.2, size, 100, 2000)).toBe(true);
+    expect(canStart(size * 0.2, size, 2000, 2000)).toBe(false);
+    expect(canStart(size * 0.1, size, 1, 2000)).toBe(false);
+    expect(canStart(size, size, 1e6, 2000)).toBe(true);
   });
 });
 
@@ -67,7 +116,7 @@ describe("what is kept unpacked", () => {
       await new Promise((r) => setTimeout(r));
       expect(reel.get(i)).toBeDefined();
       expect(reel.get(0)).toBeDefined();
-      expect(open).toBeLessThanOrEqual(10);
+      expect(open).toBeLessThanOrEqual(14);
     }
     reel.dispose();
     expect(open).toBe(0);

@@ -15,7 +15,7 @@ import { rolldown } from "rolldown";
 const root = new URL("../..", import.meta.url).pathname;
 const art = `${root}public/art/batter/`;
 const PAGE = { dark: "#050505", light: "#F4F1E8" }; // --paper in each theme (globals.css)
-const [WIDE, QUALITY] = [720, 0.62];
+const [WIDE, QUALITY, BRIEF] = [720, 0.62, 0.35];
 
 const bundle = await rolldown({ input: `${root}scripts/batter/reel.ts`, resolve: { alias: { "@": `${root}src` } }, transform: { define: { "process.env.NODE_ENV": '"production"' } } });
 const code = (await bundle.generate({ format: "iife", name: "reel" })).output[0].code;
@@ -46,7 +46,7 @@ for (const [hand, theme] of [["right", "dark"], ["right", "light"], ["left", "da
   const named = hand === "left" ? `left-${theme}` : theme;
   const [stills, ...shots] = await Promise.all([
     draw("adult", hand, theme === "light", moments, WIDE, 0.86, null),
-    ...["adult", "teen", "child"].map((who) => draw(who, hand, theme === "light", times, WIDE, QUALITY, PAGE[theme])),
+    ...["adult", "teen", "child"].map((who) => draw(who, hand, theme === "light", times, WIDE, QUALITY, PAGE[theme], BRIEF)),
   ]);
   ["backlift", "foot-down", "contact"].forEach((name, i) => writeFileSync(`${art}${name}-${named}.webp`, stills[i]));
   ["adult", "teen", "child"].forEach((who, k) => {

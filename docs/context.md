@@ -3,6 +3,17 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2027-01-02 · "There is a lag in illustration flow on main page and where is the indicator of left/right switch??"
+
+Both right. Filmed on the live page, on a slowed-down phone:
+
+- **The lag**: wherever he moved slowly only 3 to 10 pictures a second had been drawn, so the backlift came in jerks before the stride ran smoothly. Now an even
+  30 a second, 60 where the bat is quick, and 15 only while he stands still. He also starts while the rest is still arriving: at 1.1 s instead of 2.0 s (docs/15).
+- **The switch** was a line of text, "Left-handed?", that didn't look like a switch or say which hand was on. Now "Right-handed" and "Left-handed" stand over
+  him, side by side, the one showing filled in. On the landing and Home.
+
+Not verified: a real phone.
+
 ## 2027-01-02 · "Fetch online avl videos and test"; "Fix whatever it gets wrong and deploy on prod"
 
 > Give me the updated overall score now. Fetch online avl videos and test
