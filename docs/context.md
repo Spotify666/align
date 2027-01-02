@@ -3,6 +3,21 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2027-01-02 · "Fix it so it recognises more real defences"; left-handed batters; "its closeness to a real human being"
+
+> Fix it so it recognises more real defences. Also this should work properly for left handed batsman. By default landing page view will be for right hand.
+> But if user chooses left hand can we also support that?
+
+> Now that you have actual videos can you also check the illustration representation and it's closeness to a real human being in its portrayal for the action
+
+- **Recognition** (engine 0.9.6, docs/12): on 38 films with a known answer, 7 of 18 defences confirmed (6 before), none called another shot (3 before). **A cut had been
+  passing as a back-foot defence**, live; it no longer does. From the bowler's end and the leg side it still mostly can't tell unless the ball and bat are tapped.
+- **Left-handers**: the analysis already read them by their own sides. Now the landing and Home show a left-hander too, when asked or when their profile says so (docs/15).
+- **The drawn batter beside the coach's film** (docs/15): the shape at contact is close. His step is longer than the coach's walk-through, and his face doesn't show. Nothing needed changing.
+- "Again why popups": approvals belong to the connectors' own settings; nothing in the code can turn them off. Use tools that don't ask.
+
+Not verified: a real left-hander, real phone clips.
+
 ## 2027-01-02 · "The initial landing page on first load feels buggy… there is a lag"
 
 Right. Filmed on a slowed-down phone: for 4.5 seconds he stood at the *end* of the shot while the 3D body was fetched, then jumped to the

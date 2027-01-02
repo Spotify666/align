@@ -17,10 +17,10 @@ import { MomentLine } from "./moment-line";
 import { useTheme } from "@/components/use-theme";
 import { Play } from "@/components/icons";
 import { drawnAs, type AgeView } from "@/lib/age-view";
-import { FILMED, HOME_VIEW as camera } from "@/lib/motion/moving";
+import { FILMED, HOME_VIEW as camera, HOME_VIEWS } from "@/lib/motion/moving";
 import { pictureAt, Reel, reelUrl, TIMES } from "@/lib/motion/reel";
 import { toScreen } from "@/lib/motion/view";
-import { loadProfile } from "@/lib/store";
+import { askHand, loadProfile, onShownHand, shownHand, type Hand } from "@/lib/store";
 
 const noSubscribe = () => () => {};
 
@@ -35,9 +35,9 @@ const savesData = () => !!(navigator as Navigator & { connection?: { saveData?: 
 const stills = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The line Aline reads at each picture: head, front shoulder, front knee, front toe. */
-const lineAt = (i: number) => {
+const lineAt = (i: number, hand: Hand) => {
   const pose = FILMED.poseAt(TIMES[i]!);
-  return [pose.head, pose.front_shoulder, pose.front_knee, pose.front_foot].map((q) => toScreen(camera, q));
+  return [pose.head, pose.front_shoulder, pose.front_knee, pose.front_foot].map((q) => toScreen(HOME_VIEWS[hand], q));
 };
 
 export function BatterShot() {
@@ -57,6 +57,8 @@ export function BatterShot() {
   const [held, setHeld] = useState<number | null>(null);
   const who = useSyncExternalStore(noSubscribe, () => drawnAs(loadProfile().ageBand), () => "adult" as AgeView);
   const theme = useTheme();
+  /** Right-handed until they say otherwise, here, on their profile or at their first check. */
+  const hand = useSyncExternalStore(onShownHand, shownHand, () => "right" as Hand);
 
   // Sent for when he is near the screen.
   useEffect(() => {
@@ -76,7 +78,7 @@ export function BatterShot() {
     if (!asked) return;
     let live = true;
     let mine: Reel | null = null;
-    Reel.fetch(reelUrl(who, theme)).then(
+    Reel.fetch(reelUrl(who, hand, theme)).then(
       (r) => {
         if (!live) return r.dispose();
         mine = reel.current = r;
@@ -92,7 +94,7 @@ export function BatterShot() {
       reel.current = null;
       setHere(null);
     };
-  }, [asked, who, theme]);
+  }, [asked, who, hand, theme]);
 
   // The picture and the line over it are put on the page together.
   useLayoutEffect(() => {
@@ -163,7 +165,7 @@ export function BatterShot() {
   }, [here, played, held]);
 
   const time = TIMES[at]!;
-  const line = lineAt(at);
+  const line = lineAt(at, hand);
   // The moment the shot has reached: the last one whose time has come.
   const current = here ? moments.reduce<number | null>((was, m, i) => (time >= m.t - 1e-3 ? i : was), null) : null;
   const phase = held === null ? null : FILMED.phaseAt(moments[held]!.t);
@@ -196,7 +198,7 @@ export function BatterShot() {
           }}
         />
         {/* One height, held or not, so nothing under it moves. */}
-        <div className="mt-1 flex min-h-12 items-center justify-between gap-3 text-sm text-fg-muted">
+        <div className="mt-1 flex min-h-12 items-center justify-between gap-x-2 text-sm big:flex-wrap text-fg-muted">
           {here === false ? (
             <p>His shot couldn&apos;t be loaded.</p>
           ) : phase ? (
@@ -204,8 +206,28 @@ export function BatterShot() {
               <span className="font-semibold text-fg">{phase.label}.</span> {phase.cue}
             </p>
           ) : (
-            <Hold more={<p>A front-foot defence filmed on a phone, traced frame by frame and played at half speed by a drawn batter. It was filmed by one camera, so it is shown from where that camera stood.</p>}>A real batter&apos;s shot, traced from a phone clip</Hold>
+            <Hold
+              more={
+                <>
+                  <p>A front-foot defence filmed on a phone, traced frame by frame and played at half speed by a drawn batter. It was filmed by one camera, so it is shown from where that camera stood.</p>
+                  {hand === "left" && <p>The batter in the clip is right-handed. Here the same movement is played by a left-hander: right shoulder and foot in front, right hand on top of the bat.</p>}
+                </>
+              }
+            >
+              {hand === "left" ? "Drawn left-handed" : "From a real shot"}
+            </Hold>
           )}
+          <button
+            type="button"
+            className="ml-auto inline-flex min-h-11 shrink-0 items-center px-2 font-medium text-fg"
+            onClick={() => {
+              setHeld(null);
+              setPlayed(false);
+              askHand(hand === "left" ? "right" : "left");
+            }}
+          >
+            {hand === "left" ? "Right-handed?" : "Left-handed?"}
+          </button>
           {again && (
             <button
               type="button"

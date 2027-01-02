@@ -92,6 +92,11 @@ describe("a jump of the tracked body is a camera cut only when it lasts", () => 
   it("leaves feet the tracker stops being sure of alone", () => {
     expect(cutsIn(clip((i) => person().map(([x, y, c], j) => [x, y, i >= 30 && j > 9 ? 0.2 : c])), 1)).toEqual([]);
   });
+  it("leaves legs misread for a third of a second alone while the head stays where it was", () => {
+    // Filmed from the bowler's end, one leg hides the other at contact and the feet are read up by the hips.
+    const legs = person().map(([x, y, c], j) => [x, j > 8 ? 0.45 : y, c] as Pt);
+    expect(cutsIn(clip((i) => (i >= 30 && i < 40 ? legs : person())), 1)).toEqual([]);
+  });
   it("still ends at a new camera or another person", () => {
     expect(strokeSegment(clip((i) => (i < 30 ? person() : person(0.3))), 1, 10, 25)).toEqual([0, 30]);
     expect(strokeSegment(clip((i) => (i < 30 ? person(0.4, 0.2) : person(0.4, 0.8))), 1, 10, 25)).toEqual([0, 30]);

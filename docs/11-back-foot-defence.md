@@ -97,7 +97,7 @@ end, from behind, at an angle, still or panning, at any resolution and frame rat
 
 | Part | Read as | Side-on | From either end |
 |---|---|---|---|
-| **No stride** | the feet end close together along the pitch, and the batter never held a stride with the body down | gap ≤ 0.25 × height in the picture; with the camera's movement known, a front foot that didn't move toward the bowler is "left out in front", a fault, not a stride | gap ≤ 0.15 in the pose estimate's depth (compressed) |
+| **No stride** | the feet end close together along the pitch, and the batter never held a stride with the body down | gap ≤ 0.25 × height in the picture; with the camera's movement known, a front foot that didn't move toward the bowler is "left out in front", a fault, not a stride (without the ball: only up to 0.30, with the hands stopped dead; further out is how a cut is played, 2027-01-02) | gap ≤ 0.15 in the pose estimate's depth (compressed) |
 | **Went back** | the feet closed up (front foot drawn back), or the hips moved back over the back foot, or the back foot travelled toward the stumps | gap closes ≥ 0.08, hips ≥ 0.10, back foot ≥ 0.04 (camera movement taken out) | gap closes ≥ 0.08, hips ≥ 0.10, or the feet rise ≥ 0.05 in the picture (stepping away from a camera that looks down on the pitch) |
 | **Stayed tall** | hips no lower than 0.04 and head no lower than 0.12 than in the stance, when set | picture heights | picture heights |
 | **Defensive bat** | the hands stop at the ball (≤ 0.15 travel in 0.3 s), stay below the shoulders and in front (sweep ≤ 0.15), and the shoulders stay side-on (turn ≤ 36°); with the ball tracked, the ball dropping dead off the bat | sweep in the pose estimate's depth | sweep across the picture |

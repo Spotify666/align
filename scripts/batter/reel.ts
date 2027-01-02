@@ -2,7 +2,7 @@
 
 import { createBatterScene } from "@/components/model/batter-scene";
 import type { AgeView } from "@/lib/age-view";
-import { FILMED, HOME_VIEW as camera } from "@/lib/motion/moving";
+import { FILMED, HOME_VIEW as camera, HOME_VIEWS } from "@/lib/motion/moving";
 import { toScreen } from "@/lib/motion/view";
 
 /** A new picture once any part of him, or the bat, has moved this far (of the picture's 360 across), and never more than 60 a second. */
@@ -28,7 +28,7 @@ export function times(): number[] {
 }
 
 /** Him at each time as WebP (base64), on the page's own colour, or see-through without one. */
-export async function pictures(who: AgeView, light: boolean, when: number[], wide: number, quality: number, ground: string | null): Promise<string[]> {
+export async function pictures(who: AgeView, hand: "right" | "left", light: boolean, when: number[], wide: number, quality: number, ground: string | null): Promise<string[]> {
   const scene = createBatterScene(null, { who, light, sharp: 2 });
   if (!scene || !(await scene.ready)) throw new Error("he can't be drawn here");
   const c = Object.assign(document.createElement("canvas"), { width: wide, height: Math.round((wide * camera.H) / camera.W) });
@@ -41,7 +41,7 @@ export async function pictures(who: AgeView, light: boolean, when: number[], wid
       g.fillStyle = ground;
       g.fillRect(0, 0, c.width, c.height);
     }
-    scene.draw(FILMED.poseAt(t), camera);
+    scene.draw(FILMED.poseAt(t), HOME_VIEWS[hand]);
     g.drawImage(scene.canvas, 0, 0, c.width, c.height);
     out.push(c.toDataURL("image/webp", quality).split(",")[1]!);
   }

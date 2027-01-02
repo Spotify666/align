@@ -2,7 +2,8 @@
 //   public/art/batter/<backlift|foot-down|contact>-<dark|light>.webp  him at his three moments, see-through round him
 //     (the landing's three pictures, the first screen of a check, the picture a link shows)
 //   public/art/batter/stance-<dark|light>.webp  the shot's first picture, there with the page
-//   public/art/batter/shot-<age>-<theme>.<hash>.bin  the whole shot, every picture in one file (lib/motion/reel.ts)
+//   each again with "left-" before the theme: a left-hander, built from their own sides, never a right-hander turned over
+//   public/art/batter/shot-<age>-[left-]<theme>.<hash>.bin  the whole shot, every picture in one file (lib/motion/reel.ts)
 //   src/lib/motion/shot-pictures.json  when each picture is, and the files' names
 // Run it after the batter or the filmed shot changes (tests/reel.test.ts says so), and look at the result:
 //   node scripts/batter/stills.mjs
@@ -41,22 +42,23 @@ const { times, moments } = await first.evaluate(() => ({ times: globalThis.reel.
 await first.close();
 const files = {};
 for (const old of readdirSync(art).filter((f) => f.startsWith("shot-"))) rmSync(art + old);
-for (const theme of ["dark", "light"]) {
+for (const [hand, theme] of [["right", "dark"], ["right", "light"], ["left", "dark"], ["left", "light"]]) {
+  const named = hand === "left" ? `left-${theme}` : theme;
   const [stills, ...shots] = await Promise.all([
-    draw("adult", theme === "light", moments, WIDE, 0.86, null),
-    ...["adult", "teen", "child"].map((who) => draw(who, theme === "light", times, WIDE, QUALITY, PAGE[theme])),
+    draw("adult", hand, theme === "light", moments, WIDE, 0.86, null),
+    ...["adult", "teen", "child"].map((who) => draw(who, hand, theme === "light", times, WIDE, QUALITY, PAGE[theme])),
   ]);
-  ["backlift", "foot-down", "contact"].forEach((name, i) => writeFileSync(`${art}${name}-${theme}.webp`, stills[i]));
+  ["backlift", "foot-down", "contact"].forEach((name, i) => writeFileSync(`${art}${name}-${named}.webp`, stills[i]));
   ["adult", "teen", "child"].forEach((who, k) => {
     // How many, how long each is, then the pictures themselves.
     const head = Buffer.from(new Uint32Array([shots[k].length, ...shots[k].map((p) => p.length)]).buffer);
     const file = Buffer.concat([head, ...shots[k]]);
-    const name = `shot-${who}-${theme}.${createHash("sha256").update(file).digest("hex").slice(0, 10)}.bin`;
+    const name = `shot-${who}-${named}.${createHash("sha256").update(file).digest("hex").slice(0, 10)}.bin`;
     writeFileSync(art + name, file);
-    (files[who] ??= {})[theme] = name;
+    ((files[who] ??= {})[hand] ??= {})[theme] = name;
     console.log(name, Math.round(file.length / 1024), "KB");
   });
-  writeFileSync(`${art}stance-${theme}.webp`, shots[0][0]);
+  writeFileSync(`${art}stance-${named}.webp`, shots[0][0]);
 }
 await browser.close();
 const of = (path) => createHash("sha256").update(readFileSync(root + path)).digest("hex").slice(0, 10);

@@ -245,6 +245,8 @@ export async function deleteEverything() {
     req.onblocked = () => reject(new Error("open in another tab"));
   });
   keep(PROFILE_KEY, null);
+  keep(SHOWN_HAND, null);
+  showHand();
   forgetModels();
 }
 
@@ -312,4 +314,35 @@ export function loadProfile(): LocalProfile {
   }
 }
 
-export const saveProfile = (p: LocalProfile) => keep(PROFILE_KEY, JSON.stringify(p));
+export function saveProfile(p: LocalProfile): void {
+  // Their own hand, newly said, is the one drawn from here on.
+  if (p.handedness !== loadProfile().handedness) keep(SHOWN_HAND, null);
+  keep(PROFILE_KEY, JSON.stringify(p));
+  showHand();
+}
+
+/**
+ * Which way the batter on the landing page and Home bats: the way asked for there, else the profile's, else right-handed.
+ * Asking there changes the picture only, never the profile, which a check goes by when a clip doesn't say
+ * (the first styles read it too: app/layout.tsx).
+ */
+export type Hand = LocalProfile["handedness"];
+const SHOWN_HAND = "align.shown-hand";
+export const shownHand = (): Hand => {
+  const asked = recall(SHOWN_HAND);
+  return asked === "left" || asked === "right" ? asked : loadProfile().handedness;
+};
+export function askHand(hand: Hand): void {
+  keep(SHOWN_HAND, hand);
+  showHand();
+}
+function showHand(): void {
+  if (typeof document === "undefined") return;
+  if (shownHand() === "left") document.documentElement.dataset.hand = "left";
+  else delete document.documentElement.dataset.hand;
+  window.dispatchEvent(new Event(SHOWN_HAND));
+}
+export function onShownHand(cb: () => void): () => void {
+  window.addEventListener(SHOWN_HAND, cb);
+  return () => window.removeEventListener(SHOWN_HAND, cb);
+}

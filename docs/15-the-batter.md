@@ -83,6 +83,23 @@ chip, so its processor does that work too: a trace put most of it in waiting for
 drawing nobody sees, so the page goes on meanwhile (`drawn`, `batter-scene.ts`): before that, a report's first picture of him held it for 1.6 s, now 0.05 s. A phone has the chip; how long
 one takes was not measured. A phone that saves data or has little memory keeps the still, and one that draws too slowly goes back to it.
 
+## Left-handed (2027-01-02)
+
+Landing and Home show a right-hander until someone says otherwise: "Left-handed?" beside the picture, or the hand in their Profile. The left-hander is drawn from
+his own sides (right foot and shoulder in front, right hand on top), not a picture turned over; the movement is the owner's, and the page says "Drawn left-handed". The button changes the
+picture only, never the profile (`shownHand`, `askHand` in `src/lib/store.ts`; set before the first paint in `layout.tsx`).
+
+## Set beside a real player (2027-01-02)
+
+Against stills and tracked joints of the coach's 2005 film (docs/12), at contact:
+
+| | Like the coach | Not the same |
+|---|---|---|
+| Front-foot defence | Head over the front knee; front knee about 122 degrees; body leaning about 32; front elbow high and bent; bat within 5 degrees of upright from the front | A longer step: 55% of his height, the coach's slow walk-through about 25, the owner's own clip 50 |
+| Back-foot defence | Tall, side-on, feet together, front elbow high | The coach lifts hands and elbow higher, to show it; international batters' hands are at belt height, as drawn |
+
+Nothing was changed for it. What he lacks beside a real person: a face that can be seen, cloth that moves, and the small adjustments of a player watching a real ball.
+
 ## Limits, said plainly
 
 - One camera sees where a hand is, not how near: depth, and which way the bat's face turns, are worked out, not seen.

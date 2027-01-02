@@ -23,7 +23,7 @@
 // pose estimate's depth for the forward axis from either end), so the same rule holds for any
 // camera, resolution and frame rate.
 
-import { frameSize } from "./alignment";
+import { frameSize, reader } from "./alignment";
 import { th, type ThresholdId } from "./registry";
 import type { Scene, SemanticJoint } from "./scene";
 import type { CameraView } from "./types";
@@ -50,6 +50,11 @@ export interface BackFootFormula {
   checks: FormulaCheck[];
   /** Every part seen and passed. */
   match: boolean;
+  /**
+   * All but one part passed, and that one was hidden or rests on the shoulders' turn alone, which the pose estimate can misread:
+   * not enough to confirm the shot, and no ground for calling it another.
+   */
+  fits: boolean;
   /** A forward stride with the body down into it: a front-foot shot. */
   frontStride: boolean;
   /** The hands swept across or the shoulders opened: an attacking stroke, not a defence. */
@@ -83,8 +88,10 @@ export function backFootFormula(
   if (!dt || scene.n < 8) return null;
   const n = scene.n;
   const frontal = scene.plane === "frontal";
+  // A foot the tracker leaps away with for a frame or two is read where its path is, as the line is (alignment.ts).
+  const read = reader(scene);
   const pic = (i: number, j: SemanticJoint): [number, number] | null => {
-    const p = scene.inPicture(i, j);
+    const p = j === "front_ankle" || j === "back_ankle" ? read(i, j) : scene.inPicture(i, j);
     if (!p) return null;
     const s = size(scene, i);
     return [p[0] / s, p[1] / s];
@@ -186,6 +193,21 @@ export function backFootFormula(
     const last = rests[rests.length - 1];
     if (last && last[1] >= i - 1) last[1] = i;
     else rests.push([i, i]);
+  }
+  // A foot misread for a moment (one leg behind the other) looks like a step and a step back. A rest broken for no
+  // longer than a misread lasts, the feet where they were before it, is one rest.
+  const stood = (from: number, to: number, j: SemanticJoint): [number, number] => {
+    const at = range(Math.max(0, from), Math.min(n - 1, to)).map((i) => pic(i, j)).filter((p): p is [number, number] => !!p);
+    return [med(at.map((p) => p[0])), med(at.map((p) => p[1]))];
+  };
+  for (let k = rests.length - 1; k > 0; k--) {
+    const [a, b] = [rests[k - 1]!, rests[k]!];
+    if ((b[0] - a[1]) * dt > th("bfd.formula.max_misread_s")) continue;
+    const same = (["front_ankle", "back_ankle"] as const).every((j) => {
+      const [p, q] = [stood(a[1] - hold, a[1], j), stood(b[0], b[0] + hold, j)];
+      return Math.hypot(q[0] - p[0], q[1] - p[1]) <= th("bfd.formula.same_place");
+    });
+    if (same) rests.splice(k - 1, 2, [a[0], b[1]]);
   }
   const shapeAt = (frames: number[]) => {
     const steadyAt = (i: number, j: SemanticJoint) => (scene.steady ? scene.steady(i, j) : null);
@@ -314,6 +336,7 @@ export function backFootFormula(
   const after = range(reference, Math.min(n - 1, reference + Math.round(th("bfd.formula.after_window_s") / dt)));
   const around = [...range(stanceEnd + 1, reference), ...after.slice(1)];
   const handsHigh = maxOver((i) => (hands(i)?.[1] ?? NaN) - shouldersUp(i), after);
+  const handsSeen = after.length ? after.filter((i) => fin((hands(i)?.[1] ?? NaN) - shouldersUp(i))).length / Math.max(1, Math.round(th("bfd.formula.after_window_s") / dt)) : 0;
   const E = scene.estimate;
   const est = (i: number, j: SemanticJoint) => (E ? E(i, j) : null);
   const estMid = (i: number, a: SemanticJoint, b: SemanticJoint): [number, number, number] | null => {
@@ -394,7 +417,7 @@ export function backFootFormula(
   const followAll = range(Math.max(0, reference - Math.round(0.1 / dt)), Math.min(n - 1, reference + Math.round(0.2 / dt))).map(travel).filter((x) => fin(x) && x > -Infinity);
   const follow = followAll.length ? Math.min(...followAll) : NaN;
 
-  const signals: Record<string, number> = { gap0, gapRef, gapMax, lead0, leadRef, leadMax, backStep, closed, hipsBack, hipDropMax, hipDrop, headDrop, handsHigh, handsSweep, turn: turnDeg, follow, feetAway, set, peak, stanceEnd, footwork: best };
+  const signals: Record<string, number> = { gap0, gapRef, gapMax, lead0, leadRef, leadMax, backStep, closed, hipsBack, hipDropMax, hipDrop, headDrop, handsHigh, handsSeen, handsSweep, turn: turnDeg, follow, feetAway, set, peak, stanceEnd, footwork: best };
 
   // 1. No stride: the feet close together when set, and never held apart in a stride with the
   // body down into it (a front-foot stroke held, then a recovery that brings the feet back and
@@ -422,9 +445,13 @@ export function backFootFormula(
   };
   const foreForward = !frontal ? at(steadyFore, atRef) - at(steadyFore, stance) : NaN;
   const stayedBack = fin(foreForward) && foreForward <= th("bfd.formula.max_front_forward");
+  // Well out in front, it is only taken for a fault when the ball was seen to drop dead: a wide base is how a cut is
+  // played. Read from the body alone, a foot a little out passes when the hands stopped dead as well.
+  const ballSeen = opts.ballExit !== undefined && fin(opts.ballExit);
+  const leftOut = stayedBack && (ballSeen || (gapRef <= th("bfd.formula.max_left_out") && follow <= th("bfd.formula.max_follow_left_out")));
   const noStride: FormulaCheck = {
     id: "no_stride",
-    pass: fin(gapRef) ? (gapRef <= maxGap || stayedBack) && !heldStride : null,
+    pass: fin(gapRef) ? (gapRef <= maxGap || leftOut) && !heldStride : null,
     value: fin(gapRef) ? gapRef : null,
     limit: `feet at most ${maxGap} × height apart along the pitch when set, and never held a stride apart with the body down`,
     reading: !fin(gapRef)
@@ -433,7 +460,7 @@ export function backFootFormula(
         ? "The batter held a stride forward with the body down: a front-foot stroke."
         : gapRef <= maxGap
           ? "The front foot ended beside the back foot."
-          : stayedBack
+          : leftOut
             ? "The front foot stayed where it was (left out in front)."
             : "The feet ended a stride apart along the pitch.",
   };
@@ -492,6 +519,7 @@ export function backFootFormula(
             ? "The shoulders turned open: a flick, pull or cut, not a defence."
             : "The hands swept across the body or rose above the shoulders: an attacking stroke.",
   };
+  const onlyTurned = deadBall === null && batSeen && !over(handsHigh, "bfd.formula.max_hands_above_shoulders") && !over(handsSweep, "bfd.formula.max_hands_sweep") && !over(follow, "bfd.formula.max_follow") && !over(turnDeg / 2, "bfd.formula.max_shoulder_turn");
   const checks = [noStride, wentBack, stayedTall, deadBat];
   signals.heldStride = heldStride ? 1 : 0;
   return {
@@ -500,6 +528,7 @@ export function backFootFormula(
     stroke: [stanceEnd + 1, strokeEnd],
     checks,
     match: checks.every((k) => k.pass === true),
+    fits: checks.every((k) => k.pass !== false || (k.id === "dead_bat" && onlyTurned)) && checks.filter((k) => k.pass).length === 3,
     // Named as a front-foot shot only when every part of the movement says so: a stride, no
     // going back, and the body down into it.
     frontStride: noStride.pass === false && wentBack.pass === false && stayedTall.pass === false,

@@ -57,6 +57,51 @@ describe("the back-foot defence's definition", () => {
     expect(backFootFormula(buildScene(rec), null)!.match).toBe(false);
   });
 
+  // Films of a known movement, 2027-01-02: a cut had passed, as its front foot stays where it was and its hands stop soon after.
+  const leg = ["knee", "ankle", "heel", "foot"] as const;
+  /** The same shot with the front foot left out in front, and the hands carried on a little after the ball. */
+  const leftOut = (gap: number, on: number): CaptureObservation => {
+    const o = clip(textbook());
+    const [front, back] = [J.left_ankle, J.right_ankle];
+    const tall = buildScene(o).stature / (o.media.width / o.media.height);
+    const set = o.t.findIndex((t) => t >= backFootFormula(buildScene(o), null)!.reference * (1000 / 60));
+    const toward = Math.sign(o.body[0]![front]![0] - o.body[0]![back]![0]);
+    const body = o.body.map((b, i) => b.map((p, j) => {
+      if (!p) return p;
+      if (leg.some((l) => J[`left_${l}`] === j)) {
+        const need = b[back]![0] + toward * gap * tall - b[front]![0];
+        return [p[0] + (toward * need > 0 ? need * (j === J.left_knee ? 0.5 : 1) : 0), p[1], p[2]] as const;
+      }
+      if (j === J.left_wrist || j === J.right_wrist) return [p[0] + toward * on * tall * Math.min(1, Math.max(0, (i - set) / 18)), p[1], p[2]] as const;
+      return p;
+    }));
+    return { ...o, body };
+  };
+  it("a wide base, as a cut is played from, is not confirmed from the body alone", () => {
+    const f = backFootFormula(buildScene(leftOut(0.35, 0.1)), null)!;
+    expect(f.signals.gapRef).toBeGreaterThan(0.3);
+    expect(f.match).toBe(false);
+    expect(f.checks.find((c) => c.id === "no_stride")?.pass).toBe(false);
+  });
+  it("feet misread for two frames while the batter holds the shot change nothing", () => {
+    const o = clip(textbook());
+    const before = backFootFormula(buildScene(o), null)!;
+    const at = before.reference + 24;
+    const feet = [J.left_ankle, J.right_ankle];
+    const body = o.body.map((b, i) => (i === at || i === at + 1 ? b.map((p, j) => (p && feet.includes(j) ? ([p[0], p[1] - 0.3, p[2]] as const) : p)) : b));
+    const f = backFootFormula(buildScene({ ...o, body }), null)!;
+    expect(f.match).toBe(true);
+    expect(Math.abs(f.reference - before.reference)).toBeLessThanOrEqual(3);
+  });
+  it("one that fits but for hands nobody could see is never called another shot", () => {
+    const o = clip(textbook());
+    const hands = [J.left_wrist, J.right_wrist];
+    const body = o.body.map((b) => b.map((p, j) => (p && hands.includes(j) ? ([p[0], p[1], 0.1] as const) : p)));
+    const f = backFootFormula(buildScene({ ...o, body }), null)!;
+    expect([f.match, f.fits]).toEqual([false, true]);
+    expect(analyze({ ...o, body }, opts).analysis_status).toBe("uncertain_shot");
+  });
+
   it("a quick shuffle or bat tap in the stance is not taken for the stroke", () => {
     const o = clip(textbook(), { durationS: 2.4 });
     const base = backFootFormula(buildScene(o), null)!;

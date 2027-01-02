@@ -362,6 +362,32 @@ Not checked: real clips.
 The 156 golden verdicts and reasons, the slice report and the three real tracks are the same as in 0.9.4; `tests/real-movement.test.ts` holds both fixes.
 What this footage can't show: how often Aline is right on a phone clip. TV clips are mostly refused, and the coach is one batter swinging without a ball.
 
+## Engine 0.9.6 (2027-01-02): more real defences told, and a cut that had passed
+
+38 drawn films of known shots (front-foot and back-foot defence, drive, cut, pull; both hands; from the side, the leg side, the bowler's end and a phone
+held upright) uploaded to the real app in a browser, nothing marked, before and after:
+
+| | Before | Now |
+|---|---|---|
+| Defences confirmed, of 18 | 6 | 7 |
+| A defence called another shot | 3 | 0 |
+| Another shot passed as a defence, of 20 | **1** | 0 |
+
+- **A cut passed as a back-foot defence** (from the side). Its front foot stays well out in front, which was taken for a fault of a back-foot defence. Without the
+  ball that is now allowed only up to 0.30 of height and with the hands stopped dead (`bfd.formula.max_left_out`, `max_follow_left_out`). The coach's filmed back-foot defence, 0.26, still passes.
+- **The front-foot defence by its definition**, from the side (`byDefinition`, `analyze.ts`; `ffd.definition.*`): a long stride, the head down into it, the hands stopped dead and low.
+  It is read where the body came to rest, so a wrong guess of the ball's moment no longer loses it. It settles only a shot already read as most like one. None of about 2,000 generated
+  drives, cuts, pulls and back-foot defences, with the hands early or late and the clip cut short, passes as one.
+- **Called another shot, wrongly**: a back-foot defence with one part hidden, or only the shoulders' turn against it (the pose estimate misreads that by 30 degrees and more), is now "can't tell" (`fits`).
+- **A leg hiding the other**: a rest broken for under 0.25 s with the feet where they were is one rest (`bfd.formula.max_misread_s`, `same_place`), and a foot that leaps away for a frame is read from its path.
+- **Camera cuts that weren't there**, again: legs misread while the head and neck stay where they were are not a cut (`segments.ts`).
+
+Tried and left out: reading the shot a second time at the set position, by the old rules. One more film confirmed, but 6 of 48 drives with early hands passed.
+
+The slice report and its known breaks are no worse, the population and the three real tracks answer as before. Still "can't tell": most films from the bowler's end and the leg side, where
+the tracker loses the legs or the hands. Marking the ball and bat settles those. **Not checked: real phone clips, or a real left-hander**; the films are drawings. The row for
+this registry is not in the database yet (the one before it is); nothing in the app reads it.
+
 ## Films of the lifelike batter (2026-12-27)
 
 Six of the films drawn again with the new figure (docs/15) and uploaded to the real app: 3 right, 3 can't tell, none wrong. Confirmed: a

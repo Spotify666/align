@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { FILMED } from "@/lib/motion/moving";
+import { FILMED, HOME_VIEWS } from "@/lib/motion/moving";
+import { toScreen } from "@/lib/motion/view";
 import { pictureAt, picturesIn, Reel, reelUrl, TIMES } from "@/lib/motion/reel";
 import made from "@/lib/motion/shot-pictures.json";
 
-const fileOf = (who: "adult" | "teen" | "child", theme: "dark" | "light") => {
-  const b = readFileSync(`public${reelUrl(who, theme)}`);
+const fileOf = (who: "adult" | "teen" | "child", hand: "right" | "left", theme: "dark" | "light") => {
+  const b = readFileSync(`public${reelUrl(who, hand, theme)}`);
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
 const hash = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 10);
@@ -25,16 +26,34 @@ describe("the filmed shot as pictures", () => {
     expect(TIMES[TIMES.length - 1]).toBeCloseTo(FILMED.moments[2]!.t, 3);
   });
 
-  it("has every picture for every age in both themes, and starts from the one the page opens with", async () => {
+  it("has every picture for every age, either hand, in both themes, and starts from the one the page opens with", async () => {
     for (const who of ["adult", "teen", "child"] as const)
-      for (const theme of ["dark", "light"] as const) {
-        const pictures = picturesIn(fileOf(who, theme));
+      for (const [hand, theme] of [["right", "dark"], ["right", "light"], ["left", "dark"], ["left", "light"]] as const) {
+        const pictures = picturesIn(fileOf(who, hand, theme));
+        const named = hand === "left" ? `left-${theme}` : theme;
         expect(pictures).toHaveLength(TIMES.length);
         for (const p of pictures) expect(Buffer.from(await p.slice(8, 12).arrayBuffer()).toString()).toBe("WEBP");
-        if (who === "adult") expect(Buffer.from(await pictures[0]!.arrayBuffer()).equals(readFileSync(`public/art/batter/stance-${theme}.webp`))).toBe(true);
+        if (who === "adult") expect(Buffer.from(await pictures[0]!.arrayBuffer()).equals(readFileSync(`public/art/batter/stance-${named}.webp`))).toBe(true);
       }
-    expect(existsSync("public/art/batter/contact-dark.webp")).toBe(true);
-    expect(() => picturesIn(fileOf("adult", "dark").slice(0, -10))).toThrow();
+    for (const still of ["backlift", "foot-down", "contact"]) for (const named of ["dark", "light", "left-dark", "left-light"]) expect(existsSync(`public/art/batter/${still}-${named}.webp`)).toBe(true);
+    expect(() => picturesIn(fileOf("adult", "right", "dark").slice(0, -10))).toThrow();
+  });
+});
+
+describe("a left-hander", () => {
+  it("plays the same movement facing the other way, the line on their own joints", () => {
+    const { right, left } = HOME_VIEWS;
+    for (const t of TIMES) for (const joint of ["head", "front_shoulder", "front_knee", "front_foot"] as const) {
+      const [x, y] = toScreen(right, FILMED.poseAt(t)[joint]);
+      const [u, v] = toScreen(left, FILMED.poseAt(t)[joint]);
+      // The pictures over him on the landing turn round by this (globals.css).
+      expect(u).toBeCloseTo(right.W - x, 6);
+      expect(v).toBeCloseTo(y, 6);
+    }
+  });
+  it("is drawn for himself, not the right-hander turned over", () => {
+    expect(new Set(Object.values(made.files).flatMap((f) => [f.right.dark, f.left.dark, f.right.light, f.left.light])).size).toBe(12);
+    expect(readFileSync("scripts/batter/reel.ts", "utf8")).toContain("HOME_VIEWS[hand]");
   });
 });
 
