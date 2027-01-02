@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { batterCandidates, findWindows, fullBodyBox, type ScanSample } from "@/lib/capture/scan";
+import { afterEach, describe, expect, it } from "vitest";
+import { batterCandidates, findWindows, fullBodyBox, rankVerified, type BatterCandidate, type ScanSample } from "@/lib/capture/scan";
+import { setPictureArea } from "@/lib/capture/pose";
 import { strokeSegment } from "@/lib/capture/segments";
 import type { Box } from "@/lib/capture/pose";
 
@@ -69,6 +70,28 @@ describe("batter candidates", () => {
     expect(Math.abs(at - 3)).toBeLessThan(0.21);
     expect(candidates[0]!.box).toEqual(batter);
     expect(fullBodyBox(bowlerHand)).toBe(false); // touches the bottom edge
+  });
+});
+
+describe("a coach throwing from in front of the camera", () => {
+  const person = (box: { x: number; y: number; w: number; h: number }): BatterCandidate => ({
+    box: { ...box, score: 0.7 }, persistence: 1, extent: box, bat: 0, track: [0, 1, 2].map((t) => ({ t, box: { ...box, score: 0.7 } })),
+  });
+  const batting = person({ x: 0.55, y: 0.35, w: 0.1, h: 0.3 });
+  const coach = person({ x: 0.3, y: 0.55, w: 0.25, h: 0.45 });
+  afterEach(() => setPictureArea(null));
+  it("isn't taken for the batter when the body model could read nobody and someone is seen whole", () => {
+    expect(rankVerified([coach, batting], [0.1, 0.1], [0, 0], [coach, batting])[0]).toBe(batting);
+  });
+  it("is cut off by the picture's edge, not the frame's, in a clip with black bars", () => {
+    setPictureArea({ x: 0, y: 0.125, w: 1, h: 0.75 });
+    const barred = person({ x: 0.3, y: 0.56, w: 0.25, h: 0.315 });
+    expect(rankVerified([barred, batting], [0.1, 0.1], [0, 0], [barred, batting])[0]).toBe(batting);
+  });
+  it("changes nothing once someone could be read: a batter at the edge still comes before a keeper seen whole", () => {
+    const near = person({ x: 0.4, y: 0.3, w: 0.3, h: 0.7 });
+    const keeper = person({ x: 0.6, y: 0.5, w: 0.1, h: 0.2 });
+    expect(rankVerified([near, keeper], [0.9, 0.9], [1, 0.26], [near, keeper])[0]).toBe(near);
   });
 });
 

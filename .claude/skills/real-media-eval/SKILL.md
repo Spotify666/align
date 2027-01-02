@@ -26,6 +26,10 @@ Kept outside the repo (scratchpad or `/home/user/ext`). Sources used so far — 
   (`huggingface.co/datasets/bitwisemind/cricket-original-video`, file name = shot); Martin Crowe's Batting Master Class, 2005 (archive.org, 640×480, whole
   body, still camera): defences near 943, 1386, 1776 and 1794 s, drives 955, 960, 1254, 1259 and 1262, cuts 2202 and 2211, sweeps 2381 and 2392. 3 to 6 s each, scaled 1.5×.
   Found both faults of engine 0.9.4. Wikimedia refuses after a few requests; YouTube can't be downloaded.
+- Club players in nets (2027-01-02; private testing, never committed): UCF101 `v_CricketShot_gNN_cMM` (`huggingface.co/datasets/MichiganNLP/ucf-101`, `UCF101.zip`; fetch
+  the entries you need, one request at a time), 320×240 at 25 fps, scaled 3×. Named by eye. Defences: g02c04 g09c02 g09c06 g09c07 g11c04 g14c01 g14c03 g14c04 g21c04 g25c02.
+  Can't be told: g02c01 g02c05 g02c07 g03c01 g08c01 g08c03 g08c06 g10c03 g11c02 g20c01 g20c04. Other shots: the rest used (g03c03 a sweep, g10c06 a pull). g13 has a coach throwing in
+  front of the camera. Found the faults of engine 0.9.6.
 
 Headless Chromium can't decode H.264: transcode to VP9 in MP4
 (`ffmpeg -i in.mp4 -c:v libvpx-vp9 -b:v 1500k -deadline realtime -cpu-used 8 -an out.mp4`).

@@ -124,3 +124,16 @@ export function strokeSegment(
   const dist = ([a, b]: [number, number]) => (keyFrame < a ? a - keyFrame : keyFrame >= b ? keyFrame - b + 1 : 0);
   return segs.reduce((best, sg) => (dist(sg) < dist(best) ? sg : best), segs[0]!);
 }
+
+/**
+ * Was a kept stretch ended, on either side, by a cut seen in the picture? A body that jumps while the picture carries on
+ * is the tracker losing the batter (small, blurred, someone in front), and the video isn't to blame for that.
+ */
+export function endsAtCut(body: ImgPoint[][], aspect: number, [from, to]: [number, number], pictureCuts: number[]): boolean {
+  const seen = (i: number) => box(body[i]!, aspect) !== null;
+  let before = from - 1;
+  while (before >= 0 && !seen(before)) before--;
+  let after = to;
+  while (after < body.length && !seen(after)) after++;
+  return pictureCuts.some((c) => c > 0 && ((c > before && c <= from) || (c >= to && c <= after)));
+}

@@ -150,13 +150,17 @@ export function assessCapture(obs: CaptureObservation, foundPx: number | null = 
       correction: "Switch the camera to slow-motion (120 or 240 fps) before recording.",
     });
     const cut = !!obs.media.trimmed;
+    const lost = cut && !!obs.media.lost;
     checks.push({
-      id: "chk_duration",
+      // Its own check: the fault is not the video's, and what to change is different.
+      id: lost ? "chk_followed" : "chk_duration",
       label: cut ? "Batter in view" : "Clip length",
       status: obs.media.durationMs < th("capture.min_duration_ms") ? "fail" : "pass",
-      value: cut ? `${(obs.media.durationMs / 1000).toFixed(1)} s, then the camera cuts or zooms away` : `${(obs.media.durationMs / 1000).toFixed(1)} s`,
+      value: cut ? `${(obs.media.durationMs / 1000).toFixed(1)} s, then ${lost ? "Aline lost sight of the batter" : "the camera cuts or zooms away"}` : `${(obs.media.durationMs / 1000).toFixed(1)} s`,
       requirement: "Setup, delivery and follow-through all in the clip",
-      correction: cut
+      correction: lost
+        ? "Film from closer, in good light, with nobody in front of the batter."
+        : cut
         ? "Use footage where the camera stays on the batter from the stance until after the shot: a phone fixed on a tripod, not a TV clip that cuts away."
         : "Start recording before the bowler's run-up ends and stop after the follow-through.",
     });

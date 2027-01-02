@@ -586,7 +586,9 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
       analysis_status: "capture_failed",
       status_reason: failing[0]?.id ?? "body_not_tracked",
       headline:
-        failing[0]?.id === "chk_duration" && obs.media.trimmed
+        failing[0]?.id === "chk_followed"
+          ? "This recording can't be analysed yet: Aline lost sight of the batter for most of it."
+          : failing[0]?.id === "chk_duration" && obs.media.trimmed
           ? obs.media.durationMs < 400
             ? "This recording can't be analysed yet: the batter couldn't be followed through the stroke, because the camera cuts or zooms away."
             : `This recording can't be analysed yet: the batter is in view for only ${(obs.media.durationMs / 1000).toFixed(1)} s before the camera cuts or zooms away.`
@@ -772,6 +774,10 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
         status = "uncertain_shot";
         reason = "looks_back_foot";
       }
+    } else if (status === "invalid_for_requested_analysis" && cls.top === "front_foot_drive" && !tracking.ball.ok && bf?.checks.some((c) => c.id === "dead_bat" && c.pass)) {
+      // A drive's hands go on through the ball. Hands seen to stop at it and stay low are a defence's, whatever the rest looks like.
+      status = "uncertain_shot";
+      reason = "body_inconclusive";
     } else if (status === "invalid_for_requested_analysis" && !modelNamed && bf?.fits) {
       // It fits a back-foot defence but for one part, hidden or unsure: that is no ground for calling it another shot.
       status = "uncertain_shot";

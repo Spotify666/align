@@ -6,7 +6,7 @@
 
 import type { ObjectDetector as OD, PoseLandmarker as PL } from "@mediapipe/tasks-vision";
 import { J } from "@/engine/types";
-import { bodyBox, detectObjects, detectStill, roiAround, seek, stillInput, type Box, type PoseFrame, type Roi } from "./pose";
+import { bodyBox, detectObjects, detectStill, getPictureArea, roiAround, seek, stillInput, type Box, type PoseFrame, type Roi } from "./pose";
 import { playFrames } from "./frames";
 import type { DecodedVideo } from "./decoder";
 import { makeCanvas, type AnyCanvas } from "./canvas";
@@ -57,6 +57,11 @@ type RVFC = (cb: (now: number, meta: { mediaTime: number }) => void) => number;
 
 /** A person box that shows a whole standing body inside the frame. */
 export const fullBodyBox = (b: Box) => b.h >= 0.1 && b.y > 0.004 && b.y + b.h < 0.996 && b.score >= 0.35;
+/** Does this person run off the edge of the picture itself (black bars put that inside the frame)? A detector's box stops up to 2% short of it. */
+const atEdge = (b: Box) => {
+  const a = getPictureArea() ?? { y: 0, h: 1 };
+  return b.y <= a.y + 0.025 * a.h || b.y + b.h >= a.y + 0.975 * a.h;
+};
 
 /** Upper bound on the model pass, so a long clip on a slow phone still finishes quickly. */
 const MODEL_BUDGET_MS = 6000;
@@ -742,6 +747,26 @@ export function boxAt(c: BatterCandidate, t: number, maxGap = 0.4): Box | null {
   let best: { t: number; box: Box } | null = null;
   for (const s of c.track) if (!best || Math.abs(s.t - t) < Math.abs(best.t - t)) best = s;
   return best && Math.abs(best.t - t) <= maxGap ? best.box : null;
+}
+
+/**
+ * People in the order they are likely to be the batter, once the body model has looked at each (`quality`: how well it read
+ * them; `likeness`: how much they stand like someone batting). When it could read nobody, someone who runs off the edge of
+ * the picture through most of the shot, a coach throwing from in front of the camera say, comes after anyone seen whole:
+ * the advice is then about the batter, who was told to "move the camera back" while standing in full view (net clips, 2027-01-02).
+ */
+export function rankVerified(top: BatterCandidate[], quality: number[], likeness: number[], unread: BatterCandidate[]): BatterCandidate[] {
+  const cutOff = (c: BatterCandidate) => c.track.filter((s) => atEdge(s.box)).length * 2 > c.track.length;
+  const score = (i: number) => {
+    const c = top[i]!;
+    return quality[i]! * Math.sqrt(c.box.h) * (0.5 + c.persistence) * (0.25 + likeness[i]!) * (1 + 1.5 * c.bat);
+  };
+  const ranked = top
+    .map((c, i) => ({ c, i }))
+    .filter((x) => quality[x.i]! >= 0.55)
+    .sort((a, b) => score(b.i) - score(a.i))
+    .map((x) => x.c);
+  return ranked.length ? ranked : [...unread].sort((a, b) => Number(cutOff(a)) - Number(cutOff(b)));
 }
 
 const iou = (a: Box | Roi, b: Box | Roi) => {

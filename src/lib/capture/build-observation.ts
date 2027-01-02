@@ -49,6 +49,7 @@ export interface TrackingResult {
   sourceStartMs?: number;
   /** A camera cut or a lost batter cut the tracked stretch short. */
   trimmed?: boolean;
+  lost?: boolean;
   /** How the camera moved since the first tracked frame, from the background (camera-motion.ts). */
   cameraShift?: Array<[number, number] | null>;
 }
@@ -160,6 +161,7 @@ export function buildObservation(opts: {
       frameCount: n,
       ...(tr.sourceStartMs !== undefined ? { sourceStartMs: Math.round(tr.sourceStartMs) } : {}),
       ...(tr.trimmed ? { trimmed: true } : {}),
+      ...(tr.trimmed && tr.lost ? { lost: true } : {}),
     },
     tier: opts.tier,
     athlete: { handedness: opts.handedness, heightCm: opts.heightCm },

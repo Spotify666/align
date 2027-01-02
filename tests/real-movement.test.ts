@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { analyze } from "@/engine/analyze";
 import { exampleShot, type Attempt, type ExampleShot } from "@/engine/fixtures/examples";
+import { backFootFormula } from "@/engine/backfoot-formula";
+import { buildScene } from "@/engine/scene";
+import { population } from "@/engine/fixtures/population";
 import { generate } from "@/engine/fixtures/generate";
 import { J, type TargetShot } from "@/engine/types";
 
@@ -31,6 +34,18 @@ function accepted(shot: ExampleShot, asked: TargetShot, view: (typeof VIEWS)[num
 const each = (f: (view: (typeof VIEWS)[number], fps: number, marked: Marked) => void) => {
   for (const view of VIEWS) for (const fps of FPS) for (const marked of Object.keys(MARKED) as Marked[]) f(view, fps, marked);
 };
+
+// A club player's defence in the nets had been called a drive, its hands stopped and low (2027-01-02).
+describe("a drive, named from the body alone", { timeout: 60000 }, () => {
+  it("is never named when the hands were seen to stop at the ball", () => {
+    for (const c of population(160, 11)) {
+      const p = analyze(c.obs, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" });
+      if (p.observed_shot?.label !== "front_foot_drive" || c.evidence === "full") continue;
+      const bat = backFootFormula(buildScene(c.obs), null, { view: c.view })!.checks.find((k) => k.id === "dead_bat");
+      expect(bat?.pass, c.id).not.toBe(true);
+    }
+  });
+});
 
 describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
   it.each([

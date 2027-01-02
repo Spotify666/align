@@ -8,7 +8,7 @@ import { UNSEEN_ADVICE } from "@/engine/quality";
 import { J, type AnalysisPayload, type CaptureObservation, type QualityCheck, type TargetShot } from "@/engine/types";
 import type { VideoTrackInfo } from "@/lib/capture/mp4";
 import { batterLikeness, detectStill, loadStillPose, roiAround, seek, type Box, type Roi } from "@/lib/capture/pose";
-import { boxAt, type BatterCandidate, type ScanResult } from "@/lib/capture/scan";
+import { boxAt, rankVerified, type BatterCandidate, type ScanResult } from "@/lib/capture/scan";
 import { findPictureArea } from "@/lib/capture/bars";
 import type { Marks, TrackingResult } from "@/lib/capture/build-observation";
 
@@ -150,16 +150,7 @@ export async function verifyCandidates(v: HTMLVideoElement, cs: BatterCandidate[
       if (inside && vis >= 0.5) likeness[i] = Math.max(likeness[i]!, batterLikeness(p.body, aspect));
     });
   }
-  const score = (i: number) => {
-    const c = top[i]!;
-    return quality[i]! * Math.sqrt(c.box.h) * (0.5 + c.persistence) * (0.25 + likeness[i]!) * (1 + 1.5 * c.bat);
-  };
-  const ranked = top
-    .map((c, i) => ({ c, i }))
-    .filter((x) => quality[x.i]! >= 0.55)
-    .sort((a, b) => score(b.i) - score(a.i))
-    .map((x) => x.c);
-  return ranked.length ? ranked : cs;
+  return rankVerified(top, quality, likeness, cs);
 }
 
 /** Resolve when the first frame is decodable; reject on a decode error or a stall. */

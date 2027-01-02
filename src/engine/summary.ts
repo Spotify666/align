@@ -264,6 +264,7 @@ const CAPTURE_PROBLEM: Record<string, string> = {
   chk_single_batter: "There was more than one person in the picture.",
   chk_resolution: "The picture is too small.",
   chk_duration: "The video doesn't show the whole shot.",
+  chk_followed: "Aline lost sight of you during the shot.",
   chk_frame_rate: "The video is too jumpy.",
   chk_media_type: "A photo can't show the whole shot.",
 };
@@ -277,6 +278,7 @@ const CAPTURE_TIP: Record<string, string> = {
   chk_stability: "Keep the phone still: rest it on a bag or a stand.",
   chk_single_batter: "Keep other people out of the picture.",
   chk_resolution: "Film closer, so you fill more of the picture.",
+  chk_followed: "Film in good light, with nobody in front of you.",
   chk_duration: "Film from before the ball is bowled until after the shot.",
   chk_frame_rate: "Use slow motion if your phone has it.",
   chk_camera_view: "Film from the side, level with your hips.",

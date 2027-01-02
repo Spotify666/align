@@ -3,6 +3,22 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2027-01-02 · "Fetch online avl videos and test"; "Fix whatever it gets wrong and deploy on prod"
+
+> Give me the updated overall score now. Fetch online avl videos and test
+
+> Fix whatever it gets wrong and deploy on prod. Test and do it all at once
+
+57 clips of club players batting in nets, found online, each shot named by eye before Aline saw it (engine 0.9.7, docs/12). Small, old videos, harder than a phone's.
+
+- **Three wrong answers, now none**: a sweep passed as a back-foot defence, a front-foot defence was named a back-foot one, a third was called a drive. In the first two
+  Aline had read the batter walking back after the shot.
+- **Wrong advice, fixed**: "The video doesn't show the whole shot" when Aline itself had lost sight of the batter; "Move the camera back" to a child far away,
+  because it was following the coach throwing in front of the camera.
+- **Not better yet**: none of the 10 defences in these clips was confirmed. The batter is about 100 pixels tall in them; Aline says to film closer.
+
+Not verified: real phone clips. They are the one thing that can show how often Aline is right for its own users.
+
 ## 2027-01-02 · "Fix it so it recognises more real defences"; left-handed batters; "its closeness to a real human being"
 
 > Fix it so it recognises more real defences. Also this should work properly for left handed batsman. By default landing page view will be for right hand.
