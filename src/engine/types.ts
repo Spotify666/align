@@ -97,6 +97,8 @@ export interface CaptureObservation {
     sourceStartMs?: number;
     /** The camera cut or zoomed away from the batter: only this stretch of the clip shows the stroke. */
     trimmed?: boolean;
+    /** With `trimmed`: nothing in the picture changed there, Aline lost sight of the batter. */
+    lost?: boolean;
   };
   tier: Tier;
   athlete: {

@@ -449,14 +449,19 @@ export function backFootFormula(
   // played. Read from the body alone, a foot a little out passes when the hands stopped dead as well.
   const ballSeen = opts.ballExit !== undefined && fin(opts.ballExit);
   const leftOut = stayedBack && (ballSeen || (gapRef <= th("bfd.formula.max_left_out") && follow <= th("bfd.formula.max_follow_left_out")));
+  // A stride before the stance it is measured from: the shot was over, and this is the batter getting back to the crease.
+  // Only just before it: a batter walking in to take guard strides too.
+  const strideBefore = maxOver(smooth3(gap), range(Math.max(1, stanceEnd - Math.round(th("bfd.formula.recovery_s") / dt)), stanceEnd - hold));
+  const played = strideBefore >= th("bfd.formula.max_stride_before");
+  signals.strideBefore = strideBefore;
   const noStride: FormulaCheck = {
     id: "no_stride",
-    pass: fin(gapRef) ? (gapRef <= maxGap || leftOut) && !heldStride : null,
+    pass: fin(gapRef) ? (gapRef <= maxGap || leftOut) && !heldStride && !played : null,
     value: fin(gapRef) ? gapRef : null,
     limit: `feet at most ${maxGap} × height apart along the pitch when set, and never held a stride apart with the body down`,
     reading: !fin(gapRef)
       ? "The feet couldn't be measured along the pitch."
-      : heldStride
+      : heldStride || (played && (gapRef <= maxGap || leftOut))
         ? "The batter held a stride forward with the body down: a front-foot stroke."
         : gapRef <= maxGap
           ? "The front foot ended beside the back foot."
@@ -495,6 +500,8 @@ export function backFootFormula(
   const ballExit = opts.ballExit;
   const deadBall = ballExit !== undefined && fin(ballExit) ? ballExit <= th("bfd.formula.max_ball_exit") : null;
   const batSeen = fin(handsHigh) && fin(handsSweep) && fin(turnDeg) && fin(follow);
+  // Hands nobody saw can't have been seen to stop: a clip that ends at the set position, or hands hidden after it.
+  const stopSeen = handsSeen >= th("bfd.formula.min_hands_seen");
   const over = (x: number, id: ThresholdId) => x > th(id);
   const swung =
     deadBall !== null
@@ -506,10 +513,10 @@ export function backFootFormula(
           over(follow, "bfd.formula.max_follow"));
   const deadBat: FormulaCheck = {
     id: "dead_bat",
-    pass: deadBall !== null && fin(turnDeg) ? !swung : batSeen ? !swung : null,
+    pass: deadBall !== null && fin(turnDeg) ? !swung : batSeen && (swung || stopSeen) ? !swung : null,
     value: batSeen ? follow : null,
     limit: `hands stop within ${th("bfd.formula.max_follow")} × height, stay below the shoulders and in front (sweep ≤ ${th("bfd.formula.max_hands_sweep")}); shoulders turn ≤ ${th("bfd.formula.max_shoulder_turn")}°`,
-    reading: !batSeen
+    reading: !batSeen || (deadBall === null && !swung && !stopSeen)
       ? "The hands and shoulders weren't seen through the stroke."
       : !swung
         ? "The hands stopped at the ball, in front of the body, shoulders side-on."

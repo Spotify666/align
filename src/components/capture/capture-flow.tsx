@@ -42,7 +42,7 @@ import {
 import { batterCandidates, boxAt, findWindows, MAX_SCAN_SEC, scanVideo, verifyWindows, type BatterCandidate, type ScanResult } from "@/lib/capture/scan";
 import { visionPool } from "@/lib/capture/vision-pool";
 import { guessView, twoAngleView, viewFor } from "@/lib/capture/view-guess";
-import { strokeSegment } from "@/lib/capture/segments";
+import { endsAtCut, strokeSegment } from "@/lib/capture/segments";
 import { linkBack } from "@/lib/capture/link";
 import { LumaTrack } from "@/lib/capture/picture-cuts";
 import { CameraMotion } from "@/lib/capture/camera-motion";
@@ -919,6 +919,7 @@ export function CaptureFlow() {
       setProgress({ done: count, total: count });
       // Keep only the camera shot that holds the stroke (broadcast cuts, replays).
       const [s0, s1] = strokeSegment(out.body, a, key, Math.round(1.0 * out.fps), undefined, luma.cuts());
+      const atCut = endsAtCut(out.body, a, [s0, s1], luma.cuts());
       let note = "";
       // The camera's movement over the kept stretch, from its first frame.
       const shifts = motion.shifts().slice(s0, s1);
@@ -935,8 +936,9 @@ export function CaptureFlow() {
         times.splice(s1);
         times.splice(0, s0);
         seen = out.body.filter((b) => bodyBox(b)).length;
-        note = ". A camera cut was skipped";
         out.trimmed = true;
+        out.lost = !atCut;
+        note = atCut ? ". A camera cut was skipped" : ". Lost sight of the batter for the rest";
       }
       // Camera position and batting hand from every tracked frame of the batter, not the two
       // probes read before tracking: the head says where the camera is; side-on, the front foot

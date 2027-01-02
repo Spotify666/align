@@ -83,6 +83,31 @@ describe("the back-foot defence's definition", () => {
     expect(f.match).toBe(false);
     expect(f.checks.find((c) => c.id === "no_stride")?.pass).toBe(false);
   });
+  // Net clips of club players, 2027-01-02: a sweep and a front-foot defence had passed, as what was read was the batter walking back after them.
+  it("a stride just before the stance means the shot was over, and this is the batter getting back to the crease", () => {
+    const o = clip(textbook(), { durationS: 2.5 });
+    const whole = backFootFormula(buildScene(o), null)!;
+    expect(whole.match).toBe(true);
+    const [front, back] = [J.left_ankle, J.right_ankle];
+    const tall = buildScene(o).stature / (o.media.width / o.media.height);
+    const toward = Math.sign(o.body[0]![front]![0] - o.body[0]![back]![0]);
+    const out = whole.signals.stanceEnd! - 30;
+    const body = o.body.map((b, i) => i < out - 8 || i > out ? b : b.map((p, j) => (p && leg.some((l) => J[`left_${l}`] === j) ? ([b[back]![0] + toward * 0.5 * tall, p[1], p[2]] as const) : p)));
+    const f = backFootFormula(buildScene({ ...o, body }), null)!;
+    expect(f.signals.strideBefore).toBeGreaterThan(0.45);
+    expect(f.match).toBe(false);
+  });
+  it("hands not seen after the ball aren't said to have stopped: a clip that ends at the set position", () => {
+    const o = clip(textbook());
+    const n = backFootFormula(buildScene(o), null)!.reference + 12;
+    const f = backFootFormula(buildScene({
+      ...o, t: o.t.slice(0, n), body: o.body.slice(0, n), ...(o.poseWorld ? { poseWorld: o.poseWorld.slice(0, n) } : {}),
+      media: { ...o.media, frameCount: n }, bat: { source: "none", handle: Array(n).fill(null), toe: Array(n).fill(null) }, ball: { source: "none", points: Array(n).fill(null) },
+      ...(o.camera.shift ? { camera: { ...o.camera, shift: o.camera.shift.slice(0, n) } } : {}),
+    }), null)!;
+    expect(f.checks.find((c) => c.id === "dead_bat")?.pass).toBeNull();
+    expect(f.match).toBe(false);
+  });
   it("feet misread for two frames while the batter holds the shot change nothing", () => {
     const o = clip(textbook());
     const before = backFootFormula(buildScene(o), null)!;

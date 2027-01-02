@@ -385,8 +385,31 @@ held upright) uploaded to the real app in a browser, nothing marked, before and 
 Tried and left out: reading the shot a second time at the set position, by the old rules. One more film confirmed, but 6 of 48 drives with early hands passed.
 
 The slice report and its known breaks are no worse, the population and the three real tracks answer as before. Still "can't tell": most films from the bowler's end and the leg side, where
-the tracker loses the legs or the hands. Marking the ball and bat settles those. **Not checked: real phone clips, or a real left-hander**; the films are drawings. The row for
-this registry is not in the database yet (the one before it is); nothing in the app reads it.
+the tracker loses the legs or the hands. Marking the ball and bat settles those. **Not checked: real phone clips, or a real left-hander**; the films are drawings. Its row is in the database.
+
+## Engine 0.9.7 (2027-01-02): club players in the nets, and the walk back after the shot
+
+57 clips from a research set of online videos (UCF101, cricket shot; 320×240, 25 pictures a second, the batter about 100 pixels tall), played in the real app in a browser with nothing
+marked. Each shot was named by eye first: 10 defences, 36 other shots, 11 that couldn't be told.
+
+| | 0.9.6 | 0.9.7 |
+|---|---|---|
+| Another shot passed as a defence, of 36 | **1** | 0 |
+| A defence given another shot's name, of 10 | 2 | 0 |
+| Defences confirmed, of 10 | 0 | 0 |
+
+- **The walk back read as the shot.** A sweep passed as a back-foot defence, and a front-foot defence was named one: the stroke chosen was the batter getting back to the crease. A stride of 0.4 of
+  height or more in the 1.5 s before the stance now means the shot was over (`bfd.formula.max_stride_before`, `recovery_s`; at most 0.32 before any real back-foot defence here), and without the
+  ball the hands must be seen for most of the time after it before they are said to have stopped (`bfd.formula.min_hands_seen`).
+- **A defence called a drive.** Hands seen to stop at the ball and stay low are not a drive's, so it is no longer named one: "can't tell".
+- **"The video doesn't show the whole shot"** was said of 8 whole clips. Aline had lost the batter and called it a camera cut. Only a cut seen in the picture is one now (`endsAtCut`);
+  otherwise: "Aline lost sight of you during the shot" (`chk_followed`).
+- **The coach followed instead of the batter.** Someone throwing in front of the camera is bigger, and when the body model could read nobody the biggest person was taken. Now someone seen whole
+  comes before someone who runs off the picture (`rankVerified`, `scan.ts`), and the advice is about the batter.
+
+What it costs: in the generated population 2 of 20 back-foot defences filmed without the ball are no longer confirmed (their hands weren't seen after it), and 5 of 23 half-drives are "can't tell"
+instead of named. No saved clip of a real or filmed defence changed its answer, apart from the two above. The slice report and its known breaks are no worse.
+Not fixed: these clips are too small for the body model, so most get "film closer". **Not checked: real phone clips.**
 
 ## Films of the lifelike batter (2026-12-27)
 

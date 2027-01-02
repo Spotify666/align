@@ -2,7 +2,7 @@
 // batter is identified at the stroke, and every earlier frame is linked back from there.
 import { describe, expect, it } from "vitest";
 import { linkBack } from "@/lib/capture/link";
-import { cutsIn, strokeSegment } from "@/lib/capture/segments";
+import { cutsIn, endsAtCut, strokeSegment } from "@/lib/capture/segments";
 import { spikeCuts } from "@/lib/capture/picture-cuts";
 import type { Box } from "@/lib/capture/pose";
 import { analyze } from "@/engine/analyze";
@@ -48,6 +48,14 @@ describe("the stroke's own camera shot", () => {
     // 30 frames of one shot, a cut to a 15-frame close-up holding the stroke, a cut to 30 more.
     const body = Array.from({ length: 75 }, (_, i) => (i < 30 ? person(0.3, 0.6, 0.3) : i < 45 ? person(0.5, 0.5, 0.7) : person(0.8, 0.3, 0.15)));
     expect(strokeSegment(body, 1, 38, 25)).toEqual([30, 45]);
+  });
+  it("is said to end at a camera cut only when the picture shows one: else the batter was lost from sight", () => {
+    const gone = Array.from({ length: 17 }, () => null);
+    const body = Array.from({ length: 75 }, (_, i) => (i >= 30 && i < 45 ? person(0.5, 0.5, 0.3) : i > 60 ? person(0.5, 0.5, 0.3) : gone));
+    expect(strokeSegment(body, 1, 38, 25)).toEqual([30, 45]);
+    expect(endsAtCut(body, 1, [30, 45], [])).toBe(false);
+    expect(endsAtCut(body, 1, [30, 45], [50])).toBe(true);
+    expect(endsAtCut(body, 1, [30, 45], [38, 70])).toBe(false);
   });
 });
 

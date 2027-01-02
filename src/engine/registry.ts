@@ -8,7 +8,7 @@ import { FRONTAL_METRICS } from "./frontal";
 import { LINE_BANDS, LINE_SOURCE } from "./alignment";
 import { BFD_METRICS, BFD_METRIC_VERSION } from "./backfoot-defs";
 
-export const ENGINE_VERSION = "0.9.6";
+export const ENGINE_VERSION = "0.9.7";
 export const METRIC_VERSION = "ffd-0.6.0";
 export const CLASSIFIER_VERSION = "prototype-bands-0.5.0";
 export const POSE_MODEL = "mediapipe-pose_landmarker_full-float16-v1";
@@ -130,6 +130,9 @@ export const THRESHOLDS = {
   "bfd.formula.max_gap_end": { value: 0.15, unit: "× stature", rationale: "From either end of the pitch the gap comes from the pose estimate's depth, which reads it shorter: back-foot defences median 0.09 (athlete's clips 0.08–0.09), front-foot defences 5th percentile 0.18. Calibrated on real movement: 86 back-foot and 99 front-foot defences, 247 pulls, 357 drives and 351 flicks by international batters (KU CricShot 3D pose estimates, seen from the bowler's end and from virtual cameras round the batter), and the athlete's own back-foot defences (bowler's end and side-on phone video)." },
   "bfd.formula.max_stance_dip": { value: 0.06, unit: "× stature", rationale: "The stance the shot is measured from is upright: the head within this of the tallest the batter stands in the clip. A held front-foot stride (head down 0.12 and more) or a trigger that dips the head (the athlete's front-on clip: 0.12) is never taken for it." },
   "bfd.formula.max_front_forward": { value: 0.05, unit: "× stature", rationale: "Side-on with the camera's movement known: a front foot that moved no more than this toward the bowler did not stride, wherever it ended (left out in front is a fault of the back-foot defence, graded by 'Front foot alongside')." },
+  "bfd.formula.max_stride_before": { value: 0.4, unit: "× stature", rationale: "Feet this far apart before the stance the shot is measured from mean the shot was already played: what follows is the batter getting up and walking back. Before a real back-foot defence the feet are at most 0.32 apart (films of a known shot, a coach, match clips); a club player's sweep read 0.50 and a drive 0.59, both passed as one (2027-01-02)." },
+  "bfd.formula.recovery_s": { value: 1.5, unit: "s", rationale: "How long before that stance such a stride still counts: a batter is back at the crease about a second after a shot (1.2 s after the sweep). Longer ago, it is walking in to take guard." },
+  "bfd.formula.min_hands_seen": { value: 0.7, unit: "fraction", rationale: "Without the ball, the hands must be seen for most of the time after it to be seen to stop. Real back-foot defences 0.93 and more; a clip that ended 0.24 s later read 0.40 and was the batter walking back after a front-foot defence (2027-01-02)." },
   "bfd.formula.max_left_out": { value: 0.3, unit: "× stature", rationale: "Without the ball, a front foot left out in front is taken for a fault of a back-foot defence only up to this far from the back foot: a coach's filmed one reads 0.26, films of a known cut 0.33 to 0.37 and of a pull 0.40 to 0.53 (a cut had passed, 2027-01-02)." },
   "bfd.formula.max_follow_left_out": { value: 0.08, unit: "× stature", rationale: "…and only when the hands stop dead: within what the athlete's own defences read (0.03 to 0.08). The same films of a cut read 0.09 to 0.16." },
   "bfd.formula.max_ball_exit": { value: 2.8, unit: "× stature/s", rationale: "With the ball tracked after contact: a defence drops it dead off the bat, as the prototype bands of both defences have it (≤ 2.8 × height/s, about 5 m/s for a 1.75 m batter); an attacking stroke sends it away faster." },
