@@ -53,16 +53,34 @@
  ],
  "files": {
   "adult": {
-   "dark": "shot-adult-dark.9b03c4ef36.bin",
-   "light": "shot-adult-light.9915728066.bin"
+   "right": {
+    "dark": "shot-adult-dark.9b03c4ef36.bin",
+    "light": "shot-adult-light.9915728066.bin"
+   },
+   "left": {
+    "dark": "shot-adult-left-dark.647feaa66f.bin",
+    "light": "shot-adult-left-light.446de0c763.bin"
+   }
   },
   "teen": {
-   "dark": "shot-teen-dark.da3f2a90d5.bin",
-   "light": "shot-teen-light.d2d46d6946.bin"
+   "right": {
+    "dark": "shot-teen-dark.da3f2a90d5.bin",
+    "light": "shot-teen-light.d2d46d6946.bin"
+   },
+   "left": {
+    "dark": "shot-teen-left-dark.81f997c311.bin",
+    "light": "shot-teen-left-light.7048359588.bin"
+   }
   },
   "child": {
-   "dark": "shot-child-dark.4fdf45be35.bin",
-   "light": "shot-child-light.d134996685.bin"
+   "right": {
+    "dark": "shot-child-dark.4fdf45be35.bin",
+    "light": "shot-child-light.d134996685.bin"
+   },
+   "left": {
+    "dark": "shot-child-left-dark.a99589ecc8.bin",
+    "light": "shot-child-left-light.ecf5895e62.bin"
+   }
   }
  }
 }

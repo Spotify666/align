@@ -182,6 +182,25 @@ function statusOf(
 }
 
 /**
+ * The front-foot defence by its definition, seen from the side: a long stride, the head down into it, the hands stopped
+ * dead and kept low. Read where the body came to rest, so it holds when the ball's moment was guessed too early. It only
+ * ever settles a shot already read as most like one.
+ */
+function byDefinition(obs: CaptureObservation, scene: ReturnType<typeof buildScene>, cls: Classification): boolean {
+  if (obs.camera.view !== "side_on" || scene.cameraMoving || cls.top !== "front_foot_defence") return false;
+  const s = backFootFormula(scene, null, { view: obs.camera.view })?.signals;
+  return (
+    !!s &&
+    s.gapRef! >= th("ffd.definition.min_stride") &&
+    s.headDrop! >= th("ffd.definition.min_head_drop") &&
+    s.headDrop! <= th("ffd.definition.max_head_drop") &&
+    s.handsHigh! <= -th("ffd.definition.min_hands_below_shoulders") &&
+    s.follow! <= th("ffd.definition.max_follow") &&
+    s.handsSeen! >= th("ffd.definition.min_hands_seen")
+  );
+}
+
+/**
  * Share of frames within ±150 ms of contact where the batter's body or the bat (handle and
  * toe) is seen (0 without contact). The ball alone shows where contact was, not the stroke.
  */
@@ -684,6 +703,7 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
   const seenContactFrame = contactKnown ? contactEv!.frame : null;
   const alignment: Alignment | null = contactEv ? measureAlignment(scene, contactEv.frame, obs.camera.view, obs.athlete.handedness, { contactKnown }) : null;
   let { status, reason } = statusOf(obs, cls, tracking, contactVisibility(scene, contactEv?.frame), contactObserved(scene, contactEv?.frame), { handsUp: features.handsStillUp ?? 0, downswing: contactEv?.method !== HEAD_ONLY });
+  if (reason === "body_inconclusive" && byDefinition(obs, scene, cls)) [status, reason] = ["valid", "accepted_body"];
   // Without bat and ball, contact is placed at the set position: the defence meets the ball
   // from there, and the body shows it far better than the gloved hands do.
   if (contactEv && alignment?.referenceKind === "set" && alignment.reference !== contactEv.frame) {
@@ -731,6 +751,13 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
       reason = "no_lowering";
     }
   }
+  // A leave is defined by no contact, and a cut by a horizontal bat: without the bat
+  // (and ball) neither can be named from the body alone.
+  const modelNamed =
+    cls.top !== "unknown" &&
+    cls.probabilities[cls.top] >= th("ffd.named_label.min_probability") &&
+    !(cls.top === "leave" && features.values.contact_found === undefined) &&
+    !(cls.top === "cut" && !tracking.bat.ok);
   // A back-foot defence is never a front-foot defence. When the body shows the back-foot
   // defence's whole definition (no stride, went back, stayed tall, a defensive bat:
   // backfoot-formula.ts), the front-foot verdict is withheld and the back-foot defence offered.
@@ -745,6 +772,10 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
         status = "uncertain_shot";
         reason = "looks_back_foot";
       }
+    } else if (status === "invalid_for_requested_analysis" && !modelNamed && bf?.fits) {
+      // It fits a back-foot defence but for one part, hidden or unsure: that is no ground for calling it another shot.
+      status = "uncertain_shot";
+      reason = bf.checks.some((c) => c.pass === null) ? "body_hidden" : "body_inconclusive";
     }
   }
   const bodyLed = status === "valid" && reason === "accepted_body";
@@ -764,13 +795,6 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
   const evidenceFrames = [...new Set(events.list.filter((e) => e.type !== "setup" || events.list.length < 3).map((e) => e.frame))].slice(0, 8);
 
   // A leave is defined by no contact, which needs both bat and ball to observe.
-  // A leave is defined by no contact, and a cut by a horizontal bat: without the bat
-  // (and ball) neither can be named from the body alone.
-  const modelNamed =
-    cls.top !== "unknown" &&
-    cls.probabilities[cls.top] >= th("ffd.named_label.min_probability") &&
-    !(cls.top === "leave" && features.values.contact_found === undefined) &&
-    !(cls.top === "cut" && !tracking.bat.ok);
   const top: ShotClass = !modelNamed && backFootSeen ? "back_foot_defence" : cls.top;
   const named = modelNamed || backFootSeen;
   const observed =

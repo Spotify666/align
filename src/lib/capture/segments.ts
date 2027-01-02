@@ -3,7 +3,7 @@
 // grows smoothly; across a cut it jumps. Analysis keeps only the camera shot that
 // holds the stroke, so measurements never mix two cameras or two deliveries.
 
-import type { ImgPoint } from "@/engine/types";
+import { J, type ImgPoint } from "@/engine/types";
 
 interface Box {
   cx: number;
@@ -23,6 +23,12 @@ function box(body: ImgPoint[], aspect: number): Box | null {
 /** Frames read on each side of a jump, and how many joints both sides must share to be compared on those alone. */
 const AROUND = 6;
 const SHARED = 6;
+/**
+ * A new camera moves the head, or makes it bigger or smaller. Where it stays put (to this share of the batter's height)
+ * and stays as far above the shoulders (within this ratio: the shoulders are read roughly), only the legs or arms were misread.
+ */
+const HEAD_STAYS = 0.1;
+const NECK_STAYS = 1.7;
 
 const median = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1]!;
 /** Where each joint was over some frames (the middle of what was seen), for those seen in at least half of the frames with a batter. */
@@ -42,6 +48,15 @@ const jumped = (a: Box, b: Box, tol: number) => {
 function stays(body: ImgPoint[][], i: number, aspect: number): boolean {
   const before = settled(body.slice(Math.max(0, i - AROUND), i), aspect);
   const after = settled(body.slice(i, i + AROUND), aspect);
+  const tall = Math.max(0, ...body.slice(Math.max(0, i - AROUND), i).map((b) => box(b, aspect)?.h ?? 0));
+  const [p, q] = [before[J.nose], after[J.nose]];
+  const neck = (pts: typeof before) => {
+    const [n, l, r] = [pts[J.nose], pts[J.left_shoulder], pts[J.right_shoulder]];
+    const ys = [l, r].filter((s) => !!s).map((s) => s[1]);
+    return n && ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length - n[1] : NaN;
+  };
+  const grew = neck(after) / neck(before);
+  if (p && q && Math.hypot((q[0] - p[0]) * aspect, q[1] - p[1]) < HEAD_STAYS * tall && grew < NECK_STAYS && grew > 1 / NECK_STAYS) return false;
   const both = before.map((p, k) => !!p && !!after[k]);
   if (both.filter(Boolean).length < SHARED) return true;
   const over = (pts: typeof before) => {

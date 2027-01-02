@@ -8,7 +8,7 @@ import made from "./shot-pictures.json";
 
 /** When each picture is, on the clip's own clock. */
 export const TIMES: readonly number[] = made.times;
-export const reelUrl = (who: AgeView, theme: "dark" | "light") => `/art/batter/${made.files[who][theme]}`;
+export const reelUrl = (who: AgeView, hand: "right" | "left", theme: "dark" | "light") => `/art/batter/${made.files[who][hand][theme]}`;
 
 /** The last picture at or before a time. */
 export function pictureAt(t: number): number {

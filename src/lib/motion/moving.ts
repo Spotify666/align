@@ -66,5 +66,8 @@ export const FILMED: Moving = (() => {
 /** The whole of a shot, a few poses a second: enough to say how much room it needs. */
 export const wholeOf = (m: Moving): Pose[] => Array.from({ length: Math.ceil((m.to - m.from) / 0.05) + 1 }, (_, i) => m.poseAt(Math.min(m.to, m.from + i * 0.05)));
 const HOME = { W: 360, H: 380 } as const;
+const HOME_CAMERA = { ...HOME, ...framing(wholeOf(FILMED), HOME, 0), yaw: 0, pitch: 0 };
 /** The home page's picture of the filmed shot, from where it was filmed. */
-export const HOME_VIEW = cameraFor({ ...HOME, ...framing(wholeOf(FILMED), HOME, 0), yaw: 0, pitch: 0 });
+export const HOME_VIEW = cameraFor(HOME_CAMERA);
+/** The same for a left-hander: built from their own sides (the front hand is the right one), seen from their own off side. */
+export const HOME_VIEWS = { right: HOME_VIEW, left: cameraFor({ ...HOME_CAMERA, flip: -1 }) } as const;

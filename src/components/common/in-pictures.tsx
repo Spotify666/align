@@ -55,7 +55,7 @@ export function InPictures() {
           <div role="img" aria-label={says} className="relative mx-auto max-w-64 overflow-hidden" style={{ aspectRatio: `${BOX.w} / ${BOX.h}` }}>
             <div
               className="in-picture absolute"
-              style={{ width: `${(100 * W) / BOX.w}%`, height: `${(100 * H) / BOX.h}%`, left: `${(-100 * BOX.x) / BOX.w}%`, top: `${(-100 * BOX.y) / BOX.h}%`, "--dark": `url(/art/batter/${still}-dark.webp)`, "--light": `url(/art/batter/${still}-light.webp)` } as CSSProperties}
+              style={{ width: `${(100 * W) / BOX.w}%`, height: `${(100 * H) / BOX.h}%`, left: `${(-100 * BOX.x) / BOX.w}%`, top: `${(-100 * BOX.y) / BOX.h}%`, "--dark": `url(/art/batter/${still}-dark.webp)`, "--light": `url(/art/batter/${still}-light.webp)`, "--left-dark": `url(/art/batter/${still}-left-dark.webp)`, "--left-light": `url(/art/batter/${still}-left-light.webp)` } as CSSProperties}
             />
             <svg viewBox={`${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`} className="absolute inset-0 h-full w-full" aria-hidden focusable="false">{over}</svg>
           </div>

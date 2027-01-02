@@ -126,7 +126,7 @@ export function frameSize(scene: Scene, frame: number): number {
 
 /** Where a joint is at a frame; on a frame the tracker misread (over a tenth of a stature off the joint's own path, as when it swaps the legs), where the path is. */
 type Read = (frame: number, joint: SemanticJoint) => [number, number] | null;
-function reader(scene: Scene): Read {
+export function reader(scene: Scene): Read {
   const dt = scene.dt;
   if (!dt || scene.cameraMoving) return scene.inPicture;
   const paths = new Map<SemanticJoint, Signal>();

@@ -210,6 +210,19 @@ async function check(engine) {
     ok((await b.run(line)) === "0.55", "the line isn't drawn at a held moment");
   });
 
+  await flow("a left-hander's batter: asked for, kept after a reload, the profile untouched", async () => {
+    const shown = () => b.run(() => /stance-left-/.test(getComputedStyle(document.querySelector(".batter-stance")).backgroundImage));
+    await open("/");
+    ok(!(await shown()), "a left-hander before anyone asked");
+    await tap("Left-handed?");
+    await until(() => document.documentElement.dataset.hand === "left", "asking for a left-hander does nothing");
+    await open("/");
+    ok(await shown(), "the right-hander is back after a reload");
+    ok(await b.run(() => !/"handedness":"left"/.test(localStorage.getItem("align.profile.v1") ?? "")), "the profile's hand was changed");
+    await tap("Right-handed?");
+    await until(() => document.documentElement.dataset.hand !== "left", "he can't be turned back to a right-hander");
+  });
+
   await flow("menu", async () => {
     await open("/home");
     await tap("Open menu");

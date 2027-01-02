@@ -42,7 +42,7 @@ export const viewport: Viewport = {
 
 // Applies a saved choice of theme before first paint (no flash). Dark unless the batter chose daylight;
 // the browser's own bar follows it (theme-toggle.tsx does the same when it is changed).
-const themeScript = `try{var t=localStorage.getItem("align.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(t==="light"){var m=document.createElement("meta");m.id="bar-colour";m.name="theme-color";m.content="${DAYLIGHT_BAR}";document.head.prepend(m)}}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem("align.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(t==="light"){var m=document.createElement("meta");m.id="bar-colour";m.name="theme-color";m.content="${DAYLIGHT_BAR}";document.head.prepend(m)}if((localStorage.getItem("align.shown-hand")||JSON.parse(localStorage.getItem("align.profile.v1")||"{}").handedness)==="left")document.documentElement.dataset.hand="left"}catch(e){}`;
 
 // Browsers from before 2023 can't run the page: its buttons would do nothing and nobody would be told
 // why. Written for them, so it asks for nothing newer than they have.

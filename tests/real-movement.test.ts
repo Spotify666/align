@@ -90,6 +90,23 @@ describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
       expect(p.observed_shot?.label, `${shot} ${view} ${fps}: ${p.status_reason}`).not.toBe("front_foot_drive");
     }
   });
+  // The hands can come down before or after the ball is there, and the ball's moment was then guessed wrong: a real defence filmed upright
+  // couldn't be told (films of a known movement, 2027-01-02). From the side its definition settles it (byDefinition, analyze.ts).
+  it("a front-foot defence whose hands are early is still one, and a drive whose hands are early or late still isn't", () => {
+    const arms = [J.left_wrist, J.right_wrist, J.left_elbow, J.right_elbow];
+    const count = (shot: ExampleShot, moves: number[]) => {
+      let n = 0;
+      for (const handedness of ["right", "left"] as const) for (const fps of [30, 60]) for (const early of moves) for (let seed = 1; seed <= 3; seed++) {
+        const { played, ball } = exampleShot(shot);
+        const obs = generate({ id: "m", label: "m", seed, fps, durationS: 2.2, statureM: 1.75, handedness, view: "side_on", script: { played, ball }, withBat: false, withBall: false });
+        const body = obs.body.map((b, i) => b.map((q, j) => (arms.includes(j as never) ? (obs.body[Math.max(0, Math.min(obs.body.length - 1, i + Math.round(early * fps)))]![j] ?? q) : q)));
+        if (analyze({ ...obs, body }, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" }).analysis_status === "valid") n++;
+      }
+      return n;
+    };
+    expect(count("front_foot_defence", [0.1, 0.2, 0.4])).toBe(36);
+    expect(count("drive", [-0.2, -0.1, 0.1, 0.2, 0.3, 0.4])).toBe(0);
+  });
   // After the front foot has landed the tracker can misread it for a frame, or take one leg for the other: the foot then
   // "landed" at the misread frame, and the batter was told to land it sooner.
   it("a front foot misread for a frame after it has landed has not landed late", () => {

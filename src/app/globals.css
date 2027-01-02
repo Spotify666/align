@@ -702,6 +702,12 @@
 :root[data-theme="light"] .batter-stance {
   background-image: url("/art/batter/stance-light.webp");
 }
+:root[data-hand="left"] .batter-stance {
+  background-image: url("/art/batter/stance-left-dark.webp");
+}
+:root[data-hand="left"][data-theme="light"] .batter-stance {
+  background-image: url("/art/batter/stance-left-light.webp");
+}
 .batter-line {
   transition: opacity 160ms;
 }
@@ -712,12 +718,28 @@
 :root[data-theme="light"] .batter-still {
   background-image: url("/art/batter/contact-light.webp");
 }
+:root[data-hand="left"] .batter-still {
+  background-image: url("/art/batter/contact-left-dark.webp");
+}
+:root[data-hand="left"][data-theme="light"] .batter-still {
+  background-image: url("/art/batter/contact-left-light.webp");
+}
 /* A small picture of him at one moment, in each theme's own light. */
 .in-picture {
   background: var(--dark) center / 100% 100% no-repeat;
 }
 :root[data-theme="light"] .in-picture {
   background-image: var(--light);
+}
+:root[data-hand="left"] .in-picture {
+  background-image: var(--left-dark);
+}
+:root[data-hand="left"][data-theme="light"] .in-picture {
+  background-image: var(--left-light);
+}
+/* A left-hander is seen from their own off side, facing the other way: what is drawn over them turns round too. */
+:root[data-hand="left"] .in-picture + svg {
+  transform: scaleX(-1);
 }
 /* The landing's batter takes the height that is left, so the button stays on the first screen of any
    phone, held either way. */
