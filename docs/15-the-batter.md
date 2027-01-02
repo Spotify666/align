@@ -90,7 +90,7 @@ one takes was not measured. A phone that saves data or has little memory keeps t
 
 ## Left-handed (2027-01-02)
 
-Landing and Home show a right-hander until someone says otherwise: the two hands to choose from over the picture, or the hand in their Profile. The left-hander is drawn from
+Landing and Home show a right-hander until someone says otherwise: a small Right / Left switch in the corner of the picture, or the hand in their Profile. The left-hander is drawn from
 his own sides (right foot and shoulder in front, right hand on top), not a picture turned over; the movement is the owner's, and the page says "Drawn left-handed". The choice changes the
 picture only, never the profile (`shownHand`, `askHand` in `src/lib/store.ts`; set before the first paint in `layout.tsx`).
 

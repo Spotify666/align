@@ -3,6 +3,23 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2027-01-02 · "Fetch more online videos and test again"
+
+107 more clips (24 real defences, 70 other shots, 13 that can't be told), none tried before (engine 0.9.8, docs/12).
+
+- **No other shot passed as a defence.** One real defence was called "a back-foot shot": Aline had lost sight of the batter before the ball arrived. Fixed at its cause: another shot is named only
+  once enough has been seen after the ball.
+- **None of the 24 defences was confirmed**: TV pictures, the batter far away, the camera zooming and cutting. Aline says so and asks for a closer film.
+
+Online clips have now shown what they can. Whether Aline recognises its own users' defences needs their phone clips.
+
+## 2027-01-02 · "Right handed left handed thing displayed is too large. That takes a lot of space"
+
+Right: the switch had a row to itself, nearly as loud as the main button. Now "Right / Left", less than half as wide, in the empty corner behind the batter: it takes no room of its
+own, the batter starts higher, and a thumb still has its 44 px. Screen readers hear "Right-handed" and "Left-handed".
+
+Not verified: a real phone.
+
 ## 2027-01-02 · "Right hand left hand options view look poor. Make it elegant neat plugin. The switch should feel premium"
 
 Right: two outlined pills side by side. Now one slim switch (`Pills`, `joined`): a highlight glides to the hand chosen and the other batter fades in with it, his

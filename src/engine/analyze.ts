@@ -25,7 +25,7 @@ import { buildScene } from "./scene";
 import { HEAD_ONLY, detectEvents, handsSeries, type EventSet } from "./events";
 import { estimateDelivery } from "./delivery";
 import { extractFeatures } from "./features";
-import { classify, leadingAlternative, SHOT_DISPLAY, type Classification } from "./classify";
+import { classify, leadingAlternative, rulesOutDefence, SHOT_DISPLAY, type Classification } from "./classify";
 import { ALIGNMENT_IDS, computeMetrics } from "./metrics";
 import { lineSummary, measureAlignment, type Alignment } from "./alignment";
 import { buildPlan, domainResults, nextLevelPlan, strengthsAndPriorities, techniqueIndex } from "./scoring";
@@ -233,10 +233,29 @@ function contactVisibility(scene: ReturnType<typeof buildScene>, contact: number
 /**
  * A front-foot defence and a drive are the same movement until the ball is met: what the hands, the bat or the ball do
  * next is all that tells them apart. With none of it seen, a drive is never named (a real defence in a clip that cut away
- * 0.3 s after contact was, 2027-01-01).
+ * 0.3 s after contact was, 2027-01-01), nor a shot only said to be "a back-foot shot" (another was, lost sight of as the ball arrived, 2027-01-02).
  */
 const AFTER_CONTACT = ["hands_follow", "hands_rise", "hands_finish", "follow_through", "follow_height", "ball_exit"] as const;
-const afterContactSeen = (f: ReturnType<typeof extractFeatures>) => AFTER_CONTACT.some((id) => f.values[id] !== undefined);
+/**
+ * Whether enough was seen after the ball to say so. A guessed contact comes too early in a recording that stops at the ball, and
+ * the last of the downswing then reads as what came after it: unless contact itself was seen, the recording has to go on for a while.
+ */
+function afterContactSeen(f: ReturnType<typeof extractFeatures>, scene: ReturnType<typeof buildScene>, contact: { frame: number; confidence: number } | undefined): boolean {
+  if (!AFTER_CONTACT.some((id) => f.values[id] !== undefined)) return false;
+  if (!contact || contact.confidence >= 0.65) return true;
+  return ((scene.t[scene.n - 1] ?? 0) - (scene.t[contact.frame] ?? 0)) / 1000 >= th("stroke.min_seen_after_s");
+}
+/**
+ * Whether the leading shot is sure enough to be named. A leave is defined by no contact, and a cut by a horizontal bat: without the
+ * bat (and ball) neither can be named from the body alone.
+ */
+const hasName = (cls: Classification, f: ReturnType<typeof extractFeatures>, batSeen: boolean) =>
+  cls.top !== "unknown" &&
+  cls.probabilities[cls.top] >= th("ffd.named_label.min_probability") &&
+  !(cls.top === "leave" && f.values.contact_found === undefined) &&
+  !(cls.top === "cut" && !batSeen);
+/** Shots a defence can't be told from until the ball has been met. A pull or a sweep shows itself before it. */
+const couldBeDefence = (cls: Classification, named: boolean) => cls.top === "front_foot_drive" || (!named && !rulesOutDefence(cls.family));
 
 /** Did the batter play a stroke? Hands or front foot must move with some speed or reach. */
 function strokePlayed(scene: ReturnType<typeof buildScene>, stride: number | undefined): boolean {
@@ -739,7 +758,10 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
     status = "uncertain_shot";
     reason = "camera_zoom";
   }
-  if (status === "invalid_for_requested_analysis" && cls.top === "front_foot_drive" && !afterContactSeen(features)) {
+  const modelNamed = hasName(cls, features, tracking.bat.ok);
+  // A drive is a defence until the ball is met, and "a back-foot shot" or one the model has no name for could be one too. With
+  // too little seen after the ball none of them is said to be another shot.
+  if (status === "invalid_for_requested_analysis" && couldBeDefence(cls, modelNamed) && !afterContactSeen(features, scene, events.byType.contact)) {
     status = "uncertain_shot";
     reason = "ends_early";
   }
@@ -753,13 +775,6 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
       reason = "no_lowering";
     }
   }
-  // A leave is defined by no contact, and a cut by a horizontal bat: without the bat
-  // (and ball) neither can be named from the body alone.
-  const modelNamed =
-    cls.top !== "unknown" &&
-    cls.probabilities[cls.top] >= th("ffd.named_label.min_probability") &&
-    !(cls.top === "leave" && features.values.contact_found === undefined) &&
-    !(cls.top === "cut" && !tracking.bat.ok);
   // A back-foot defence is never a front-foot defence. When the body shows the back-foot
   // defence's whole definition (no stride, went back, stayed tall, a defensive bat:
   // backfoot-formula.ts), the front-foot verdict is withheld and the back-foot defence offered.
@@ -992,7 +1007,8 @@ function analyzeBackFoot(
     status = "uncertain_shot";
     reason = "camera_zoom";
   }
-  if (status === "invalid_for_requested_analysis" && cls.top === "front_foot_drive" && !afterContactSeen(features)) {
+  const named = hasName(cls, features, tracking.bat.ok);
+  if (status === "invalid_for_requested_analysis" && couldBeDefence(cls, named) && !afterContactSeen(features, scene, events.byType.contact)) {
     status = "uncertain_shot";
     reason = "ends_early";
   }
@@ -1010,11 +1026,6 @@ function analyzeBackFoot(
   const decisiveIds = cls.decisive.map((d) => `feat_${d.feature}`);
   const keyEvents = (["bounce", "contact", "back_foot_commit", "front_foot_plant"] as const).map((t) => events.byType[t]?.id).filter((x): x is string => !!x);
   const evidenceFrames = [...new Set(events.list.filter((e) => e.type !== "setup" || events.list.length < 3).map((e) => e.frame))].slice(0, 8);
-  const named =
-    cls.top !== "unknown" &&
-    cls.probabilities[cls.top] >= th("ffd.named_label.min_probability") &&
-    !(cls.top === "leave" && features.values.contact_found === undefined) &&
-    !(cls.top === "cut" && !tracking.bat.ok);
   const observed =
     status === "invalid_for_requested_analysis"
       ? {

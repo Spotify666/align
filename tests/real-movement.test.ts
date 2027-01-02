@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyze } from "@/engine/analyze";
+import { analyzeUnchosen } from "@/engine/identify";
 import { exampleShot, type Attempt, type ExampleShot } from "@/engine/fixtures/examples";
 import { backFootFormula } from "@/engine/backfoot-formula";
 import { buildScene } from "@/engine/scene";
@@ -30,6 +31,12 @@ function accepted(shot: ExampleShot, asked: TargetShot, view: (typeof VIEWS)[num
     if (analyze({ ...obs, target: asked }, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" }).analysis_status === "valid") n++;
   }
   return n;
+}
+/** The same recording, stopped after its first n frames. */
+function endingAt(whole: ReturnType<typeof generate>, n: number): ReturnType<typeof generate> {
+  const fps = whole.media.fps ?? 30;
+  const cut = <T,>(xs: T[]) => xs.slice(0, n);
+  return { ...whole, t: cut(whole.t), body: cut(whole.body), body3d: whole.body3d && cut(whole.body3d), vizDepth: whole.vizDepth && cut(whole.vizDepth), poseWorld: whole.poseWorld && cut(whole.poseWorld), bat: { ...whole.bat, handle: cut(whole.bat.handle), toe: cut(whole.bat.toe) }, ball: { ...whole.ball, points: cut(whole.ball.points) }, media: { ...whole.media, frameCount: n, durationMs: Math.max(1300, (n / fps) * 1000) } };
 }
 const each = (f: (view: (typeof VIEWS)[number], fps: number, marked: Marked) => void) => {
   for (const view of VIEWS) for (const fps of FPS) for (const marked of Object.keys(MARKED) as Marked[]) f(view, fps, marked);
@@ -99,11 +106,27 @@ describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
       const whole = generate({ id: "m", label: "m", seed: 3, fps, durationS: 2, statureM: 1.75, handedness: "right", view, script: { played, ball }, withBat: false, withBall: false });
       const contact = analyze(whole, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" }).events.find((e) => e.type === "contact")!.frame;
       const n = Math.min(whole.body.length, contact + Math.round(0.15 * fps));
-      const cut = <T,>(xs: T[]) => xs.slice(0, n);
-      const obs = { ...whole, t: cut(whole.t), body: cut(whole.body), body3d: whole.body3d && cut(whole.body3d), vizDepth: whole.vizDepth && cut(whole.vizDepth), poseWorld: whole.poseWorld && cut(whole.poseWorld), bat: { ...whole.bat, handle: cut(whole.bat.handle), toe: cut(whole.bat.toe) }, ball: { ...whole.ball, points: cut(whole.ball.points) }, media: { ...whole.media, frameCount: n, durationMs: Math.max(1300, (n / fps) * 1000) } };
+      const obs = endingAt(whole, n);
       const p = analyze(obs, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" });
       expect(p.observed_shot?.label, `${shot} ${view} ${fps}: ${p.status_reason}`).not.toBe("front_foot_drive");
     }
+  });
+  // A match defence lost sight of just before the ball arrived was called "a back-foot shot, not a front-foot defence" (2027-01-02).
+  it("a defence lost sight of as the ball arrives is not said to be another shot", () => {
+    const at = { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" };
+    const wrong: string[] = [];
+    for (const c of population(400, 11)) {
+      if ((c.family !== "ffd" && c.family !== "bfd") || c.evidence === "full") continue;
+      const contact = analyze(c.obs, at).events.find((e) => e.type === "contact");
+      if (!contact) continue;
+      for (const after of [-0.2, -0.1, 0, 0.05]) {
+        const p = analyzeUnchosen(endingAt(c.obs, contact.frame + Math.round(after * c.fps)), at).payload;
+        if (p.analysis_status === "invalid_for_requested_analysis") wrong.push(`${c.id} ${c.view} ${c.fps} ${after}: ${p.observed_shot?.display}`);
+      }
+    }
+    // 111 before. Three are left, at 240 frames a second, where contact is guessed over half a second early: this may shrink, never grow.
+    expect(wrong.length, wrong.join("\n")).toBeLessThanOrEqual(3);
+    expect(wrong.join()).not.toMatch(/drive/i);
   });
   // The hands can come down before or after the ball is there, and the ball's moment was then guessed wrong: a real defence filmed upright
   // couldn't be told (films of a known movement, 2027-01-02). From the side its definition settles it (byDefinition, analyze.ts).

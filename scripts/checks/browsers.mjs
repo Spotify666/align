@@ -214,12 +214,12 @@ async function check(engine) {
     const shown = () => b.run(() => /stance-left-/.test(getComputedStyle(document.querySelector(".batter-stance")).backgroundImage));
     await open("/");
     ok(!(await shown()), "a left-hander before anyone asked");
-    await tap("Left-handed");
+    await tap("Left", "label");
     await until(() => document.documentElement.dataset.hand === "left", "asking for a left-hander does nothing");
     await open("/");
     ok(await shown(), "the right-hander is back after a reload");
     ok(await b.run(() => !/"handedness":"left"/.test(localStorage.getItem("align.profile.v1") ?? "")), "the profile's hand was changed");
-    await tap("Right-handed");
+    await tap("Right", "label");
     await until(() => document.documentElement.dataset.hand !== "left", "he can't be turned back to a right-hander");
   });
 

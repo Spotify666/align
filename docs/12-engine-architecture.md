@@ -411,6 +411,28 @@ What it costs: in the generated population 2 of 20 back-foot defences filmed wit
 instead of named. No saved clip of a real or filmed defence changed its answer, apart from the two above. The slice report and its known breaks are no worse.
 Not fixed: these clips are too small for the body model, so most get "film closer". **Not checked: real phone clips.**
 
+## Engine 0.9.8 (2027-01-02): another shot named before its end was seen
+
+107 more online clips nobody had tried here, played in the real app with nothing marked, each named beforehand: 56 from the same research set of club and match clips (UCF101) and 51 from the match
+set (24 defences, 27 others). 24 defences, 70 other shots, 13 that couldn't be told.
+
+| | 0.9.7 | 0.9.8 |
+|---|---|---|
+| Another shot passed as a defence, of 70 | 0 | 0 |
+| A defence called another shot, of 24 | **1** | 0 |
+| Defences confirmed, of 24 | 0 | 0 |
+
+- **The fault**: a front-foot defence Aline lost sight of just before the ball arrived was "a back-foot shot, not a front-foot defence". The rule that nothing is said until the hands are seen after the ball
+  (0.9.5) covered only a drive, and trusted a guessed contact, which comes too early in a clip that stops there. Generated defences stopped around contact (about 100 of them, each in four places)
+  were called another shot 111 times.
+- **Now** a drive, or a shot with no firm name, is another shot only when the recording goes on for half a second after a guessed contact (`stroke.min_seen_after_s`; whole recordings of other shots have
+  0.9 s or more). A pull or a sweep shows itself earlier and is still named. 111 became 3.
+- Of the 457 saved tracks of real and filmed shots, three clips answer differently: that one, a filmed front-foot defence that had been called a drive, and a match hit now "can't tell" and not "a different shot".
+  The slice report and its known breaks are no worse.
+
+Why no defence was confirmed: the match camera is far away, zooms during the shot and cuts away within a second of it. 7 were refused as too small, 11 had the batter lost or the clip cut, 6 couldn't be told.
+**Not checked: real phone clips.**
+
 ## Films of the lifelike batter (2026-12-27)
 
 Six of the films drawn again with the new figure (docs/15) and uploaded to the real app: 3 right, 3 can't tell, none wrong. Confirmed: a

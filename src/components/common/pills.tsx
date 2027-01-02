@@ -20,12 +20,12 @@ export function Pills<T extends string>({
   labelHidden?: boolean;
   /** A few words after the label ("optional"). */
   hint?: ReactNode;
-  options: ReadonlyArray<{ id: T; label: string }>;
+  options: ReadonlyArray<{ id: T; label: string; /** In full, for screen readers, where the label is cut short. */ name?: string }>;
   value: T | null;
   onChange: (id: T) => void;
   /** At most this many side by side; fewer where the words need the room (large text, a small phone). */
   columns?: number;
-  /** One slim switch, its highlight gliding to the choice: for a few short choices that change what is being looked at. */
+  /** One small switch, its highlight gliding to the choice: for a few short choices that change what is being looked at. */
   joined?: boolean;
 }) {
   const name = useId();
@@ -46,7 +46,7 @@ export function Pills<T extends string>({
         {joined && on >= 0 && <span className="switch-thumb" aria-hidden />}
         {options.map((o) => (
           <label key={o.id} className={joined ? `switch-choice ${value === o.id ? "switch-on" : ""}` : `pill ${value === o.id ? "pill-on" : ""}`}>
-            <input type="radio" className="sr-only" name={name} checked={value === o.id} onChange={() => {
+            <input type="radio" className="sr-only" name={name} aria-label={o.name} checked={value === o.id} onChange={() => {
                 setUsed(true);
                 onChange(o.id);
               }} />

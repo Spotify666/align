@@ -8,7 +8,7 @@ import { FRONTAL_METRICS } from "./frontal";
 import { LINE_BANDS, LINE_SOURCE } from "./alignment";
 import { BFD_METRICS, BFD_METRIC_VERSION } from "./backfoot-defs";
 
-export const ENGINE_VERSION = "0.9.7";
+export const ENGINE_VERSION = "0.9.8";
 export const METRIC_VERSION = "ffd-0.6.0";
 export const CLASSIFIER_VERSION = "prototype-bands-0.5.0";
 export const POSE_MODEL = "mediapipe-pose_landmarker_full-float16-v1";
@@ -58,6 +58,7 @@ export const THRESHOLDS = {
   "ffd.min_head_drop": { value: 0.05, unit: "× stature", rationale: "A front-foot defence goes forward and down into the ball: the head drops, or the hips do as the front knee bends (either is enough: a beginner may stay upright or keep the leg straight). Real defences lowered the head 0.17–0.39 × height; a stance and backlift with no stroke, 0.03." },
   "ffd.min_hip_drop": { value: 0.03, unit: "× stature", rationale: "Hips: real defences 0.10–0.23 × height; a stance and backlift 0.02; back-foot shots about 0." },
   "stroke.max_zoom_for_rejection": { value: 1.8, unit: "× size change", rationale: "Broadcast clips that zoomed 2.3–2.4× during the stroke were classified correctly only 2 times in 3 (a defence read as a drive). Past this zoom no different shot is named; the result is uncertain instead." },
+  "stroke.min_seen_after_s": { value: 0.5, unit: "s", rationale: "How long the recording must go on after a guessed contact before a drive, or a shot without a name, is said to be another shot. Cut off around contact, generated defences called another shot had under 0.5 s left in 100 of 101 cases; whole recordings of other shots always had 0.9 s or more, and filmed ones 0.6 s. A match defence lost sight of as the ball arrived was called a back-foot shot, and a filmed one a drive (2027-01-02)." },
   // Foot-movement markers (events.ts). The first five were inline numbers in the detector until
   // engine 0.9.0; their values are unchanged. The last is new with the steady markers.
   "events.foot.move_speed": { value: 0.35, unit: "× stature/s", rationale: "A foot moving this fast along the pitch is stepping, not shifting weight: a 0.6 m stride in 0.3 s is about 1.1 × stature/s; a shuffle in the stance stays under 0.1." },
