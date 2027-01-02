@@ -191,6 +191,25 @@ async function check(engine) {
   });
   await resize(390, 844);
 
+  await flow("the landing's batter: there with the page, plays to contact, stops on a moment", async () => {
+    await open("/");
+    ok(await b.run(() => /stance-/.test(getComputedStyle(document.querySelector(".batter-stance")).backgroundImage)), "he isn't there with the page");
+    const line = () => document.querySelector(".batter-line").getAttribute("opacity");
+    await until(() => document.querySelector(".batter-line").getAttribute("opacity") === "1", "the shot doesn't play to contact", 15000);
+    const kit = () => {
+      const c = document.querySelector(".batter-figure canvas");
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 40) if (Math.abs(d[i] - d[0]) > 90) n++;
+      return n;
+    };
+    ok((await b.run(kit)) > 500, "nothing is drawn of him");
+    await picture("landing-contact");
+    await tap("Backlift");
+    await until(() => document.querySelector(".batter-line").getAttribute("opacity") !== "1", "pressing a moment doesn't stop there");
+    ok((await b.run(line)) === "0.55", "the line isn't drawn at a held moment");
+  });
+
   await flow("menu", async () => {
     await open("/home");
     await tap("Open menu");

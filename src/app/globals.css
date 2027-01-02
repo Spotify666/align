@@ -695,7 +695,17 @@
 .batter-figure svg {
   pointer-events: none;
 }
-/* The batter at contact, until he is drawn himself (scripts/batter/stills.mjs). */
+/* The batter as his shot starts, there with the page; the shot goes on from this very picture (scripts/batter/stills.mjs). */
+.batter-stance {
+  background: url("/art/batter/stance-dark.webp") center / 100% 100% no-repeat;
+}
+:root[data-theme="light"] .batter-stance {
+  background-image: url("/art/batter/stance-light.webp");
+}
+.batter-line {
+  transition: opacity 160ms;
+}
+/* The batter at contact. */
 .batter-still {
   background: url("/art/batter/contact-dark.webp") center / 100% 100% no-repeat;
 }

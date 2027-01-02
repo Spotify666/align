@@ -1,0 +1,64 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { FILMED } from "@/lib/motion/moving";
+import { pictureAt, picturesIn, Reel, reelUrl, TIMES } from "@/lib/motion/reel";
+import made from "@/lib/motion/shot-pictures.json";
+
+const fileOf = (who: "adult" | "teen" | "child", theme: "dark" | "light") => {
+  const b = readFileSync(`public${reelUrl(who, theme)}`);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+};
+const hash = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 10);
+
+describe("the filmed shot as pictures", () => {
+  it("is drawn from today's batter and today's shot (else run scripts/batter/stills.mjs)", () => {
+    expect(made.from).toEqual({ shot: hash("src/lib/motion/filmed.json"), batter: hash("src/lib/batter-files.ts") });
+  });
+
+  it("goes from the stance to contact, in order, with a picture at each moment", () => {
+    expect(TIMES[0]).toBeCloseTo(FILMED.from, 3);
+    expect(TIMES.every((t, i) => !i || t > TIMES[i - 1]!)).toBe(true);
+    for (const m of FILMED.moments) expect(TIMES[pictureAt(m.t)], m.label).toBeCloseTo(m.t, 3);
+    expect(pictureAt(0)).toBe(0);
+    expect(pictureAt(99)).toBe(TIMES.length - 1);
+    expect(TIMES[TIMES.length - 1]).toBeCloseTo(FILMED.moments[2]!.t, 3);
+  });
+
+  it("has every picture for every age in both themes, and starts from the one the page opens with", async () => {
+    for (const who of ["adult", "teen", "child"] as const)
+      for (const theme of ["dark", "light"] as const) {
+        const pictures = picturesIn(fileOf(who, theme));
+        expect(pictures).toHaveLength(TIMES.length);
+        for (const p of pictures) expect(Buffer.from(await p.slice(8, 12).arrayBuffer()).toString()).toBe("WEBP");
+        if (who === "adult") expect(Buffer.from(await pictures[0]!.arrayBuffer()).equals(readFileSync(`public/art/batter/stance-${theme}.webp`))).toBe(true);
+      }
+    expect(existsSync("public/art/batter/contact-dark.webp")).toBe(true);
+    expect(() => picturesIn(fileOf("adult", "dark").slice(0, -10))).toThrow();
+  });
+});
+
+describe("what is kept unpacked", () => {
+  it("is only the few pictures about to be seen, and the first", async () => {
+    let open = 0;
+    const unpack = vi.fn(async () => (open++, { close: () => void open-- }) as unknown as ImageBitmap);
+    const reel = new Reel(Array.from({ length: 50 }, () => new Blob(["x"])), unpack);
+    for (let i = 0; i < 50; i++) {
+      reel.around(i);
+      await new Promise((r) => setTimeout(r));
+      expect(reel.get(i)).toBeDefined();
+      expect(reel.get(0)).toBeDefined();
+      expect(open).toBeLessThanOrEqual(10);
+    }
+    reel.dispose();
+    expect(open).toBe(0);
+  });
+
+  it("never shows a picture that isn't ready, and never goes back", async () => {
+    const reel = new Reel(Array.from({ length: 9 }, () => new Blob(["x"])), async () => ({ close() {} }) as unknown as ImageBitmap);
+    expect(reel.latest(0, 5)).toBe(0);
+    await reel.load(3);
+    expect(reel.latest(0, 5)).toBe(3);
+    expect(reel.latest(4, 5)).toBe(4);
+  });
+});

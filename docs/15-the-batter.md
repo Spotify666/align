@@ -20,7 +20,7 @@ and bat are Aline's. Three files of about 550 KB, fetched only when a screen is 
 | The maths they share | `src/engine/rig.ts` |
 | The owner's filmed front-foot defence | `scripts/motion/filmed/` (joints only, no picture), fitted by `src/lib/motion/fit.ts` into `src/lib/motion/filmed.json` |
 | The examples ("Try this", the samples): front-foot and back-foot defence, drive | `node scripts/motion/examples.mjs` → `src/engine/fixtures/examples.json`: the owner's own movement, with where the feet, hips and hands go authored |
-| Landing and Home | `components/common/batter-shot.tsx`: a still first (`scripts/batter/stills.mjs`), then him, stopping on three moments. A device that draws too slowly keeps the stills |
+| Landing and Home | `components/common/batter-shot.tsx`, from pictures drawn beforehand (`scripts/batter/stills.mjs`, `reel.ts` → `public/art/batter/`, `src/lib/motion/shot-pictures.json`; read by `src/lib/motion/reel.ts`; `tests/reel.test.ts` fails if the batter or the shot changes and they weren't drawn again) |
 | Shots in motion | `/models/motion`, `components/model/motion-inspector.tsx` |
 
 None of it is read by the analysis (`tests/hold.test.ts`, `tests/rig.test.ts`).
@@ -55,6 +55,17 @@ None of it is read by the analysis (`tests/hold.test.ts`, `tests/rig.test.ts`).
   tracker, reads 0.92 to 0.96 by movement alone against a limit of 0.95, which was not changed.
 
 ## What he costs a page
+
+**Landing and Home, since 2027-01-02.** Live 3D made a first visit feel broken (4.5 s standing still, a jump, a stutter, a jump back), so these two play
+46 pictures of him instead: 380 to 510 KB, only ten unpacked at a time. Measured on the landing (phone width, processor slowed four times, 1.2 MB a second):
+
+| | Before | Now |
+|---|---|---|
+| He is there | 0.6 s | 0.4 s, with the first words |
+| The shot starts | 4.6 s, with a jump | 1.5 s, from the picture already showing |
+| The page held up, longest | 0.49 s, then 0.12 s for every picture | 0.12 s as it loads, none while he moves |
+
+The table below is from before that; the sample report still draws him live.
 
 `TIMING=1 npm run check:pages` (phone width, processor slowed four times, 2026-12-27). The page's first words don't wait for
 him; he is prepared after them.
