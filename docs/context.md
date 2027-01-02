@@ -3,6 +3,21 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2027-01-02 · "You pick videos from YouTube, online available material to test"
+
+> You pick videos from YouTube,online available material to test. Also what did you change now then
+
+> Don't pause operation in between with popups. How do I make sure all of the requests are auto approved
+
+- 71 clips of real batters, each with a known shot, through the real app: 58 match clips (an open dataset) and 13 cut from a coach's 2005 film
+  (archive.org). YouTube's videos can't be downloaded from here, and its terms don't allow it.
+- **Two wrong answers found and fixed** (engine 0.9.5, docs/12): a cover drive passed as a front-foot defence, and a real defence was called a drive.
+- **Wrong advice fixed**: a batter tiny in the picture was told to move the camera back (now: film closer); an ordinary 30-frame video was called
+  "too jumpy"; and three sentences showed "&apos;" in the middle of a word.
+- **No more popups**: don't ask for anything that opens an approval card; do the rest and say what was left.
+
+Not shown by this: how often Aline is right on phone clips. TV clips are mostly refused (batter too small, camera zooming).
+
 ## 2027-01-01 · "5.5. Damn. Work on the flows and atleast make it 9"
 
 Asked after Aline was scored 5.5 of 10 beside other apps (the app itself 8, analysis proven on real players 4, reach 2).

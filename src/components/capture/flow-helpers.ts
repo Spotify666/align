@@ -4,6 +4,7 @@
 // state; the flow itself is `capture-flow.tsx`.
 
 import { TARGET_NAME } from "@/engine/analyze";
+import { UNSEEN_ADVICE } from "@/engine/quality";
 import { J, type AnalysisPayload, type CaptureObservation, type QualityCheck, type TargetShot } from "@/engine/types";
 import type { VideoTrackInfo } from "@/lib/capture/mp4";
 import { batterLikeness, detectStill, loadStillPose, roiAround, seek, type Box, type Roi } from "@/lib/capture/pose";
@@ -288,7 +289,7 @@ export async function grabKeyframes(video: HTMLVideoElement, mediaTimes: number[
 }
 
 /** No person was found in any frame of the recording check. */
-export const noPerson = (checks: QualityCheck[]) => checks.some((c) => c.id === "chk_body_visible" && c.value.startsWith("0%"));
+export const noPerson = (checks: QualityCheck[]) => checks.some((c) => c.id === "chk_body_visible" && c.status === "fail" && c.correction === UNSEEN_ADVICE.no_one);
 
 // With nobody in the picture, the checks that describe the batter (how many people, which way
 // the camera faces them) have nothing to read: shown as not checked, never as a pass.

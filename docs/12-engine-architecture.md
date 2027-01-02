@@ -339,6 +339,29 @@ How it was filmed, tried on the same defence: upright either way, hand-held, far
 60 fps, a short step (told to take a bigger one): all right. A small, heavily compressed film and a head tipped well back: can't tell.
 Not checked: real clips.
 
+## Engine 0.9.5 (2027-01-02): real footage, and two wrong answers it found
+
+71 clips of real batters found online, each with a known shot, uploaded to the real app in a browser (sources and how to run them: the
+`real-media-eval` skill; none is in the repository):
+
+| | Clips | Answered before | Wrong before | Wrong now |
+|---|---|---|---|---|
+| A coach's film from 2005: whole body, still camera, bat swung without a bowler | 13 | 4 | 1 | 0 |
+| Match clips from a TV camera: a batter far away, the camera zooming in | 58 | 2 | 1 | 0 |
+
+- **A cover drive confirmed as a front-foot defence** (the coach's film). Contact was guessed 0.8 s too early, as the head went down, and everything
+  read "after contact" came before the swing. The hands then rose by a third of his height and stayed there. That check existed only for clips
+  from either end; it now reads from every camera position, and hands more than 0.25 of height above their lowest point 0.7 s later are never
+  confirmed from the body alone (`ffd.accept_body.max_hands_high`). Every accepted defence reads at most 0.13.
+- **A front-foot defence called a drive** (a match clip that cut away 0.3 s after contact). The two shots are the same movement until the ball is met.
+  With nothing seen of the hands, bat or ball afterwards, a drive is no longer named: "Aline couldn't see what your hands did after the ball".
+- **"Move the camera back" to a batter already tiny** in the picture. Moving back is now said only when part of the body is outside the picture;
+  a small batter is told to film closer (`whyUnseen`, `quality.ts`, `tests/capture-advice.test.ts`). Whether a recording is accepted never changes with it.
+- "The video is too jumpy" was given as a reason for any clip under 60 frames a second, an ordinary phone video included. Now only under 15; slow motion stays a tip.
+
+The 156 golden verdicts and reasons, the slice report and the three real tracks are the same as in 0.9.4; `tests/real-movement.test.ts` holds both fixes.
+What this footage can't show: how often Aline is right on a phone clip. TV clips are mostly refused, and the coach is one batter swinging without a ball.
+
 ## Films of the lifelike batter (2026-12-27)
 
 Six of the films drawn again with the new figure (docs/15) and uploaded to the real app: 3 right, 3 can't tell, none wrong. Confirmed: a

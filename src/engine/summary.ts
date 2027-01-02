@@ -237,6 +237,7 @@ const REASON: Record<string, string> = {
   no_stroke: "Aline didn't see a shot being played.",
   no_lowering: "Your head and hips didn't go forward and down, as they do in a defence.",
   camera_zoom: "The camera zoomed in during the shot.",
+  ends_early: "Aline couldn't see what your hands did after the ball. That's how it tells a defence from a drive.",
   contact_hidden: "Aline couldn't see the moment the bat met the ball.",
   body_hidden: "Parts of your body were hidden during the shot.",
   body_inconclusive: "Aline couldn't find the bat and ball, and your body alone could fit more than one shot.",
@@ -287,7 +288,8 @@ const DEFAULT_TIPS = ["Film from the side, with your whole body in the picture."
 function captureTips(p: AnalysisPayload, problemsOnly = false): { problem: string | null; tips: string[] } {
   const order = (s: string) => (s === "fail" ? 0 : s === "warn" ? 1 : 2);
   const bad = p.capture.checks.filter((c) => c.status === "fail" || c.status === "warn").sort((a, b) => order(a.status) - order(b.status));
-  const problem = bad.map((c) => CAPTURE_PROBLEM[c.id]).find(Boolean) ?? null;
+  // An ordinary 30 pictures a second is worth a tip (slow motion reads timing better), never the blame.
+  const problem = bad.filter((c) => c.id !== "chk_frame_rate" || c.status === "fail").map((c) => CAPTURE_PROBLEM[c.id]).find(Boolean) ?? null;
   const tips = [...new Set(bad.map((c) => CAPTURE_TIP[c.id]).filter((t): t is string => !!t))];
   if (!problemsOnly) for (const t of DEFAULT_TIPS) if (tips.length < 2 && !tips.includes(t)) tips.push(t);
   return { problem, tips };

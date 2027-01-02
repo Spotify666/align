@@ -112,8 +112,8 @@ function statusOf(
   tracking: TrackingSummary,
   contactVisibility: number,
   contactObserved: number,
-  /** Filmed from either end of the pitch, the hands stayed up after the stroke; and whether they were ever seen to come down to it. */
-  { handsUp, downswing }: { handsUp: boolean; downswing: boolean },
+  /** How far above their lowest point the hands still were 0.7 s later (× stature), and whether they were ever seen to come down to the ball. */
+  { handsUp, downswing }: { handsUp: number; downswing: boolean },
 ): { status: AnalysisStatus; reason: string } {
   const p = cls.probabilities;
   const pFfd = p.front_foot_defence;
@@ -154,13 +154,15 @@ function statusOf(
   // Bat or ball not seen (the usual phone clip): the shot may still be confirmed from
   // body and hand movement, against a higher bar. Their own measures stay unreported.
   // A shot whose downswing was never seen isn't confirmed from the body: a stance fits as well.
+  // Nor is one whose hands finished high and stayed there: that is a drive, whatever else fits.
   const acceptBody =
     tracking.body.ok &&
     downswing &&
+    handsUp <= th("ffd.accept_body.max_hands_high") &&
     contactVisibility >= th("ffd.accept_body.min_contact_visibility") &&
     (!tracking.bat.ok || !tracking.ball.ok) &&
     cls.top === "front_foot_defence" &&
-    pFfd >= th(handsUp ? "ffd.accept_body.min_probability_hands_up" : "ffd.accept_body.min_probability") &&
+    pFfd >= th(handsUp > th("ffd.accept_body.max_hands_up") ? "ffd.accept_body.min_probability_hands_up" : "ffd.accept_body.min_probability") &&
     cls.margin >= th("ffd.accept_body.min_margin") &&
     p.unknown <= th("ffd.accept.max_unknown") &&
     cls.bodyCoverage >= th("ffd.accept_body.min_coverage");
@@ -208,6 +210,14 @@ function contactVisibility(scene: ReturnType<typeof buildScene>, contact: number
   }
   return total ? seen / total : 0;
 }
+
+/**
+ * A front-foot defence and a drive are the same movement until the ball is met: what the hands, the bat or the ball do
+ * next is all that tells them apart. With none of it seen, a drive is never named (a real defence in a clip that cut away
+ * 0.3 s after contact was, 2027-01-01).
+ */
+const AFTER_CONTACT = ["hands_follow", "hands_rise", "hands_finish", "follow_through", "follow_height", "ball_exit"] as const;
+const afterContactSeen = (f: ReturnType<typeof extractFeatures>) => AFTER_CONTACT.some((id) => f.values[id] !== undefined);
 
 /** Did the batter play a stroke? Hands or front foot must move with some speed or reach. */
 function strokePlayed(scene: ReturnType<typeof buildScene>, stride: number | undefined): boolean {
@@ -673,7 +683,7 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
   const contactKnown = !!contactEv && contactEv.confidence >= 0.65;
   const seenContactFrame = contactKnown ? contactEv!.frame : null;
   const alignment: Alignment | null = contactEv ? measureAlignment(scene, contactEv.frame, obs.camera.view, obs.athlete.handedness, { contactKnown }) : null;
-  let { status, reason } = statusOf(obs, cls, tracking, contactVisibility(scene, contactEv?.frame), contactObserved(scene, contactEv?.frame), { handsUp: frontal && (features.handsStillUp ?? 0) > th("ffd.accept_body.max_hands_up"), downswing: contactEv?.method !== HEAD_ONLY });
+  let { status, reason } = statusOf(obs, cls, tracking, contactVisibility(scene, contactEv?.frame), contactObserved(scene, contactEv?.frame), { handsUp: features.handsStillUp ?? 0, downswing: contactEv?.method !== HEAD_ONLY });
   // Without bat and ball, contact is placed at the set position: the defence meets the ball
   // from there, and the body shows it far better than the gloved hands do.
   if (contactEv && alignment?.referenceKind === "set" && alignment.reference !== contactEv.frame) {
@@ -706,6 +716,10 @@ export function analyze(obs: CaptureObservation, opts: AnalyzeOptions): Analysis
   if (status === "invalid_for_requested_analysis" && scene.zoom >= th("stroke.max_zoom_for_rejection")) {
     status = "uncertain_shot";
     reason = "camera_zoom";
+  }
+  if (status === "invalid_for_requested_analysis" && cls.top === "front_foot_drive" && !afterContactSeen(features)) {
+    status = "uncertain_shot";
+    reason = "ends_early";
   }
   // A defence goes forward and down into the ball. Without that, whatever else fits, it
   // isn't one (a stance, a backlift, a shuffle).
@@ -947,6 +961,10 @@ function analyzeBackFoot(
   if (status === "invalid_for_requested_analysis" && scene.zoom >= th("stroke.max_zoom_for_rejection")) {
     status = "uncertain_shot";
     reason = "camera_zoom";
+  }
+  if (status === "invalid_for_requested_analysis" && cls.top === "front_foot_drive" && !afterContactSeen(features)) {
+    status = "uncertain_shot";
+    reason = "ends_early";
   }
   const bodyLed = status === "valid" && reason === "accepted_body";
   if (bodyLed) {

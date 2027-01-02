@@ -8,7 +8,7 @@ import { FRONTAL_METRICS } from "./frontal";
 import { LINE_BANDS, LINE_SOURCE } from "./alignment";
 import { BFD_METRICS, BFD_METRIC_VERSION } from "./backfoot-defs";
 
-export const ENGINE_VERSION = "0.9.4";
+export const ENGINE_VERSION = "0.9.5";
 export const METRIC_VERSION = "ffd-0.6.0";
 export const CLASSIFIER_VERSION = "prototype-bands-0.5.0";
 export const POSE_MODEL = "mediapipe-pose_landmarker_full-float16-v1";
@@ -73,7 +73,8 @@ export const THRESHOLDS = {
   "events.bat.settled_speed": { value: 0.3, unit: "× stature/s", rationale: "After the stroke the bat has settled when its sweet spot moves slower than this (about 0.5 m/s)." },
   "stroke.min_stride": { value: 0.12, unit: "× stature", rationale: "A front-foot movement this large counts as a stroke even when the hands are hidden." },
   "ffd.accept_body.min_probability": { value: 0.8, unit: "probability", rationale: "Bat or ball not seen: the same probability bar as full evidence, plus a wider margin, near-complete body evidence and a fully visible contact." },
-  "ffd.accept_body.max_hands_up": { value: 0.13, unit: "× stature", rationale: "Filmed from either end of the pitch the hands' speed can't be read, so what tells a drive from a defence is that the hands are still up 0.7 s after their lowest point: at most 0.10 in defences, 0.15 or more in drives (generated batters and a real batter's own movement)." },
+  "ffd.accept_body.max_hands_up": { value: 0.13, unit: "× stature", rationale: "Read from the body alone, from any camera position, what tells a drive from a defence is that the hands are still up 0.7 s after their lowest point (from either end their speed can't be read; from the side it is read too soon when contact is guessed too soon): at most 0.10 in defences, 0.15 or more in drives (generated batters and a real batter's own movement)." },
+  "ffd.accept_body.max_hands_high": { value: 0.25, unit: "× stature", rationale: "Hands this far above their lowest point 0.7 s later have swung through: never confirmed as a defence from the body alone. Every accepted defence is at most 0.13 (77 generated, a real batter's own, three real clips); four of a coach's five filmed drives read 0.21 to 0.46 (one of them had passed, at 0.36) and the fifth 0.10; generated full drives 0.38 to 0.76. Between 0.13 and this, a batter who lifts the bat after the ball can still be confirmed on a higher bar." },
   "ffd.accept_body.min_probability_hands_up": { value: 0.9, unit: "probability", rationale: "The hands stayed up, as in a drive (ffd.accept_body.max_hands_up): the rest must agree more before it is called a defence. A real batter's drive reached 0.83; real tracked defences read 0.935 and 0.955, so one who lifts the bat after the ball can still be confirmed (tests/real-movement.test.ts)." },
   "ffd.accept_body.min_margin": { value: 0.5, unit: "probability", rationale: "Without the bat, a defence must beat the drive and every other shot by a wide margin (full evidence: 0.3)." },
   "ffd.accept_body.min_coverage": { value: 0.85, unit: "fraction", rationale: "Nearly every body and hand signal that this camera position can show must be observed." },

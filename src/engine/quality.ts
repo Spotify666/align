@@ -83,7 +83,40 @@ export function batterPixels(obs: CaptureObservation): number | null {
   return sizes[Math.floor(sizes.length / 2)]!;
 }
 
-export function assessCapture(obs: CaptureObservation): CaptureQuality {
+/** Why the whole batter wasn't seen in the frames where it wasn't: what to change depends on it. */
+export type Unseen = "no_one" | "cut_off" | "small" | "unclear";
+
+/**
+ * "Move the camera back" is right only when part of the batter is outside the picture. Filmed from far away the head and
+ * feet are missed too, and moving back makes that worse (match clips filmed from the boundary, 2027-01-01).
+ * `foundPx`: how tall the batter stood in the picture when they were found, for when the body can't be read at all.
+ */
+export function whyUnseen(obs: CaptureObservation, foundPx: number | null = null): Unseen {
+  const minConf = th("tracking.joint_min_conf");
+  const ends = ["nose", "left_ankle", "right_ankle", "left_heel", "right_heel", "left_foot", "right_foot"] as const;
+  let seen = 0;
+  let cut = 0;
+  for (const frame of obs.body) {
+    const trunk = (["left_shoulder", "right_shoulder", "left_hip", "right_hip"] as const).some((j) => (frame[J[j]]?.[2] ?? 0) >= minConf);
+    if (!trunk) continue;
+    seen++;
+    // The body model places an unseen head or foot where it should be: outside the picture when it is cut off.
+    if (ends.some((j) => { const p = frame[J[j]]; return !!p && (p[1] > 0.99 || p[1] < 0.01 || p[0] > 0.99 || p[0] < 0.01); })) cut++;
+  }
+  if (!seen && !foundPx) return "no_one";
+  if (cut > seen / 2) return "cut_off";
+  const px = batterPixels(obs) ?? foundPx;
+  return px !== null && px < th("capture.min_batter_px") ? "small" : "unclear";
+}
+
+export const UNSEEN_ADVICE: Record<Unseen, string> = {
+  no_one: "We couldn't see a batter. Film the whole batter, head to feet.",
+  cut_off: "Move the camera back about 1.5 m so the batter's head and feet stay in frame throughout.",
+  small: "The batter is too small in the picture. Film from closer, so they fill at least half its height.",
+  unclear: "We couldn't follow the whole batter. Film from closer, in good light, with nobody in front of them.",
+};
+
+export function assessCapture(obs: CaptureObservation, foundPx: number | null = null): CaptureQuality {
   const checks: QualityCheck[] = [];
   const isPhoto = obs.media.kind === "photo";
   const px = batterPixels(obs);
@@ -136,7 +169,7 @@ export function assessCapture(obs: CaptureObservation): CaptureQuality {
     status: coverage < th("capture.fail_body_coverage") ? "fail" : coverage < th("capture.min_body_coverage") ? "warn" : "pass",
     value: `${Math.round(coverage * 100)}% of frames`,
     requirement: `Head to feet visible in ≥ ${Math.round(th("capture.min_body_coverage") * 100)}% of frames`,
-    correction: "Move the camera back about 1.5 m so the batter's head and feet stay in frame throughout.",
+    correction: UNSEEN_ADVICE[whyUnseen(obs, foundPx)],
   });
 
   const q = obs.quality.frames;
