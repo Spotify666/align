@@ -111,6 +111,28 @@ describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
       expect(p.observed_shot?.label, `${shot} ${view} ${fps}: ${p.status_reason}`).not.toBe("front_foot_drive");
     }
   });
+  // A coach stepping back and across while he talked, the bat held still, was confirmed as a back-foot defence (2027-01-02).
+  it("the feet and body of a defence with no downswing are never confirmed as one", () => {
+    const at = { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" };
+    const arms = [J.left_wrist, J.right_wrist, J.left_elbow, J.right_elbow];
+    const wrong: string[] = [];
+    let confirmed = 0;
+    for (const shot of ["front_foot_defence", "back_foot_defence"] as const) for (const handedness of ["right", "left"] as const) for (const fps of [30, 60]) for (const seed of [1, 2, 3]) {
+      const { played, ball } = exampleShot(shot);
+      const obs = { ...generate({ id: "m", label: "m", seed, fps, durationS: 2, statureM: 1.75, handedness, view: "side_on", script: { played, ball }, withBat: false, withBall: false }), target: shot };
+      if (analyze(obs, at).analysis_status === "valid") confirmed++;
+      const hips = (b: (typeof obs.body)[number]) => [0, 1].map((k) => (b[J.left_hip]![k]! + b[J.right_hip]![k]!) / 2);
+      // The hands stay in front of the waist, where they end up in the shot, all the way through.
+      const end = obs.body[Math.round(1.1 * fps)]!;
+      const from = hips(end);
+      const body = obs.body.map((b) => b.map((q, j) => (q && end[j] && arms.includes(j as never) ? ([hips(b)[0]! + end[j]![0] - from[0]!, hips(b)[1]! + end[j]![1] - from[1]!, q[2]] as const) : q)));
+      const p = analyzeUnchosen({ ...obs, body }, at).payload;
+      const asked = analyze({ ...obs, body }, at);
+      for (const r of [p, asked]) if (r.analysis_status === "valid") wrong.push(`${shot} ${handedness} ${fps} ${seed}: ${r.requested_shot}`);
+    }
+    expect(confirmed).toBe(24);
+    expect(wrong).toEqual([]);
+  });
   // A match defence lost sight of just before the ball arrived was called "a back-foot shot, not a front-foot defence" (2027-01-02).
   it("a defence lost sight of as the ball arrives is not said to be another shot", () => {
     const at = { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" };
