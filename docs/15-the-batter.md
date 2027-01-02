@@ -65,6 +65,8 @@ None of it is read by the analysis (`tests/hold.test.ts`, `tests/rig.test.ts`).
 | The shot starts | 4.6 s, with a jump | 1.5 s, from the picture already showing |
 | The page held up, longest | 0.49 s, then 0.12 s for every picture | 0.12 s as it loads, none while he moves |
 
+With `TIMING=1` (no slow connection): blocking 0.15 s on the landing and 0.13 s on Home, 1.0 MB each, first words in 0.21 s.
+
 The table below is from before that; the sample report still draws him live.
 
 `TIMING=1 npm run check:pages` (phone width, processor slowed four times, 2026-12-27). The page's first words don't wait for
