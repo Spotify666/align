@@ -10,9 +10,10 @@ const out = new URL("../src/app/opengraph-image.png", import.meta.url).pathname;
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, reducedMotion: "reduce" });
 await page.goto(base, { waitUntil: "networkidle" });
+await page.waitForFunction(() => document.querySelector(".batter-line")?.getAttribute("opacity") === "1"); // on contact
 await page.evaluate(() => {
   const mark = document.querySelector("header svg").cloneNode(true);
-  // The still of him at contact, with the line over it, as the landing shows before he moves.
+  // The still of him at contact, with the line over it, as the landing shows him once the shot is played.
   const box = document.querySelector(".batter-figure > div");
   const line = box.querySelector("svg").cloneNode(true);
   const { width, height } = box.getBoundingClientRect();

@@ -3,6 +3,18 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2027-01-02 · "The initial landing page on first load feels buggy… there is a lag"
+
+Right. Filmed on a slowed-down phone: for 4.5 seconds he stood at the *end* of the shot while the 3D body was fetched, then jumped to the
+start, stuttered for a second, was judged too slow, and jumped back to the end. On a slow connection the orange line hung there alone first.
+
+- **He is there with the page**, standing ready, and the shot goes on from that very picture at about 1.5 seconds (same slowed phone). No jump.
+- **No 3D on the landing or Home**: the same batter, in pictures drawn beforehand, half a megabyte (docs/15). Moving him no longer holds up the page.
+- He plays once and holds the defence at contact, with "Play again". It used to play on past contact, the bat drifting back behind the pad, three
+  times over. On Home he waits until he is properly in view.
+
+Not verified: a real phone.
+
 ## 2027-01-02 · "You pick videos from YouTube, online available material to test"
 
 > You pick videos from YouTube,online available material to test. Also what did you change now then

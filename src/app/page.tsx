@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { preload } from "react-dom";
 import { Logo } from "@/components/brand/logo";
 import { Info, Lock, Target } from "@/components/icons";
 import { BatterShot } from "@/components/common/batter-shot";
@@ -17,6 +18,8 @@ const TRUE_TODAY = [
 // The landing page: what Aline does, shown on a real batter, and one button. Under it, how it works in three pictures
 // and what is true today in three lines. It has its own header and footer (the app shell steps aside on "/").
 export default function Landing() {
+  // He is the first thing looked at: fetched with the page, not after its styles.
+  preload("/art/batter/stance-dark.webp", { as: "image", fetchPriority: "high" });
   return (
     <main id="main" className="landing flex min-h-svh flex-col bg-bg text-fg">
       <header className="mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 pt-[env(safe-area-inset-top)] sm:min-h-16 sm:px-6">
