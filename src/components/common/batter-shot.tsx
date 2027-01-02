@@ -14,6 +14,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Hold } from "./hold";
 import { MomentLine } from "./moment-line";
+import { Pills } from "./pills";
 import { useTheme } from "@/components/use-theme";
 import { Play } from "@/components/icons";
 import { drawnAs, type AgeView } from "@/lib/age-view";
@@ -21,6 +22,8 @@ import { FILMED, HOME_VIEW as camera, HOME_VIEWS } from "@/lib/motion/moving";
 import { pictureAt, Reel, reelUrl, TIMES } from "@/lib/motion/reel";
 import { toScreen } from "@/lib/motion/view";
 import { askHand, loadProfile, onShownHand, shownHand, type Hand } from "@/lib/store";
+
+const HANDS = [{ id: "right", label: "Right-handed" }, { id: "left", label: "Left-handed" }] as const;
 
 const noSubscribe = () => () => {};
 
@@ -30,6 +33,8 @@ const SHORT: Record<string, string> = { "Top of the backlift": "Backlift" };
 const { moments, from } = FILMED;
 /** The last picture: contact. */
 const END = TIMES.length - 1;
+/** How long the shot plays. */
+const PLAYS_MS = ((TIMES[END]! - from) / SPEED) * 1000;
 
 const savesData = () => !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 const stills = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -78,13 +83,14 @@ export function BatterShot() {
     if (!asked) return;
     let live = true;
     let mine: Reel | null = null;
-    Reel.fetch(reelUrl(who, hand, theme)).then(
+    Reel.fetch(reelUrl(who, hand, theme), PLAYS_MS).then(
       (r) => {
         if (!live) return r.dispose();
         mine = reel.current = r;
         setAt(0);
         setPlayed(false);
         setHere(true);
+        r.whole.catch(() => live && setHere(false));
       },
       () => live && setHere(false),
     );
@@ -132,7 +138,10 @@ export function BatterShot() {
     const loop = (now: number) => {
       if (!start) start = now;
       // The clip's own clock, slowed: a moment lights up when it comes, whatever the speed of the device.
-      const next = r.latest(showing, pictureAt(from + ((now - start) / 1000) * SPEED));
+      const due = pictureAt(from + ((now - start) / 1000) * SPEED);
+      // On a connection that has slowed down the clock waits for the picture, so nothing is jumped over.
+      if (!r.has(due)) start = now - ((TIMES[showing]! - from) / SPEED) * 1000;
+      const next = r.latest(showing, due);
       if (next !== showing) setAt((showing = next));
       if (showing === END) return setPlayed(true);
       r.around(showing);
@@ -155,7 +164,7 @@ export function BatterShot() {
       visible = seen;
       go();
     }, { rootMargin: "0px 0px -72px 0px", threshold: [0, 0.2, 0.4, 0.6, 0.85, 1] });
-    io.observe(el.firstElementChild!);
+    io.observe(el.querySelector(".batter-stance")!);
     document.addEventListener("visibilitychange", go);
     return () => {
       cancelAnimationFrame(raf);
@@ -173,6 +182,20 @@ export function BatterShot() {
 
   return (
     <figure ref={wrap} className="batter-figure">
+      {/* Which hand he bats with, both choices in sight and the one showing marked. Over the empty space above his head. */}
+      <div className="batter-hand relative z-10 mx-auto w-full max-w-72">
+        <Pills
+          label="The batter shown"
+          labelHidden
+          options={HANDS}
+          value={hand}
+          onChange={(h) => {
+            setHeld(null);
+            setPlayed(false);
+            askHand(h);
+          }}
+        />
+      </div>
       <div className="batter-stance relative mx-auto w-full" style={{ aspectRatio: `${camera.W} / ${camera.H}`, "--ar": camera.W / camera.H } as CSSProperties}>
         <canvas ref={canvas} width={camera.W * 2} height={camera.H * 2} aria-hidden className={`absolute inset-0 h-full w-full ${here ? "" : "invisible"}`} />
         <svg viewBox={`0 0 ${camera.W} ${camera.H}`} className="absolute inset-0 h-full w-full" aria-hidden focusable="false">
@@ -217,21 +240,10 @@ export function BatterShot() {
               {hand === "left" ? "Drawn left-handed" : "From a real shot"}
             </Hold>
           )}
-          <button
-            type="button"
-            className="ml-auto inline-flex min-h-11 shrink-0 items-center px-2 font-medium text-fg"
-            onClick={() => {
-              setHeld(null);
-              setPlayed(false);
-              askHand(hand === "left" ? "right" : "left");
-            }}
-          >
-            {hand === "left" ? "Right-handed?" : "Left-handed?"}
-          </button>
           {again && (
             <button
               type="button"
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 px-2 font-medium text-fg"
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 px-2 font-medium text-fg"
               onClick={() => {
                 setAsked(true);
                 setHeld(null);

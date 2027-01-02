@@ -57,7 +57,7 @@ None of it is read by the analysis (`tests/hold.test.ts`, `tests/rig.test.ts`).
 ## What he costs a page
 
 **Landing and Home, since 2027-01-02.** Live 3D made a first visit feel broken (4.5 s standing still, a jump, a stutter, a jump back), so these two play
-46 pictures of him instead: 380 to 510 KB, only ten unpacked at a time. Measured on the landing (phone width, processor slowed four times, 1.2 MB a second):
+pictures of him instead, only a few unpacked at a time (46 pictures at first, 380 to 510 KB). Measured on the landing (phone width, processor slowed four times, 1.2 MB a second):
 
 | | Before | Now |
 |---|---|---|
@@ -65,7 +65,12 @@ None of it is read by the analysis (`tests/hold.test.ts`, `tests/rig.test.ts`).
 | The shot starts | 4.6 s, with a jump | 1.5 s, from the picture already showing |
 | The page held up, longest | 0.49 s, then 0.12 s for every picture | 0.12 s as it loads, none while he moves |
 
-With `TIMING=1` (no slow connection): blocking 0.15 s on the landing and 0.13 s on Home, 1.0 MB each, first words in 0.21 s.
+With `TIMING=1` (no slow connection), since the even pace: blocking 0.09 s on the landing and 0.05 s on Home, 1.4 MB each (1.0 before it), first words in 0.18 s.
+
+**An even pace, later the same day** (the owner: "there is a lag in illustration flow"). Those 46 were placed by how far he had moved, so where he is slow they came 3 to 10 a
+second and jerked. Now 93: 30 a second, 60 where the bat is quick, 15 while nothing moves enough to see (`scripts/batter/reel.ts`; `tests/reel.test.ts` holds the gaps). The file grew to
+700 to 940 KB, so he starts once the rest will arrive in time (`canStart`, `src/lib/motion/reel.ts`), and waits rather than jumps if the connection slows. Same slowed phone, landing: first
+movement 2.0 → 1.1 s, longest gap between pictures 0.30 → 0.11 s (the first), under 0.07 after.
 
 The table below is from before that; the sample report still draws him live.
 
@@ -85,8 +90,8 @@ one takes was not measured. A phone that saves data or has little memory keeps t
 
 ## Left-handed (2027-01-02)
 
-Landing and Home show a right-hander until someone says otherwise: "Left-handed?" beside the picture, or the hand in their Profile. The left-hander is drawn from
-his own sides (right foot and shoulder in front, right hand on top), not a picture turned over; the movement is the owner's, and the page says "Drawn left-handed". The button changes the
+Landing and Home show a right-hander until someone says otherwise: the two hands to choose from over the picture, or the hand in their Profile. The left-hander is drawn from
+his own sides (right foot and shoulder in front, right hand on top), not a picture turned over; the movement is the owner's, and the page says "Drawn left-handed". The choice changes the
 picture only, never the profile (`shownHand`, `askHand` in `src/lib/store.ts`; set before the first paint in `layout.tsx`).
 
 ## Set beside a real player (2027-01-02)

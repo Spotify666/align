@@ -5,81 +5,128 @@
  },
  "times": [
   0.8675,
-  0.9925,
-  1.0925,
+  0.9008,
+  0.9342,
+  0.9675,
+  1.0008,
+  1.0342,
+  1.0675,
+  1.0842,
+  1.1008,
+  1.1175,
   1.1425,
-  1.1675,
+  1.1592,
+  1.1758,
   1.1925,
-  1.2175,
+  1.2092,
+  1.2258,
+  1.2425,
   1.2592,
+  1.2758,
   1.2925,
+  1.3008,
   1.3092,
+  1.3175,
   1.3258,
+  1.3342,
   1.3425,
+  1.3508,
   1.3592,
+  1.3675,
   1.3758,
+  1.3842,
   1.3925,
+  1.4008,
   1.4092,
+  1.4175,
   1.4258,
+  1.4342,
   1.4425,
+  1.4508,
   1.4592,
+  1.4675,
   1.4758,
+  1.4842,
   1.4925,
+  1.5008,
   1.5092,
+  1.5175,
   1.5258,
+  1.5342,
   1.5425,
+  1.5508,
   1.5592,
   1.568,
+  1.5758,
+  1.5842,
   1.5925,
+  1.6008,
   1.6092,
+  1.6175,
   1.6258,
+  1.6342,
   1.6425,
+  1.6508,
   1.6592,
+  1.6675,
   1.6758,
+  1.6842,
   1.6925,
+  1.7008,
   1.7092,
+  1.7175,
   1.7258,
+  1.7342,
   1.7425,
+  1.7508,
   1.7592,
+  1.7675,
   1.7758,
+  1.7842,
   1.7925,
+  1.8008,
   1.8092,
+  1.8175,
   1.8258,
+  1.8342,
   1.8425,
+  1.8508,
   1.858,
+  1.8675,
   1.8758,
+  1.8842,
   1.8925,
   1.902
  ],
  "files": {
   "adult": {
    "right": {
-    "dark": "shot-adult-dark.9b03c4ef36.bin",
-    "light": "shot-adult-light.9915728066.bin"
+    "dark": "shot-adult-dark.1177a24e68.bin",
+    "light": "shot-adult-light.920d4a1543.bin"
    },
    "left": {
-    "dark": "shot-adult-left-dark.647feaa66f.bin",
-    "light": "shot-adult-left-light.446de0c763.bin"
+    "dark": "shot-adult-left-dark.8eaeaec625.bin",
+    "light": "shot-adult-left-light.f258bdf4a1.bin"
    }
   },
   "teen": {
    "right": {
-    "dark": "shot-teen-dark.da3f2a90d5.bin",
-    "light": "shot-teen-light.d2d46d6946.bin"
+    "dark": "shot-teen-dark.a329071793.bin",
+    "light": "shot-teen-light.b1f51916c7.bin"
    },
    "left": {
-    "dark": "shot-teen-left-dark.81f997c311.bin",
-    "light": "shot-teen-left-light.7048359588.bin"
+    "dark": "shot-teen-left-dark.54d3fda811.bin",
+    "light": "shot-teen-left-light.14ad44a09c.bin"
    }
   },
   "child": {
    "right": {
-    "dark": "shot-child-dark.4fdf45be35.bin",
-    "light": "shot-child-light.d134996685.bin"
+    "dark": "shot-child-dark.77662e186c.bin",
+    "light": "shot-child-light.8d6975a7af.bin"
    },
    "left": {
-    "dark": "shot-child-left-dark.a99589ecc8.bin",
-    "light": "shot-child-left-light.ecf5895e62.bin"
+    "dark": "shot-child-left-dark.7fe740aafc.bin",
+    "light": "shot-child-left-light.5be628bfa5.bin"
    }
   }
  }
