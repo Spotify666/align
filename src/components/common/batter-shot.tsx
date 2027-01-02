@@ -79,6 +79,11 @@ export function BatterShot() {
     return () => io.disconnect();
   }, []);
 
+  // The other hand's first picture is ready before it is asked for.
+  useEffect(() => {
+    if (here) new Image().src = `/art/batter/stance-${hand === "left" ? "" : "left-"}${theme}.webp`;
+  }, [here, hand, theme]);
+
   useEffect(() => {
     if (!asked) return;
     let live = true;
@@ -183,8 +188,9 @@ export function BatterShot() {
   return (
     <figure ref={wrap} className="batter-figure">
       {/* Which hand he bats with, both choices in sight and the one showing marked. Over the empty space above his head. */}
-      <div className="batter-hand relative z-10 mx-auto w-full max-w-72">
+      <div className="batter-hand relative z-10">
         <Pills
+          joined
           label="The batter shown"
           labelHidden
           options={HANDS}
@@ -192,7 +198,10 @@ export function BatterShot() {
           onChange={(h) => {
             setHeld(null);
             setPlayed(false);
+            setAt(0);
             askHand(h);
+            // The other batter comes in softly, with the switch.
+            if (!stills()) wrap.current?.querySelector(".batter-stance")?.animate({ opacity: [0, 1] }, { duration: 360, easing: "ease-out" });
           }}
         />
       </div>

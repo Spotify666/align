@@ -3,6 +3,13 @@
 Newest first. Keep their words; say what was done and where. Update this file in the same
 change that answers a new ask, so the next session starts from the same page.
 
+## 2027-01-02 · "Right hand left hand options view look poor. Make it elegant neat plugin. The switch should feel premium"
+
+Right: two outlined pills side by side. Now one slim switch (`Pills`, `joined`): a highlight glides to the hand chosen and the other batter fades in with it, his
+first picture fetched beforehand so nothing blinks. Still without the movement where motion isn't wanted. On the landing and Home, and to try on `/design-system`.
+
+Not verified: a real phone.
+
 ## 2027-01-02 · "There is a lag in illustration flow on main page and where is the indicator of left/right switch??"
 
 Both right. Filmed on the live page, on a slowed-down phone:

@@ -710,15 +710,12 @@
 }
 /* The two hands to choose from lie over the empty space above his head. */
 .batter-hand {
-  margin: 0.625rem auto -1.75rem;
+  margin: 1rem auto -1.75rem;
 }
 @media (min-width: 64rem) {
   .batter-hand {
     margin-bottom: -4rem;
   }
-}
-.batter-hand .pill {
-  min-height: 44px;
 }
 .batter-line {
   transition: opacity 160ms;
@@ -757,17 +754,17 @@
    phone, held either way. */
 @media (max-width: 63.99rem) {
   .landing .batter-stance {
-    max-width: calc(max(100svh - 26.125rem, 8rem) * var(--ar));
+    max-width: calc(max(100svh - 26.5rem, 8rem) * var(--ar));
   }
 }
 @media (min-width: 40rem) and (max-width: 63.99rem) {
   .landing .batter-stance {
-    max-width: calc(max(100svh - 32.875rem, 8rem) * var(--ar));
+    max-width: calc(max(100svh - 33.25rem, 8rem) * var(--ar));
   }
 }
 @media (min-width: 40rem) and (max-height: 32rem) {
   .landing .batter-stance {
-    max-width: calc(max(100svh - 13.625rem, 9rem) * var(--ar));
+    max-width: calc(max(100svh - 14rem, 9rem) * var(--ar));
   }
 }
 /* The printed report (Save as PDF): A4, nothing but the report, sections kept whole. */
@@ -931,6 +928,81 @@ dialog:focus,
 .pill:has(:focus-visible) {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* A few choices in one slim switch; the highlight glides to the one chosen (components/common/pills.tsx, `joined`). */
+.switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+.switch-thumb {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--n));
+  border-radius: inherit;
+  background: var(--fg);
+  transform: translateX(calc(100% * var(--on)));
+}
+.switch[data-used] .switch-thumb {
+  transition: transform 320ms cubic-bezier(0.3, 1.15, 0.4, 1);
+}
+.switch-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.125rem;
+  white-space: nowrap;
+  font-size: min(0.875rem, 5vw);
+  font-weight: 550;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+.switch-choice:hover {
+  color: var(--fg);
+}
+.switch-on,
+.switch-on:hover {
+  color: var(--bg);
+}
+.switch-choice:has(:focus-visible) {
+  border-radius: 999px;
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+@media (max-width: 24rem) {
+  .switch-choice {
+    padding-inline: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch[data-used] .switch-thumb {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .switch {
+    border-color: ButtonText;
+  }
+  .switch-thumb {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .switch-on,
+  .switch-on:hover {
+    forced-color-adjust: none;
+    color: HighlightText;
+  }
 }
 
 .hold-sheet[open] {
