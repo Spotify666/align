@@ -30,7 +30,7 @@ const CHOICES: Array<{ title: string; hint: string; says: string }> = [
   { title: "We ask first", hint: "Before your first check", says: "Saving to an account, sharing with a coach and helping improve Aline are separate switches, each off until you turn it on." },
   { title: "Under 18", hint: "A parent or guardian agrees first", says: "You tick that they agreed before you check a shot. A coach can't be linked until their agreement is recorded, and taking it back hides your reports from coaches at once." },
   { title: "Coaches", hint: "They see nothing until you link them", says: "You link a coach with the code they give you, and can end it at any time. Every share and change is written in your history." },
-  { title: "Helping improve Aline", hint: "Off unless you turn it on", says: "We get body points without your name. We don&apos;t get your video. You can stop at any time." },
+  { title: "Helping improve Aline", hint: "Off unless you turn it on", says: "We get body points without your name. We don't get your video. You can stop at any time." },
   { title: "How it is protected", hint: "Encrypted, and private to you", says: "Encrypted on the way and where it is stored. The database itself refuses to show a row to anyone but its owner and the coaches they agreed to." },
   { title: "Not medical advice", hint: "It only looks at your batting", says: "It doesn't diagnose, predict injury or replace a physiotherapist." },
 ];

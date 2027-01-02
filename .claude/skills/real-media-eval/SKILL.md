@@ -22,6 +22,11 @@ Kept outside the repo (scratchpad or `/home/user/ext`). Sources used so far — 
   drive, pull, flick; METRAbs smpl+head_30, camera mm). Sideways values are reliable; forward
   (depth) values are compressed.
 
+- Online footage (2027-01-02; private testing, never committed): match clips of ten shots, 1280×720 at 25 fps, batter small and the camera zooming
+  (`huggingface.co/datasets/bitwisemind/cricket-original-video`, file name = shot); Martin Crowe's Batting Master Class, 2005 (archive.org, 640×480, whole
+  body, still camera): defences near 943, 1386, 1776 and 1794 s, drives 955, 960, 1254, 1259 and 1262, cuts 2202 and 2211, sweeps 2381 and 2392. 3 to 6 s each, scaled 1.5×.
+  Found both faults of engine 0.9.4. Wikimedia refuses after a few requests; YouTube can't be downloaded.
+
 Headless Chromium can't decode H.264: transcode to VP9 in MP4
 (`ffmpeg -i in.mp4 -c:v libvpx-vp9 -b:v 1500k -deadline realtime -cpu-used 8 -an out.mp4`).
 

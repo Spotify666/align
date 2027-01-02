@@ -702,7 +702,9 @@ export function CaptureFlow() {
       ball: { source: "none", points: body.map(() => null) },
       marks: { bounceFrame: null, contactFrame: null },
     };
-    return assessCapture(probe);
+    // How tall the scan found the batter, in the video's own pixels.
+    const found = c ? (boxAt(c, w.peak) ?? c.box).h * m.height : null;
+    return assessCapture(probe, found);
   }
 
   /** Track the batter frame by frame over the shot, then build the report. */
@@ -1481,11 +1483,8 @@ export function CaptureFlow() {
                 <div>
                   <h1 className="display text-title sm:text-5xl">{twoStep ? `Video ${twoStep} can't be read yet` : "We can't read this clip yet"}</h1>
                   <p className="mt-2 text-lg leading-snug text-fg-muted">
-                    {/* No person in any frame: "move the camera back" would be the wrong advice. */}
-                    {noPerson(gate.checks)
-                      ? "We couldn't see a batter in any frame. Film the whole batter, head to feet."
-                      : (gate.checks.find((c) => c.status === "fail")?.correction ?? "The recording doesn't show enough of the batter.")}{" "}
-                    {twoStep === 2 ? "The first video&apos;s result is saved." : "Nothing was saved."}
+                    {gate.checks.find((c) => c.status === "fail")?.correction ?? "The recording doesn't show enough of the batter."}{" "}
+                    {twoStep === 2 ? "The first video's result is saved." : "Nothing was saved."}
                   </p>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -1530,7 +1529,7 @@ export function CaptureFlow() {
                 </div>
                 {error.own && (
                   <div>
-                    <p className="font-semibold">{error.own.length > 1 ? "You can still see both results" : "You can still see this video&apos;s result"}</p>
+                    <p className="font-semibold">{error.own.length > 1 ? "You can still see both results" : "You can still see this video's result"}</p>
                     <div className="mt-3 flex flex-wrap gap-3">
                       {error.own.map((o, i) => (
                         <Link key={o.id} className="btn btn-ghost btn-lg" href={`/report/${o.id}`}>

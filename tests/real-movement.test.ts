@@ -61,6 +61,35 @@ describe("a real movement, however it was filmed", { timeout: 60000 }, () => {
       expect(p.analysis_status, `${handedness}: ${p.status_reason}`).toBe("valid");
     }
   });
+  // Real footage found both (2027-01-01): a coach's cover drive filmed from the side passed, and a match defence whose clip
+  // cut away 0.3 s after contact was called a drive.
+  it("hands that finish high and stay there are never confirmed as a defence from the body alone", () => {
+    const { played, ball } = exampleShot("front_foot_defence");
+    for (const view of ["side_on", "front_on"] as const) for (const fps of [30, 60]) {
+      const obs = generate({ id: "m", label: "m", seed: 3, fps, durationS: 2.6, statureM: 1.75, handedness: "right", view, script: { played, ball }, withBat: false, withBall: false });
+      const ys = obs.body.map((b) => b[J.nose]?.[1] ?? NaN).filter(Number.isFinite);
+      const feet = Math.max(...obs.body.map((b) => b[J.left_ankle]?.[1] ?? 0));
+      const tall = feet - Math.min(...ys);
+      // The swing goes on after the estimated contact: both hands up by about a third of height, and kept there.
+      const from = (analyze(obs, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" }).events.find((e) => e.type === "contact")?.tMs ?? 0) + 400;
+      const arms = [J.left_wrist, J.right_wrist, J.left_elbow, J.right_elbow];
+      const body = obs.body.map((b, i) => b.map((q, j) => (q && arms.includes(j as never) ? ([q[0], q[1] - 0.35 * tall * Math.min(1, Math.max(0, (obs.t[i]! - from) / 200)), q[2]] as const) : q)));
+      const p = analyze({ ...obs, body }, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" });
+      expect(p.analysis_status, `${view} ${fps}`).not.toBe("valid");
+    }
+  });
+  it("a drive is not named when the clip stops before the hands show one", () => {
+    for (const shot of ["front_foot_defence", "drive"] as const) for (const view of VIEWS) for (const fps of FPS) {
+      const { played, ball } = exampleShot(shot);
+      const whole = generate({ id: "m", label: "m", seed: 3, fps, durationS: 2, statureM: 1.75, handedness: "right", view, script: { played, ball }, withBat: false, withBall: false });
+      const contact = analyze(whole, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" }).events.find((e) => e.type === "contact")!.frame;
+      const n = Math.min(whole.body.length, contact + Math.round(0.15 * fps));
+      const cut = <T,>(xs: T[]) => xs.slice(0, n);
+      const obs = { ...whole, t: cut(whole.t), body: cut(whole.body), body3d: whole.body3d && cut(whole.body3d), vizDepth: whole.vizDepth && cut(whole.vizDepth), poseWorld: whole.poseWorld && cut(whole.poseWorld), bat: { ...whole.bat, handle: cut(whole.bat.handle), toe: cut(whole.bat.toe) }, ball: { ...whole.ball, points: cut(whole.ball.points) }, media: { ...whole.media, frameCount: n, durationMs: Math.max(1300, (n / fps) * 1000) } };
+      const p = analyze(obs, { analysisId: "m", createdAt: "2026-01-01T00:00:00.000Z" });
+      expect(p.observed_shot?.label, `${shot} ${view} ${fps}: ${p.status_reason}`).not.toBe("front_foot_drive");
+    }
+  });
   // After the front foot has landed the tracker can misread it for a frame, or take one leg for the other: the foot then
   // "landed" at the misread frame, and the batter was told to land it sooner.
   it("a front foot misread for a frame after it has landed has not landed late", () => {

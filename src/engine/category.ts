@@ -183,6 +183,11 @@ const COMMON_ABSTENTION: Record<string, AbstentionRule> = {
     text: "the camera zoomed in during the stroke, and a zoom makes a stride and a follow-through look like a drive",
     recapture: "Use footage from a fixed camera (a phone on a tripod) that doesn't zoom during the shot.",
   },
+  ends_early: {
+    outcome: "insufficient_evidence",
+    text: "what the hands did after the ball wasn't seen, and that is what tells a defence from a drive",
+    recapture: "Keep filming, with the batter in the picture, for a second or two after the shot.",
+  },
   contact_hidden: {
     outcome: "insufficient_evidence",
     text: "the moment the bat meets the ball is hidden, so the shot can't be decided",
@@ -282,6 +287,7 @@ export const FRONT_FOOT_DEFENCE: CategorySpec = {
       "ffd.accept.min_evidence_coverage",
       "ffd.accept_body.min_probability",
       "ffd.accept_body.max_hands_up",
+      "ffd.accept_body.max_hands_high",
       "ffd.accept_body.min_probability_hands_up",
       "ffd.accept_body.min_margin",
       "ffd.accept_body.min_coverage",
